@@ -1,0 +1,45 @@
+#!/bin/bash
+# PreToolUse hook (Bash): both commit gates in one pass — code review first,
+# then docs sync (merged from review-gate-commit.sh + docs-sync-gate.sh: same
+# trigger, same scoping, one git-status run). Each gate denies once with
+# instructions; the main loop touches the named marker and retries. Markers
+# are cleared per successful commit by review-mark-clear.sh.
+# `git push` is NOT gated: push publishes commits (each already gated at
+# commit time), not the working tree — gating it only re-flagged leftover
+# foreign files the Task Hygiene rule says to leave alone.
+set -u
+IN=$(cat)
+CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
+# gate-bypass fix: regex, not substring — catches `git -C <path> commit` too
+printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)' || exit 0
+SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
+[ -z "$SID" ] && exit 0
+CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
+[ -z "$CWD" ] && exit 0
+REVIEWED="/tmp/claude-reviewed-$SID"
+DOCSYNC="/tmp/claude-docsync-$SID"
+[ -f "$REVIEWED" ] && [ -f "$DOCSYNC" ] && exit 0
+
+# Target-dir resolution + ~/company scoping shared across all git gates
+. "$HOME/.claude/hooks/gate-lib.sh"
+[ "$IN_SCOPE" -eq 0 ] && exit 0
+
+STATUS=$(cd "$REPO_ROOT" 2>/dev/null && git status --porcelain 2>/dev/null)
+CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
+[ "${CODE_CHANGES:-0}" -eq 0 ] && exit 0
+
+deny() {
+  jq -cn --arg r "$1" \
+    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+  exit 0
+}
+
+if [ ! -f "$REVIEWED" ]; then
+  deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) invoke the /code-review skill on the pending diff (staged + unstaged + untracked) now — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix confirmed findings; (3) run: touch $REVIEWED ; (4) retry the commit."
+fi
+
+# docs-sync: only fires when no doc change rides along with the code change
+# ponytail: doc detection = path heuristic (docs|specs dirs, .md files); widen if a project keeps docs elsewhere
+DOC_CHANGES=$(printf '%s' "$STATUS" | grep -ciE '(^|/)(docs?|specs?)/|\.(md|mdx)$' || true)
+[ "${DOC_CHANGES:-0}" -gt 0 ] && exit 0
+deny "Docs Sync gate (after review loop, before commit): pending diff has $CODE_CHANGES code file(s) and NO doc changes. Per the Docs Sync rule in global CLAUDE.md: if this change alters project logic, business rules, architecture, API contracts, or conventions -> update the relevant EXISTING doc (docs/, specs, standards) NOW, in this same commit; if it is a refactor/visual tweak/bug fix with unchanged documented behavior -> no doc update, state that in one line. Then run: touch $DOCSYNC ; and retry the commit."

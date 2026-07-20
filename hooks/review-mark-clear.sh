@@ -1,0 +1,16 @@
+#!/bin/bash
+# PostToolUse hook (Bash): after a successful `git commit`, clear the reviewed
+# marker so the NEXT commit requires a fresh review of its own diff.
+set -u
+IN=$(cat)
+CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
+# gate-bypass fix: regex, not substring — catches `git -C <path> commit` too
+printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)' || exit 0
+# failed commit (e.g. pre-commit hook reject) keeps the review valid — don't
+# clear. exit_code absent on older CC versions -> falls through to clear.
+EC=$(printf '%s' "$IN" | jq -r '.tool_response.exit_code // empty')
+[ -n "$EC" ] && [ "$EC" != "0" ] && exit 0
+SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
+[ -z "$SID" ] && exit 0
+rm -f "/tmp/claude-reviewed-$SID" "/tmp/claude-docsync-$SID"
+exit 0

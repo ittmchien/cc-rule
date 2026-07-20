@@ -1,0 +1,49 @@
+# gate-lib: shared target-dir resolution + ~/company scoping for git gate hooks.
+# Caller must set CMD and CWD before sourcing; defines resolve_dir and sets
+# TARGET_DIR, REPO_ROOT, MAIN_ROOT, IN_SCOPE, CODE_FILE_RE.
+
+# streamline: code-file extension list shared by the commit gates
+CODE_FILE_RE='\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|css|scss|vue|svelte|java|kt|swift|rb|php|c|h|cpp|hpp|sql|ipynb)$'
+#
+# tool_input.cwd is the session's pinned project dir, NOT necessarily where
+# the git command actually runs — `cd other-repo && git commit` (or
+# `git -C other-repo commit`) targets a different repo entirely. Best-effort
+# resolve the real target dir from the command string first.
+# ponytail: regex extraction, not a real shell parser — handles the common
+# single `cd`/`-C` case; multiple chained `cd`s resolve the last one relative
+# to CWD. Upgrade path: `bash -n`-assisted parsing if that shows up in practice.
+resolve_dir() {
+  local raw="$1"
+  raw="${raw%\"}"; raw="${raw#\"}"
+  raw="${raw%\'}"; raw="${raw#\'}"
+  [ -z "$raw" ] && return 1
+  if [[ "$raw" = /* ]]; then
+    (cd "$raw" 2>/dev/null && pwd)
+  else
+    (cd "$CWD" 2>/dev/null && cd "$raw" 2>/dev/null && pwd)
+  fi
+}
+
+GITC_RAW=$(printf '%s' "$CMD" | grep -oE 'git[[:space:]]+-C[[:space:]]+[^[:space:]]+' | tail -1 | sed -E 's/^git[[:space:]]+-C[[:space:]]+//')
+CD_RAW=$(printf '%s' "$CMD" | grep -oE '(^|&&|;)[[:space:]]*cd[[:space:]]+[^&;]+' | tail -1 | sed -E 's/^(&&|;)?[[:space:]]*cd[[:space:]]+//; s/[[:space:]]+$//')
+
+TARGET_DIR=""
+[ -n "$GITC_RAW" ] && TARGET_DIR=$(resolve_dir "$GITC_RAW")
+[ -z "$TARGET_DIR" ] && [ -n "$CD_RAW" ] && TARGET_DIR=$(resolve_dir "$CD_RAW")
+[ -z "$TARGET_DIR" ] && TARGET_DIR="$CWD"
+
+REPO_ROOT=$(git -C "$TARGET_DIR" rev-parse --show-toplevel 2>/dev/null)
+[ -z "$REPO_ROOT" ] && REPO_ROOT="$TARGET_DIR"
+
+# A linked worktree can live anywhere, but its git-common-dir always points
+# back at the MAIN checkout's .git — scope on that too.
+MAIN_GIT_DIR=$(git -C "$TARGET_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+MAIN_ROOT="${MAIN_GIT_DIR%/.git}"
+
+# Git rules scope: only repos under ~/company (see global CLAUDE.md)
+IN_SCOPE=0
+for p in "$REPO_ROOT" "$MAIN_ROOT"; do
+  case "$p" in
+    "$HOME/company"/*|"$HOME/company") IN_SCOPE=1 ;;
+  esac
+done
