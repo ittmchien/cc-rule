@@ -85,6 +85,15 @@ if printf '%s' "$BRANCH" | grep -qE '^hotfix([/_-]|$)' && ! printf '%s' "$BRANCH
   fi
 fi
 
+# Hotfix Flow rule: a `<orig>-test` branch is the dev-test throwaway — it merges
+# origin/dev ONLY. Pulling release/main/master/uat/staging in would drag prod
+# code into the test branch; those reach release via the hotfix MR, not here.
+if printf '%s' "$BRANCH" | grep -qE '[-_]test$'; then
+  if printf '%s' "$CMD" | grep -qE 'merge([[:space:]]+-[^[:space:]]+)*[[:space:]]+(origin/)?(release|main|master|uat|staging)([[:space:]]|$)'; then
+    decide deny "CLAUDE.md Hotfix Flow: '$BRANCH' is a dev-test branch — only merge origin/dev here, never release/main/master/uat/staging."
+  fi
+fi
+
 # Merge Branch rule: direction ALWAYS source -> current; never merge/push current into protected
 PROT='(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'
 if printf '%s' "$BRANCH" | grep -qE "$PROT"; then
