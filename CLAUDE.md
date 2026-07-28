@@ -86,7 +86,7 @@ Every written/edited chunk → one purpose comment (bug/ticket ID or feature) at
 
 ## Commit Messages
 
-Subject: conventional + ticket ID, <100 chars (else commitlint fail + re-run) — overflow → detail to body. Body: changes only, bullet each — no why/affected-areas/testing-notes/filler. Exception: MR review-fix commits embed score+findings (rule below wins). Enforced `commit-msg-length-gate.sh`.
+Subject: conventional + ticket ID, <100 chars (else commitlint fail + re-run) — overflow → detail to body. Body: changes only, bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars too (commitlint `body-max-line-length`) — long bullet → split, never one giant line. Exception: MR review-fix commits embed score+findings (rule below wins). Enforced `commit-msg-length-gate.sh`.
 
 ## Code Review Before Commit/Push
 

@@ -27,22 +27,31 @@ decide() {
 #  2. inline:   git commit -m "<subject>" [-m "<body>"]
 #     -> subject is the first -m value, up to the closing quote
 if printf '%s' "$CMD" | grep -qE '<<-?['\''"]?[A-Za-z_]'; then
-  SUBJECT=$(printf '%s' "$CMD" | awk '
+  MARKER=$(printf '%s' "$CMD" | grep -oE "<<-?['\''\"]?[A-Za-z_][A-Za-z0-9_]*" | head -1 | sed -E "s/^<<-?['\''\"]?//")
+  MSG=$(printf '%s' "$CMD" | awk -v m="$MARKER" '
     !found && /<<-?['\''"]?[A-Za-z_][A-Za-z0-9_]*['\''"]?/ {found=1; next}
-    found {print; exit}')
+    found && $0 == m {exit}
+    found')
 else
-  SUBJECT=$(printf '%s' "$CMD" \
+  MSG=$(printf '%s' "$CMD" \
     | grep -oE "(-m|--message)[[:space:]=]+['\"][^'\"]*" \
-    | head -1 \
     | sed -E "s/^(-m|--message)[[:space:]=]+['\"]//")
 fi
 
-# Can't parse a subject (editor commit, --amend w/o -m, exotic quoting) -> allow;
+# Can't parse a message (editor commit, --amend w/o -m, exotic quoting) -> allow;
 # never block a commit we didn't actually measure.
-[ -z "$SUBJECT" ] && exit 0
+[ -z "$MSG" ] && exit 0
 
+SUBJECT=$(printf '%s\n' "$MSG" | head -1)
 LEN=${#SUBJECT}
 if [ "$LEN" -ge 100 ]; then
   decide deny "CLAUDE.md Commit Messages: subject is $LEN chars — must be <100 (else commitlint fails). Shorten the subject; move detail to the body. Subject: '$SUBJECT'"
+fi
+
+# commitlint body-max-line-length: every body line must be <=100 chars too —
+# subject-only checking let long bullets through and commitlint kept failing
+LONG=$(printf '%s\n' "$MSG" | awk 'NR>1 && length($0)>100 {printf "line %d (%d chars): %s\n", NR, length($0), substr($0,1,70); exit}')
+if [ -n "$LONG" ]; then
+  decide deny "CLAUDE.md Commit Messages: body line over 100 chars (commitlint body-max-line-length fails). Wrap or split it into shorter bullets. $LONG"
 fi
 exit 0
