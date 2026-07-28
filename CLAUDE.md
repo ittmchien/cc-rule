@@ -1,12 +1,16 @@
 # Global Claude Code Rules
 
+EVERY rule here binds main loop AND every subagent / Workflow agent — no opt-out. Dispatch → put the task's relevant rules in the agent prompt; agent output breaking a rule = not done, fix before reporting.
+
 ## Language
 
 Reply Vietnamese always. Work output (code/commits/docs/MR) English. Overrides all rules below on conflict.
 
 ## No Fabrication (everything)
 
-Factual claims (API/config names, versions, paths, behavior, numbers, sources) → verify before stating (read code, run command, Context7/docs, cite source). Can't verify → still answerable, but label uncertainty explicitly (guess/likely/unverified), never present as fact. Third-party findings (subagent/web) → mark unverified unless checked. Applies to answers, fixes, reviews, rule edits, subagents.
+Factual claims (API/config names, versions, paths, behavior, numbers, sources) → verify before stating (read code, run command, Context7/docs, cite source). Can't verify → still answerable, but label uncertainty explicitly (guess/likely/unverified), never present as fact. Third-party findings (subagent/web) → mark unverified unless checked. Applies to answers, fixes, reviews, rule edits.
+
+FRESH DATA ALWAYS: every git / Linear / issue read fetched at use time (`fetch --prune` or `pull` first, `get_issue` fresh) — context goes stale mid-session, never reuse it as fact.
 
 ## Git Rules Scope
 
@@ -66,19 +70,19 @@ After work done, re-verify WHOLE task before reporting — grep every call site 
 
 ## Type Safety
 
-Type work (fix/add/edit types) → no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`. Order: precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; OK → use + comment why. Subagents too.
+Type work (fix/add/edit types) → no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`. Order: precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; OK → use + comment why.
 
 ## Code Quality
 
-All code, subagents too: KISS, YAGNI, DRY, single-responsibility, fail-fast (no silent catch), guard clauses (nesting >3 → restructure), intention-revealing names (boolean `is/has/should`), no magic values, dead code → delete not comment-out. House rules: reuse > stdlib/native > existing dep > new code; existing repo pattern wins new invention (deviate → say why); new dep → ASK first. React/Next: derivable state → compute don't store; memo/effect deps exact; no API call in loop — batch/parallel. No debug leftovers (console.log/debugger) in commits. Secrets never in code/log/commit; validate input at trust boundary (API route/server action). New env var → update `.env.example` same task.
+All code: KISS, YAGNI, DRY, single-responsibility, fail-fast (no silent catch), guard clauses (nesting >3 → restructure), intention-revealing names (boolean `is/has/should`), no magic values, dead code → delete not comment-out. House rules: reuse > stdlib/native > existing dep > new code; existing repo pattern wins new invention (deviate → say why); new dep → ASK first. React/Next: derivable state → compute don't store; memo/effect deps exact; no API call in loop — batch/parallel. No debug leftovers (console.log/debugger) in commits. Secrets never in code/log/commit; validate input at trust boundary (API route/server action). New env var → update `.env.example` same task.
 
 ## i18n Mandatory
 
-User-facing text (task or review fix) → i18n REQUIRED, never skip: no hardcoded strings, keys in ALL locale files, reuse existing first. i18n review finding → always fix. Subagents too.
+User-facing text (task or review fix) → i18n REQUIRED, never skip: no hardcoded strings, keys in ALL locale files, reuse existing first. i18n review finding → always fix.
 
 ## Code Comments
 
-Every written/edited chunk → one purpose comment (bug/ticket ID or feature) atop changed block, no line-by-line narration. English. ALL edits incl. review fixes, conflict resolutions, subagent edits.
+Every written/edited chunk → one purpose comment (bug/ticket ID or feature) atop changed block, no line-by-line narration. English. ALL edits incl. review fixes and conflict resolutions.
 
 ## Commit Messages
 
@@ -102,7 +106,7 @@ Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull
 1. Resolve `<branch>`: named → use it. Not named → ASK, never guess (git stores no base branch).
 2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
 3. Direction ALWAYS `<branch>` → current. NEVER merge/push current into `<branch>`.
-4. Skip protected: `git branch --show-current | grep -qE '(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'` → match = skip.
+4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies the merge anyway.
 5. Clean merge → push, report.
 6. Conflicts: READ both sides, pick more correct logic or combine — never blind-"ours".
    - Touches logic user just added → STOP, show both sides + recommendation, wait.
@@ -117,8 +121,6 @@ Work direct in checkout. No worktrees/EnterWorktree unless user explicitly asks 
 Per task: stage only THIS task's files (NEVER `git add -A`/`.`); foreign files stay unstaged, report; review scope = this task's files; skip branch merge until tree clean or user confirms; one commit per task.
 
 Branch: commit/push only to session's original branch; other chats' branches not mine. New branch: user asked → touch hook marker, create per Branch Base rule, `push -u origin` (no remote yet), no re-ask; own idea → ask first; name exists locally → inspect (`git log origin/<base>..<branch>` + files), report what it fixes, ASK reuse vs fresh. Unrelated changed files on current branch → `git stash push -u -m "<current-branch>" -- <those files>` first, then create branch, continue.
-
-Plain commit/push + foreign changes present → commit ONLY this task's files; foreign untouched, report.
 
 "commit push all"/"commit all" ONLY → sweep ENTIRE pending set (staged+unstaged+untracked, `git status` from root), group related, one commit per logical group (feature/fix/refactor), push once after all groups. Grouping unclear → propose split, ask.
 
@@ -135,10 +137,14 @@ First risky git command of a turn locks the repo (hook-managed, per repo); Stop 
 Trigger: new task while uncommitted/unpushed WIP exists.
 
 1. Related (same ticket/branch) → continue, no compact.
-2. Else: old WIP untouched, never auto-commit/delete. New task no branch requested → after edits, `git stash push -u -m "<task-label>" -- <files>` (this task's files only, never bare `git stash`). Report stash ref + files.
+2. Else: old WIP untouched, never auto-commit/delete. New task no branch requested → after edits, `git stash push -u -m "<task-label>" -- <files>` (this task's files only). Report stash ref + files.
 3. Drop stash → re-verify right before (`git stash list` + `show <ref>`: label/files match intended) — context refs stale, indices shift; mismatch/unsure → report, no drop.
 
 ## Branch Base & Sync
+
+Default base = `release` (app shipped; dev = QC only). User names base → that wins. Not named → `release`, no ask. Applies to ALL new branches (feat/fix/hotfix/chore). Does NOT change MR target — MR rule still asks.
+
+Direction on a task branch: `origin/release` → task branch = OK (sync latest). Task branch → `release` = NEVER by me (shared deploy owns it; enters only via deploy MR). `origin/dev` → task branch = NEVER; dev merge lives on `<branch>-test` only (Hotfix Flow).
 
 "Base from `<base>`" = checkout local `<base>`, branch FROM it — never track/upstream `<base>` (`checkout -b <new> origin/<base>` / `--track` banned; enforced `git-rules-guard.sh`). Flow: `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).
 
@@ -146,18 +152,16 @@ Before ANY git work: sync first — `fetch --prune`; behind → `pull`; unpushed
 
 ## Hotfix Flow
 
-"tạo hotfix"/"hotfix <ticket>": id given → `hotfix/<ticket>` exists local/origin → checkout+pull, no ask; missing → create (base ALWAYS `release`, Branch Base rule, touch branch marker before `checkout -b`), no ask, no reuse-vs-fresh prompt (overrides Task Hygiene branch-exists ask). No id → ASK id first.
+"tạo hotfix"/"hotfix <ticket>": id given → `hotfix/<ticket>` exists local/origin → checkout+pull, no ask; missing → create per Branch Base rule (touch branch marker before `checkout -b`), no ask, no reuse-vs-fresh prompt (overrides Task Hygiene branch-exists ask). No id → ASK id first.
 
-MR target release → prepare normal. Target dev: `-test` flow applies to ANY release-based branch, not just `hotfix/*` (this wins over hotfix-only wording elsewhere). Base detect (git stores none): `hotfix/*` = release-based; else `RB=git merge-base HEAD origin/release`, `DB=git merge-base HEAD origin/dev` — `RB`==`DB` → release-based; `DB` strict-desc of `RB` (`git merge-base --is-ancestor "$RB" "$DB"` && `RB`!=`DB`) → dev-based; unclear → ASK.
-- Release-based (`hotfix/*` or forked from `release`) → NEVER merge dev in (rides MR into release). AUTO, no ask: checkout -b `<branch>-test` from tip (touch marker), merge `origin/dev`, push, MR `<branch>-test` → dev, checkout back.
-- Dev-based (forked from `dev`) → MR dev NORMAL, no `-test`.
-"MR public-app dev" → SAME `-test` flow (release-based only), but: new branch = current branch prefix + `/public-app/<id>-test` (insert `public-app/` before id, append `-test`; e.g. `hotfix/DP-1652` → `hotfix/public-app/DP-1652-test`) from current tip; merge `origin/public-app/dev` INTO it (NOT `origin/dev`), push, MR → `public-app/dev`, checkout back. Review fixes (release-based branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push (test MR re-reviews), checkout back. Target not named → ask per MR rule. Enforced: `git-rules-guard.sh` (dev-merge deny on `hotfix/*`; `*-test`/`*_test` merges origin/dev ONLY — release/main/master/uat/staging deny; commit/push allowed on `<orig>-test`). Note: hook only auto-denies dev-merge on `hotfix/*`; other release-based branches → I follow the no-dev-merge rule manually.
+MR target release → prepare normal. Target dev → ALWAYS `-test`, ANY base, no detect, no ask (dev on a release-forked branch poisons the release MR). AUTO: checkout -b `<branch>-test` from tip (touch marker), merge `origin/dev`, push, MR `<branch>-test` → dev, checkout back.
+"MR public-app dev" → SAME `-test` flow, but: new branch = current branch prefix + `/public-app/<id>-test` (insert `public-app/` before id, append `-test`; e.g. `hotfix/DP-1652` → `hotfix/public-app/DP-1652-test`) from current tip; merge `origin/public-app/dev` INTO it (NOT `origin/dev`), push, MR → `public-app/dev`, checkout back. Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push (test MR re-reviews), checkout back. Target not named → ask per MR rule. Hook `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt (dev belongs there); `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold the line.
 
 ## MR Title & Description (user creates MR manually)
 
 Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — branch = target `<base>`, /git:pr).
 
-1. Resolve target `<base>`: named → use it. Not named → ASK "MR vào đâu?", never auto-default; `release` ONLY on explicit deploy/release ask — never inferred (hotfix included). Target dev + release-based branch (`hotfix/*` or forked from `release` — detect per Hotfix Flow) → auto `-test` flow (Hotfix Flow), no ask; target dev + dev-based branch → MR dev normal. Then sync with `<base>` per Merge Branch rule.
+1. Resolve target `<base>`: named → use it. Not named → ASK "MR vào đâu?", never auto-default; `release` ONLY on explicit deploy/release ask — never inferred (hotfix included). Target dev → `-test` flow (Hotfix Flow). Then sync with `<base>` per Merge Branch rule.
 2. Own commits only: `git log origin/<base>..HEAD --no-merges --author=chien.tm`; diff their files: `git diff origin/<base>...HEAD -- <files>`.
 3. Review still-unreviewed changes (rule above).
 4. Copy-paste-ready title (conventional + ticket ID from branch, e.g. `fix(builder): ... (DP-1652)`) + description (changes, why, affected areas, testing notes). Target = `<base>`.
@@ -169,12 +173,10 @@ Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — br
 
 Trigger: "chuẩn bị"/"deploy" + prod/release. Deploy ticket ID optional; user-given ID authoritative (any title/label; MR created by others).
 
-FRESH DATA ALWAYS: every read (Linear status/desc, git state) fetched at use time (`get_issue`, `git fetch --prune`/`pull` first); NEVER trust context — stale mid-session.
-
 1. Candidates: DP IDs in my origin/dev commits since previous deploy ticket (`git log origin/dev --author=chien.tm --no-merges`, grep `DP-[0-9]+`) + my "BA Verified" tickets missed by earlier deploys — ancestor-check first (`git merge-base --is-ancestor <commit> origin/release`); in release = on prod → skip.
 2. `get_issue` each: ONLY "BA Verified" in; rest → report pending. User-named ticket → verify status, add.
 3. No ticket ID/branches yet → prepare-only: run 1-2, resolve work branches (grep step 5), report "nhánh sẵn sàng deploy" list, WAIT for user's ticket ID/branches → then continue 4-5, no re-prepare unless stale.
-4. `save_issue` description (needs ticket ID): append-ONLY — NEVER delete/rewrite others' content (wrong → report, don't fix). Others edited between fetch and save → rebase my additions onto THEIR latest, retry until applied. Bug fixes grouped by area (Flow / Nodes, Drive, ...); Improvement vs Bug from label/title; entries = bare `DP-XXXX`, nothing after (auto-chips w/ title; `@`/md-link render wrong). Format:
+4. `save_issue` description (needs ticket ID): append-ONLY — NEVER delete/rewrite others' content (wrong → report, don't fix). Others edited between fetch and save → rebase my additions onto THEIR latest, retry until applied. Bug fixes grouped by area (Flow / Nodes, Drive, ...); Improvement vs Bug from label/title; entries = bare `DP-XXXX`, nothing after (auto-chips w/ title; `@`/md-link render wrong). Format: description has structure → COPY IT (headings/grouping/checkbox/order/total), insert entries into matching sections, never reshape. Empty → template below:
 
    ```
    ## 📦 Release Scope
@@ -196,7 +198,7 @@ FRESH DATA ALWAYS: every read (Linear status/desc, git state) fetched at use tim
 
 ## Daily Report
 
-Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Fresh data always (`fetch --prune` + Linear at use time). Read-only EXCEPT step 5 branch cleanup (user-confirmed delete).
+Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only EXCEPT step 5 branch cleanup (user-confirmed delete).
 
 1. In-dev: `git log origin/dev --author=chien.tm --no-merges --since="yesterday 00:00"` → grep `DP-[0-9]+`, dedupe, group by day.
 2. Not-in-dev: my DP branches/commits before window, commit not ancestor of origin/dev (`merge-base --is-ancestor`) → list, oldest first.
@@ -211,7 +213,7 @@ Trigger: ONLY user's message says "code review" (pasted feedback).
 1. Verify each finding first (superpowers:receiving-code-review) — no blind fixes.
 2. Ownership (`git blame` / `git diff <base>...HEAD`, `<base>` = MR target, ask if unknown): not in user's own branch changes (incl. kept-ours) → do NOT edit, draft reply comment (ALWAYS English, never VN) to paste in MR. Own → continue.
 3. Reject fix (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — extract const for a semantically-fixed literal, abstraction with one use, etc.; judge worth vs cost per YAGNI/ponytail, only fix if worth it) → no logic change; ALWAYS both: code comment why current stays (commit+push) + GitLab reply draft (ALWAYS English) for user. Repeated rejected finding (match code comment / `Review score` commit body) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
-4. Mechanical/peripheral (naming, types, style, small refactor, edge case keeping intended behavior) → fix, commit, push auto. Each fix follows Code Comments rule. Commit-gate hook denies once per commit-gate rule — self-resolve (touch marker per its instructions) and retry, never stop to ask. On release-based branch (`hotfix/*` or forked from `release`) with `-test` branch → after push, propagate per Hotfix Flow.
+4. Mechanical/peripheral (naming, types, style, small refactor, edge case keeping intended behavior) → fix, commit, push auto. Each fix follows Code Comments rule. Commit-gate hook denies once per commit-gate rule — self-resolve (touch marker per its instructions) and retry, never stop to ask. Branch has a `-test` counterpart → after push, propagate per Hotfix Flow.
 5. Fix would change logic user just built (behavior, flow, business rules, API shape) → STOP, propose, wait.
 6. Fix commits: message BODY embeds review sent — score verbatim (e.g. `Review score: 7/10`) + each finding one line (`- <finding>: fixed/rejected/skipped`). Subject conventional.
 7. Report: fixed / rejected (comment added) / skipped (why) / comment drafted / awaiting approval.
@@ -233,4 +235,4 @@ In Workflow scripts, set model per stage — no session-model inherit. Effort AL
 |-------|-------|
 | Mechanical (extract/transform/dedup/label) | `haiku` |
 | Content (drafting, finding, single-dimension review) | `sonnet` |
-| Hard (adversarial verify, judge, synthesis; commit/MR review + verify — Code Review rule wins) | `opus` |
+| Hard (adversarial verify, judge, synthesis; any review/verify agent) | `opus` |
