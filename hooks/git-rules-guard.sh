@@ -27,15 +27,18 @@ rebase_gate() { # $1 = what was matched
   if [ -f "$RB_MARK" ]; then rm -f "$RB_MARK"; return 0; fi
   decide deny "CLAUDE.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for rebase -> touch $RB_MARK ; retry (no re-ask)."
 }
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+rebase([[:space:]]|$)' &&
-   ! printf '%s' "$CMD" | grep -qE 'rebase[^;&|]*[[:space:]]--(abort|quit|continue|skip)([[:space:]]|$)'; then
+# Match against a copy with quoted segments blanked: `git commit -m "... git
+# rebase ..."` is prose, not an invocation, and the raw regex denied it.
+RB_CMD=$(printf '%s' "$CMD" | sed "s/'[^']*'/''/g; s/\"[^\"]*\"/\"\"/g")
+if printf '%s' "$RB_CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+rebase([[:space:]]|$)' &&
+   ! printf '%s' "$RB_CMD" | grep -qE 'rebase[^;&|]*[[:space:]]--(abort|quit|continue|skip)([[:space:]]|$)'; then
   rebase_gate "'git rebase' rewrites history"
 fi
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+pull([[:space:]]|$)' &&
-   printf '%s' "$CMD" | grep -qE '(--rebase([[:space:]=]|$)|[[:space:]]-r([[:space:]]|$))'; then
+if printf '%s' "$RB_CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+pull([[:space:]]|$)' &&
+   printf '%s' "$RB_CMD" | grep -qE '(--rebase([[:space:]=]|$)|[[:space:]]-r([[:space:]]|$))'; then
   rebase_gate "'git pull --rebase' rebases local commits"
 fi
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+config[^;&|]*pull\.rebase[[:space:]=]*(true|interactive|merges)'; then
+if printf '%s' "$RB_CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+config[^;&|]*pull\.rebase[[:space:]=]*(true|interactive|merges)'; then
   rebase_gate "setting pull.rebase makes every pull a rebase"
 fi
 
@@ -77,7 +80,7 @@ BRANCH=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null)
 
 # Task Hygiene / Task Switch rule: stash must be labeled + scoped to a
 # pathspec — never a silent blanket stash that could bury other WIP
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+stash([[:space:]]|$)'; then
+if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+stash([[:space:]]|$)'; then
   STASH_SUB=$(printf '%s' "$CMD" | grep -oE 'stash[[:space:]]+[^[:space:]]+' | head -1 | awk '{print $2}')
   case "$STASH_SUB" in
     list|pop|apply|drop|show|clear|branch)
@@ -117,11 +120,11 @@ fi
 # Merge Branch rule: direction ALWAYS source -> current; never merge/push current into protected
 PROT='(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'
 if printf '%s' "$BRANCH" | grep -qE "$PROT"; then
-  if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+merge([[:space:]]|$)'; then
+  if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+merge([[:space:]]|$)'; then
     decide deny "CLAUDE.md Merge Branch rule: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
   fi
 fi
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+push[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+:(dev|main|master|uat|staging|release)([[:space:]]|$)'; then
+if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+push[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+:(dev|main|master|uat|staging|release)([[:space:]]|$)'; then
   decide deny "CLAUDE.md Merge Branch rule: never push a branch into a protected base (dev/main/master/uat/staging/release) via refspec."
 fi
 
@@ -140,7 +143,7 @@ ORIG=$(cat "$STATE")
 # Hotfix Flow: `<orig>-test` throwaway branch is part of the sanctioned auto
 # flow (merge dev there, push, MR to dev) — commit/push on it needs no re-ask
 case "$BRANCH" in "$ORIG-test"|"${ORIG}_test") exit 0 ;; esac
-if [ "$BRANCH" != "$ORIG" ] && printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+(commit|push)([[:space:]]|$)'; then
+if [ "$BRANCH" != "$ORIG" ] && printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+(commit|push)([[:space:]]|$)'; then
   decide deny "CLAUDE.md branch rule: session's original branch is '$ORIG' but current is '$BRANCH'. Switch back, or if the user explicitly approved this branch, update the record: echo '$BRANCH' > $STATE"
 fi
 exit 0
