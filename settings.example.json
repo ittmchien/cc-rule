@@ -1,0 +1,253 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "mcp__codegraph__codegraph_explore",
+      "mcp__codegraph__codegraph_search",
+      "mcp__codegraph__codegraph_node",
+      "mcp__codegraph__codegraph_callers",
+      "mcp__codegraph__codegraph_callees",
+      "mcp__codegraph__codegraph_impact",
+      "mcp__codegraph__codegraph_files",
+      "mcp__codegraph__codegraph_status"
+    ]
+  },
+  "model": "sonnet",
+  "skillOverrides": {
+    "shopify": "off",
+    "threejs": "off",
+    "better-auth": "off",
+    "payment-integration": "off",
+    "google-adk-python": "off",
+    "markdown-novel-viewer": "off",
+    "template-skill": "off",
+    "ai-artist": "off",
+    "media-processing": "off",
+    "mcp-builder": "off"
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools before grep.'",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/edit-routing-clear.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh prompt",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/review-mark-clear.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/cbm-reindex-after-commit.sh",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/edit-dirty-mark.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/completion-check-gate.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/repo-lock-clear.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh stop",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/marker-guard.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/repo-lock-guard.sh",
+            "timeout": 5,
+            "statusMessage": "Checking repo lock..."
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/commit-gates.sh",
+            "timeout": 5,
+            "statusMessage": "Checking commit gates (review + docs sync)..."
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/git-rules-guard.sh",
+            "timeout": 5,
+            "statusMessage": "Checking git rules..."
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/commit-msg-length-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking commit subject length..."
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking Next server before branch switch..."
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/heavy-queue-guard.sh",
+            "timeout": 5,
+            "statusMessage": "Checking heavy process queue..."
+          }
+        ]
+      },
+      {
+        "matcher": "Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/cbm-code-discovery-gate",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/edit-routing-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking edit routing..."
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/cbm-session-reminder"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/cbm-subagent-reminder"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/comchientrung/.nvm/versions/node/v22.22.3/bin/node /Users/comchientrung/cc-statusline/index.js",
+    "refreshInterval": 1
+  },
+  "enabledPlugins": {
+    "andrej-karpathy-skills@karpathy-skills": true,
+    "frontend-design@claude-plugins-official": true,
+    "superpowers@claude-plugins-official": true,
+    "code-review@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "playwright@claude-plugins-official": true,
+    "claude-md-management@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "caveman@caveman": true,
+    "figma@claude-plugins-official": true,
+    "codex@openai-codex": false,
+    "ponytail@ponytail": true,
+    "linear@claude-plugins-official": true,
+    "gitlab@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "karpathy-skills": {
+      "source": {
+        "source": "github",
+        "repo": "forrestchang/andrej-karpathy-skills"
+      },
+      "autoUpdate": true
+    },
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
+  },
+  "effortLevel": "high",
+  "askUserQuestionTimeout": "60s",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark",
+  "agentPushNotifEnabled": true
+}

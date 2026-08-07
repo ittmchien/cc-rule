@@ -31,4 +31,25 @@ for item in "${ITEMS[@]}"; do
   echo "link $item -> $src"
 done
 
-echo "done. Note: hooks fire only if referenced in ~/.claude/settings.json (not managed by this repo)."
+# Skills link one dir at a time: ~/.claude/skills also holds plugin-installed
+# skills this repo must not touch.
+if [ -d "$REPO_DIR/skills" ]; then
+  mkdir -p "$CLAUDE_DIR/skills"
+  for src in "$REPO_DIR"/skills/*/; do
+    src="${src%/}"
+    dst="$CLAUDE_DIR/skills/$(basename "$src")"
+    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+      echo "ok   skills/$(basename "$src"): already linked"
+      continue
+    fi
+    if [ -e "$dst" ] || [ -L "$dst" ]; then
+      bak="$dst.bak-$(date +%Y%m%d%H%M%S)"
+      mv "$dst" "$bak"
+      echo "back skills/$(basename "$src") -> $bak"
+    fi
+    ln -s "$src" "$dst"
+    echo "link skills/$(basename "$src") -> $src"
+  done
+fi
+
+echo "done. Hooks fire only if referenced in ~/.claude/settings.json — this repo ships settings.example.json as a reference, it does NOT link it."
