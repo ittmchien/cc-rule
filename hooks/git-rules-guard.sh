@@ -19,6 +19,26 @@ decide() {
   exit 0
 }
 
+# Merge Never Rebase rule: integrate with merge, never rebase — machine-wide,
+# so this runs BEFORE the ~/company/ scope filter below. One-shot marker lets
+# the user's explicit "rebase" request through.
+RB_MARK="/tmp/claude-rebase-ok-$SID"
+rebase_gate() { # $1 = what was matched
+  if [ -f "$RB_MARK" ]; then rm -f "$RB_MARK"; return 0; fi
+  decide deny "CLAUDE.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for rebase -> touch $RB_MARK ; retry (no re-ask)."
+}
+if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+rebase([[:space:]]|$)' &&
+   ! printf '%s' "$CMD" | grep -qE 'rebase[^;&|]*[[:space:]]--(abort|quit|continue|skip)([[:space:]]|$)'; then
+  rebase_gate "'git rebase' rewrites history"
+fi
+if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+pull([[:space:]]|$)' &&
+   printf '%s' "$CMD" | grep -qE '(--rebase([[:space:]=]|$)|[[:space:]]-r([[:space:]]|$))'; then
+  rebase_gate "'git pull --rebase' rebases local commits"
+fi
+if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+config[^;&|]*pull\.rebase[[:space:]=]*(true|interactive|merges)'; then
+  rebase_gate "setting pull.rebase makes every pull a rebase"
+fi
+
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 
