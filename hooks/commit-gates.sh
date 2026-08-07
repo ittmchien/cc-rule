@@ -24,6 +24,12 @@ DOCSYNC="/tmp/claude-docsync-$SID"
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 
+# Merge commit with nothing of my own in it (no Edit/Write this turn → no
+# kept-ours resolution to review): the diff is purely incoming → skip both
+# gates. Conflict resolutions I typed set the dirty marker and stay gated.
+GITDIR=$(cd "$REPO_ROOT" 2>/dev/null && git rev-parse --absolute-git-dir 2>/dev/null)
+[ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && exit 0
+
 STATUS=$(cd "$REPO_ROOT" 2>/dev/null && git status --porcelain 2>/dev/null)
 CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
 [ "${CODE_CHANGES:-0}" -eq 0 ] && exit 0

@@ -40,7 +40,7 @@ if [ -f "$LOCK" ]; then
   fi
   if [ "$MUTATING" -eq 1 ] && [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ]; then
     OBRANCH=$(awk '{print $2}' "$LOCK" 2>/dev/null)
-    jq -cn --arg r "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'). Never rm the lock. Code review (needs that branch checked out) → wait: run_in_background: while [ -n \"\$(find $LOCK -mmin -30 2>/dev/null)\" ]; do sleep 15; done — tell the user, then retry. Normal task → do NOT wait: fix on the current tree, then git stash push -u -m '<target-branch>' -- <files>; resume per the Repo Lock rule once the lock is free." \
+    jq -cn --arg r "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'). Never rm the lock. Do NOT wait and do NOT poll it in chat — any task, code review included: fix on the current tree (this task's files only), then git stash push -u -m '<target-branch>' -- <files> and report; resume per the Repo Lock rule once the lock is free." \
       '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
     exit 0
   fi
