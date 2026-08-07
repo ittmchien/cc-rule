@@ -25,23 +25,20 @@ done
 echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT INT TERM
 
-# Lock only serializes wrapper users (Claude sessions). A typecheck started
+# Lock only serializes wrapper users (Claude sessions). A heavy run started
 # outside (user's own terminal) holds no lock → wait it out too, holding the
-# lock so queued sessions keep total order. Skip self, other wrappers
-# (lock-serialized), waiters/monitors, Next servers, tsserver/--watch (VS Code
-# internals — matched by cmdline, NOT parent chain: the old is_from_vscode
-# walk wrongly exempted real typechecks run from VS Code integrated terminals,
-# so the wait never triggered; removed 2026-07-16).
-PATTERN='[t]sc([^a-zA-Z]|$)|[t]ype-?check'
+# lock so queued sessions keep total order. Skips (is_bg_proc): other
+# wrappers, waiters, Next servers, tsserver/eslint server/--watch — matched by
+# cmdline, NOT parent chain: the old is_from_vscode walk wrongly exempted real
+# typechecks run from VS Code integrated terminals (removed 2026-07-16).
+. "$HOME/.claude/hooks/hook-lib.sh"
 external_running() {
   local pid cmd
-  for pid in $(pgrep -f "$PATTERN"); do
+  for pid in $(pgrep -f "$HEAVY_PAT"); do
     [ "$pid" = "$$" ] && continue
     cmd=$(ps -ww -o command= -p "$pid" 2>/dev/null | tr '\n' ' ')
     [ -z "${cmd// /}" ] && continue
-    case "$cmd" in
-      *"typecheck-queue.sh"*|*"while pgrep"*|*"do sleep"*|*"next dev"*|*"next start"*|*"next-server"*|*tsserver*|*"--watch"*|*" -w "*) continue ;;
-    esac
+    is_bg_proc "$cmd" && continue
     return 0
   done
   return 1

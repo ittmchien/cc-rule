@@ -1,14 +1,12 @@
 #!/bin/bash
-# PreToolUse hook (Bash): Typecheck Queue rule (global CLAUDE.md).
-# Hard block: repo whose husky pre-commit already typechecks → deny ALL
-# typecheck runs, wrapper-routed included — commit covers it, go straight to
-# commit. TYPECHECK_FORCE=1 escapes. Repos without pre-commit typecheck:
-# typechecks must serialize via typecheck-queue.sh (machine-wide lock).
-# v3 2026-07-17: git commit in husky-typecheck repos now also gated — the
-# commit's own husky typecheck IS the heavy task; parallel chats committing
-# at once stampeded typechecks (observed live). Commits serialize through
-# typecheck-queue.sh with timeout >= 600000 (10min) from the first attempt
-# so a mid-typecheck Bash timeout doesn't kill and rerun the work.
+# PreToolUse hook (Bash): Typecheck Queue rule (global CLAUDE.md). Heavy runs
+# must serialize machine-wide through typecheck-queue.sh (atomic lock):
+#   - typecheck, unless husky pre-commit already does it → then it's a hard
+#     block (commit covers it); TYPECHECK_FORCE=1 escapes
+#   - whole-repo lint (scoped `eslint <path>` stays free)
+#   - git commit in a husky-typecheck repo (v3 2026-07-17: the husky typecheck
+#     IS the heavy task; parallel chats stampeded it). Background required —
+#     a foreground timeout kill would waste the whole run.
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
@@ -22,10 +20,8 @@ deny() {
 # process mgmt (pkill/pgrep/kill, whole command only) → allow
 printf '%s' "$CMD" | grep -qE '^[[:space:]]*(pkill|pgrep|kill)[[:space:]][^;&|]*$' && exit 0
 
-# Normalize: strip ALL quotes (dodges + single-arg wrapper payloads like
-# 'git commit …' must still land in command position); drop wrapper path so
-# its payload sits in command position for detection below.
-CMD_NORM=$(printf '%s' "$CMD" | sed "s/['\"]//g; s/[^[:space:];&|]*typecheck-queue\.sh/;/g")
+. "$HOME/.claude/hooks/hook-lib.sh"
+CMD_NORM=$(normalize_cmd "$CMD")
 
 ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
 husky_typechecks() {
@@ -33,11 +29,9 @@ husky_typechecks() {
 }
 
 # --- commit gate: husky typecheck inside commit is the heavy task ---
-if printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)' \
+if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
    && ! printf '%s' "$CMD" | grep -q -- '--no-verify' && husky_typechecks; then
   if printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh'; then
-    # wrapped → must run in background: queue wait + husky typecheck exceed
-    # any foreground timeout, and a timeout kill wastes the whole run
     BG=$(printf '%s' "$IN" | jq -r '.tool_input.run_in_background // false')
     if [ "$BG" != "true" ]; then
       deny "Commit queue: rerun SAME command with run_in_background: true (queue wait + husky typecheck exceed foreground timeout; a timeout kill wastes the whole run). Report commit as queued to user, then read the task output for the commit result."
@@ -46,6 +40,29 @@ if printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)git([[:space:]]+-C[[
     exit 0
   fi
   deny "Commit queue (global CLAUDE.md): husky pre-commit runs typecheck — serialize machine-wide (parallel chats). Rerun as: ~/.claude/hooks/typecheck-queue.sh <your full command> with run_in_background: true. Compound command (&& or ;) → pass it as ONE quoted arg: ~/.claude/hooks/typecheck-queue.sh 'git add ... && git commit ...'. Wrapper waits for running typechecks/commits, then runs yours; report queued, read task output for result."
+  exit 0
+fi
+
+# --- whole-repo lint gate: heavy like typecheck, must serialize ---
+# Scoped lint (`eslint src/foo.ts`) is light → passes. Full-repo lint (pm
+# `lint` script, or bare `eslint` with no path / `.`) goes through the queue.
+is_full_lint() {
+  printf '%s' "$CMD_NORM" | grep -qE '(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+([a-z:-]+:)?lint([^a-zA-Z]|$)' && return 0
+  # runner prefix (`npx eslint .`, `yarn eslint .`) still means eslint runs
+  local bare
+  bare=$(printf '%s' "$CMD_NORM" | sed -E 's/(^|[;&|][[:space:]]*)(npx|yarn|npm[[:space:]]+exec|pnpm|bun|bunx|[a-z]+[[:space:]]+dlx)[[:space:]]+/\1/g')
+  printf '%s' "$bare" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?eslint([[:space:]]|$)' || return 1
+  # flags (-x) and dot-extension args (`.`, `.ts,.tsx`) don't scope the run;
+  # any real path token does → scoped, let it through
+  local t
+  for t in $(printf '%s' "$CMD_NORM" | sed -nE 's/.*([^;&|[:space:]]*\/)?eslint[[:space:]]+([^;&|]*).*/\2/p'); do
+    case "$t" in -*|.|.[a-z,]*) continue ;; *) return 1 ;; esac
+  done
+  return 0
+}
+if is_full_lint; then
+  printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh' && exit 0
+  deny "Heavy queue (global CLAUDE.md): whole-repo lint is a heavy run — serialize machine-wide. Rerun as: ~/.claude/hooks/typecheck-queue.sh <your command> with run_in_background: true. Compound (&& or ;) → ONE quoted arg. Report queued, read task output for the result."
   exit 0
 fi
 
