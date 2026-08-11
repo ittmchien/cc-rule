@@ -23,7 +23,16 @@ printf '%s' "$CMD" | grep -qE '^[[:space:]]*(pkill|pgrep|kill)[[:space:]][^;&|]*
 . "$HOME/.claude/hooks/hook-lib.sh"
 CMD_NORM=$(normalize_cmd "$CMD")
 
-ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
+# Repo of the COMMAND, not just the session cwd: `git -C <path> commit` and
+# `cd <path> && git commit` from a non-repo cwd resolved to empty ROOT, so
+# husky_typechecks said false and those commits skipped the queue (2026-08-11).
+CWD=$(printf '%s' "$IN" | jq -r '.cwd // "."')
+TARGET=$(printf '%s' "$CMD_NORM" | sed -nE 's/.*git[[:space:]]+-C[[:space:]]+([^[:space:];&|]+).*/\1/p' | head -1)
+[ -z "$TARGET" ] && TARGET=$(printf '%s' "$CMD_NORM" | sed -nE 's/(^|[;&|][[:space:]]*)cd[[:space:]]+([^[:space:];&|]+).*/\2/p' | head -1)
+case "$TARGET" in "~"*) TARGET="$HOME${TARGET#\~}" ;; esac
+case "$TARGET" in "") TARGET="$CWD" ;; /*) ;; *) TARGET="$CWD/$TARGET" ;; esac
+ROOT=$(git -C "$TARGET" rev-parse --show-toplevel 2>/dev/null)
+[ -z "$ROOT" ] && ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null)
 husky_typechecks() {
   [ -n "$ROOT" ] && grep -qE 'tsc|type-?check' "$ROOT/.husky/pre-commit" 2>/dev/null
 }
@@ -63,6 +72,32 @@ is_full_lint() {
 if is_full_lint; then
   printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh' && exit 0
   deny "Heavy queue (global CLAUDE.md): whole-repo lint is a heavy run — serialize machine-wide. Rerun as: ~/.claude/hooks/typecheck-queue.sh <your command> with run_in_background: true. Compound (&& or ;) → ONE quoted arg. Report queued, read task output for the result."
+  exit 0
+fi
+
+# --- build / bundle / test-suite gate (2026-08-11) ---
+# Same CPU+RAM class as typecheck; these slipped the gate and raced queued
+# typechecks. Scoped single-file test runs stay free (a path arg = scoped).
+is_heavy_build() {
+  local hit="" t
+  # pm script: `yarn build`, `yarn build:web`, `npm run test`, `yarn test:unit`.
+  # Runner required here so the `test` shell builtin (`test -f x`) stays free.
+  printf '%s' "$CMD_NORM" | grep -qE '(yarn|npm|pnpm|bun|turbo)([[:space:]]+run)?[[:space:]]+([a-z-]+:)?(build|test)[:a-z-]*([[:space:]]|$)' && hit=1
+  # binaries, bare or behind any runner (`npx vitest run`, node_modules/.bin/jest)
+  printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|/[:space:]])(xcodebuild|gradlew?|jest|vitest|mocha|webpack|rollup)([[:space:]]|$)' && hit=1
+  printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|/[:space:]])((next|vite)[[:space:]]+build|expo[[:space:]]+(prebuild|export|run(:[a-z]+)?)|playwright[[:space:]]+test|cypress[[:space:]]+run|cargo[[:space:]]+(build|test)|pod[[:space:]]+install)([[:space:]]|$)' && hit=1
+  # dependency install: native rebuild + heavy IO, same class
+  printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)(yarn[[:space:]]*($|[;&|])|(yarn|pnpm|bun)[[:space:]]+(install|add|remove|up(grade)?)([[:space:]]|$)|npm[[:space:]]+(ci|install)([[:space:]]|$))' && hit=1
+  [ -n "$hit" ] || return 1
+  # a path/file arg means one target, not the whole repo → light, let it through
+  for t in $(printf '%s' "$CMD_NORM" | sed -nE 's/.*(build|test|jest|vitest)[:a-z-]*[[:space:]]+(.*)/\2/p'); do
+    case "$t" in */*|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.json) return 1 ;; esac
+  done
+  return 0
+}
+if is_heavy_build; then
+  printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh' && exit 0
+  deny "Heavy queue (global CLAUDE.md): build/bundle/test-suite is a heavy run — serialize machine-wide. Rerun as: ~/.claude/hooks/typecheck-queue.sh <your command> with run_in_background: true. Compound (&& or ;) → ONE quoted arg. Report queued, read task output for the result."
   exit 0
 fi
 

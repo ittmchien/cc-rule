@@ -41,7 +41,7 @@ if [ -n "$TRIGGER" ]; then
       tcmd=$(ps -ww -o command= -p "$tpid" 2>/dev/null | tr '\n' ' ')
       [ -z "${tcmd// /}" ] && continue
       is_bg_proc "$tcmd" && continue
-      is_from_vscode "$tpid" && continue
+      is_editor_service "$tpid" && continue
       in_root "$tpid" && TPIDS="$TPIDS $tpid"
     done
   fi

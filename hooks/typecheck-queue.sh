@@ -26,11 +26,11 @@ echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT INT TERM
 
 # Lock only serializes wrapper users (Claude sessions). A heavy run started
-# outside (user's own terminal) holds no lock → wait it out too, holding the
-# lock so queued sessions keep total order. Skips (is_bg_proc): other
-# wrappers, waiters, Next servers, tsserver/eslint server/--watch — matched by
-# cmdline, NOT parent chain: the old is_from_vscode walk wrongly exempted real
-# typechecks run from VS Code integrated terminals (removed 2026-07-16).
+# outside (user's own terminal, or a Claude command that slipped the gate)
+# holds no lock → wait it out too, holding the lock so queued sessions keep
+# total order. Two-layer skip: cmdline (is_bg_proc — wrappers, waiters, dev
+# servers, tsserver/--watch) + parent chain (is_editor_service — language
+# servers only; integrated-terminal runs still count as competition).
 . "$HOME/.claude/hooks/hook-lib.sh"
 external_running() {
   local pid cmd
@@ -39,11 +39,18 @@ external_running() {
     cmd=$(ps -ww -o command= -p "$pid" 2>/dev/null | tr '\n' ' ')
     [ -z "${cmd// /}" ] && continue
     is_bg_proc "$cmd" && continue
+    is_editor_service "$pid" && continue
+    BLOCKER="$pid ${cmd:0:120}"
     return 0
   done
   return 1
 }
-while external_running; do sleep 10; done
+BLOCKER=""
+while external_running; do
+  # tell the task log why it is stalled — a silent wait reads as a hung run
+  echo "[queue] waiting on heavy process: $BLOCKER"
+  sleep 10
+done
 
 # single arg = whole shell command (compound `git add … && git commit …`);
 # multi arg = plain argv
