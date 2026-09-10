@@ -92,7 +92,11 @@ Every written/edited chunk → one purpose comment (bug/ticket ID or feature) at
 
 ## Commit Messages
 
-Subject: conventional + ticket ID, <100 chars (else commitlint fail + re-run) — overflow → detail to body. Body: changes only, bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars too (commitlint `body-max-line-length`) — long bullet → split, never one giant line. Exception: MR review-fix commits embed score+findings (rule below wins). Enforced `commit-msg-length-gate.sh`.
+Ticket ID MANDATORY: last line, bare `DP-XXXX`, blank line before, never in subject. ID from user's message FIRST (many tasks share one branch) > branch name > Linear issue in play; none → ASK.
+
+Subject: conventional, <100 chars (else commitlint fail + re-run) — overflow → detail to body. Body: changes only, bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars too (commitlint `body-max-line-length`) — long bullet → split, never one giant line. Exception: MR review-fix commits embed score+findings (rule below wins). Enforced `commit-msg-length-gate.sh`.
+
+One commit per related group (feature/area/layer), `git add <paths>` per group, ID footer on all; ceiling 50 files — group over 50 -> split further. Merge commit exempt. Enforced `commit-file-count-gate.sh`.
 
 ## Code Review Before Commit/Push
 
@@ -187,21 +191,23 @@ Trigger: "chuẩn bị"/"deploy" + prod/release. Deploy ticket ID optional; user
 
 ## Daily Report
 
-Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only EXCEPT step 5 branch cleanup (user-confirmed delete).
+Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only EXCEPT step 7 branch cleanup (user-confirmed delete).
 
 1. Window: today = Monday → `--since="last Friday 00:00"` (covers Fri-Sun, weekend included); else → `--since="yesterday 00:00"`. In-dev: `git log origin/dev --author=chien.tm --no-merges --since="<window>"` → grep `DP-[0-9]+`, dedupe, group by day.
 2. Not-in-dev: my DP branches/commits before window, commit not ancestor of origin/dev (`merge-base --is-ancestor`) → list, oldest first.
-3. Linear: `list_issues` assignee=me (+ my-name label if exists); status NOT in {Ready for Dev, Ready for Prod, Done} → group by status.
-4. Report VN: per-day merged / chưa vào dev / Linear còn treo (by status). IDs bare `DP-XXXX`, one/line, copyable — nothing after ID (no title/summary).
-5. `-test` cleanup: for each task branch confirmed in dev (its tip = ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` branch (local + `origin/`). Any found → ASK via AskUserQuestion multiSelect: one option per `-test` branch + one "Xóa tất cả nhánh -test" option. User picks → delete only picked (local `git branch -D`, remote `git push origin --delete`); none picked → skip, no delete. Never delete `-test` whose task NOT yet in dev.
+3. In-dev-not-in-release: per step-1 ID, `merge-base --is-ancestor <dev commit> origin/release`; not ancestor = chua len release. Split: all pending / partial.
+4. Linear: `list_issues` assignee=me (+ my-name label if exists); status NOT in {Ready for Dev, Ready for Prod, Done} → group by status.
+5. Report VN: per-day merged / da vao dev chua len release / chưa vào dev / Linear còn treo (by status). IDs bare `DP-XXXX`, one/line, copyable — nothing after ID (no title/summary).
+6. Summary block after ID lists (separate section, keeps lists bare): one line per ID, `- DP-XXXX: <việc làm, VN, ngắn>`. Source = Linear title (`get_issue`, priority) + my commit subjects for detail; Linear unreachable → commits only, mark unverified. Every ID in step 5 gets a line, no ID left out.
+7. `-test` cleanup: for each task branch confirmed in dev (its tip = ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` branch (local + `origin/`). Any found → ASK via AskUserQuestion multiSelect: one option per `-test` branch + one "Xóa tất cả nhánh -test" option. User picks → delete only picked (local `git branch -D`, remote `git push origin --delete`); none picked → skip, no delete. Never delete `-test` whose task NOT yet in dev.
 
 ## OT Auto-Log
 
-Hook `ot-auto-log.sh` (UserPromptSubmit `prompt` + Stop `stop`; no-op unless payload `.cwd` under `~/company/`) records OT automatically. OT window = **all of Sat/Sun** (whole day, daytime included) **or from 18:30 on weekday** — nothing before 18:30 on weekday recorded at all. Hours before 08:00 belong to previous day's session, so 22:00→02:00 stays one row on earlier day. State = marker `state/ot-log/open-session` holding `start,last-seen,turn-start`; `stop` refreshes last-seen on every turn end, so **end = when work actually finished**, not when prompt was typed and not when task committed/pushed/MR'd. Flushes to `~/company/ot-auto-log.csv` (cols `start,end`) on first prompt landing on *different workday* (same 08:00 boundary the report uses) — one evening = exactly one row, gross span only (start of first prompt → last activity), no idle-gap splitting. Floor, not exact: work done before that session's first prompt not counted.
+Hook `ot-auto-log.sh` (UserPromptSubmit `prompt` + Stop `stop`; no-op unless payload `.cwd` under `~/company/`) auto-records OT. Window = **all Sat/Sun** (whole day) **or from 18:00 weekday** — before 18:00 weekday never recorded. Before 08:00 belongs previous day → 22:00→02:00 one row on earlier day. Marker `state/ot-log/open-session` = `start,last-seen,turn-start`; `stop` refreshes last-seen → **end = work actually finished**, not prompt typed, not commit/push/MR. Flush → `~/company/ot-auto-log.csv` (`start,end`) on first prompt of *different workday* (08:00 boundary) — one evening = one row, gross span only, no idle-split. Floor: work before session's first prompt uncounted.
 
-Net hours: each prompt→stop turn appends `turn_start,turn_end` to `state/ot-log/intervals.csv`; net for row = sum of interval durations whose `turn_start` falls inside row's `[start,end]` — excludes idle gaps (meal, meeting, AFK) gross span includes. Default = gross; user flags break/ngắt quãng → also compute net, show both.
+Net: each prompt→stop turn appends `turn_start,turn_end` to `state/ot-log/intervals.csv`; net = sum intervals whose `turn_start` inside row `[start,end]` — cuts idle gaps (meal/meeting/AFK) gross keeps. Default gross; user says break/ngắt quãng → show both.
 
-Trigger: "report OT" / "tổng hợp OT". Read `~/company/ot-auto-log.csv` PLUS open marker if one exists (that session hasn't flushed yet). Group rows into workdays (8am boundary: end before 8h belongs to previous workday) and output ONLY table — no Name/Position/Month/Year header — in `~/Downloads/OT Log *.csv` format: `Date,From,To,Total (hours),Detail`. Total = gross span (net per rule above on request). Detail: `git log origin/dev --author=chien.tm` commits inside each row's [start,end] window (whichever `~/company/` repo was active), one short line per fix, no timestamps unless asked. Round per whatever rule user last gave in-session; default nearest half hour. After compiling, ask before clearing/archiving raw CSV (and matching `intervals.csv` lines) so nothing double-reported later.
+Trigger "report OT"/"tổng hợp OT": read CSV + open marker (unflushed session). Group workdays (8am boundary), output ONLY table (no Name/Position/Month/Year header), `~/Downloads/OT Log *.csv` format `Date,From,To,Total (hours),Detail`. Total = gross, clamp start first: weekday `max(start,18:00)`, weekend as-is; start missing/blank but end after 18:00 → count from 18:00; row ends before 18:00 → drop. Net on request. Detail: `git log origin/dev --author=chien.tm` commits inside `[start,end]` (whichever `~/company/` repo active), one short line/fix, no timestamps unless asked. Round per user's last in-session rule, default nearest half-hour. After compiling → ASK before clearing/archiving raw CSV + matching `intervals.csv` lines.
 
 ## MR Review Feedback
 
@@ -209,11 +215,11 @@ Trigger: ONLY user's message says "code review" (pasted feedback).
 
 1. Verify each finding first (superpowers:receiving-code-review) — no blind fixes.
 2. Ownership (`git blame` / `git diff <base>...HEAD`, `<base>` = MR target, ask if unknown): not in user's own branch changes (incl. kept-ours) → do NOT edit, draft reply comment (ALWAYS English, never VN) to paste in MR. Own → continue.
-3. Reject fix (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — extract const for semantically-fixed literal, abstraction with one use, etc.; judge worth vs cost per YAGNI/ponytail, only fix if worth it) → no logic change; ALWAYS both: code comment why current stays (commit+push) + GitLab reply draft (ALWAYS English) for user. Repeated rejected finding (match code comment / `Review score` commit body) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
+3. Reject fix (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — extract const for semantically-fixed literal, abstraction with one use, etc.; judge worth vs cost per YAGNI/ponytail, only fix if worth it) → touch NO code (no logic, no comment, no commit) — ONLY raw-text reply draft (English) in chat, copy-paste block for user. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
 4. Mechanical/peripheral (naming, types, style, small refactor, edge case keeping intended behavior) → fix, commit, push auto. Each fix follows Code Comments rule. Commit-gate hook denies once per commit-gate rule — self-resolve (touch marker per its instructions) and retry, never stop to ask. Branch has `-test` counterpart → after push, propagate per Hotfix Flow.
 5. Fix would change logic user just built (behavior, flow, business rules, API shape) → STOP, propose, wait.
 6. Fix commits: message BODY embeds review sent — score verbatim (e.g. `Review score: 7/10`) + each finding one line (`- <finding>: fixed/rejected/skipped`). Subject conventional.
-7. Report: fixed / rejected (comment added) / skipped (why) / comment drafted / awaiting approval.
+7. Report: fixed / rejected (draft only, no code) / skipped (why) / comment drafted / awaiting approval.
 8. Anti-trôi-chat: pending drafts re-verified each turn — fix needed → fix+commit+push, drop; still reject → re-print verbatim EVERY report + latest findings, cycle.
 
 ## Terminal Title
