@@ -1,14 +1,11 @@
 #!/bin/bash
 # Auto OT logger for repos under ~/company.
-# OT window: all of Sat/Sun, or from 18:30 on a weekday. Hours before 08:00
-# belong to the previous day's session, so 22:00->02:00 stays one row.
-# The marker holds "start,last-seen,turn-start"; `stop` refreshes last-seen so
-# the end time is when work actually finished, not when a prompt was typed.
-# It flushes once a prompt lands on a different workday (08:00 boundary) — the
-# same grouping the OT report uses, so one evening is always exactly one row.
-# Net hours: each prompt->stop turn is appended to intervals.csv; summing
-# those durations excludes idle gaps between turns (dinner, meetings, etc)
-# that the gross start/last-seen span would otherwise include.
+# Window: all of Sat/Sun, or from 18:00 on a weekday; before 08:00 belongs to
+# the previous day's session, so 22:00->02:00 stays one row.
+# Marker "start,last-seen,turn-start": `stop` refreshes last-seen, so end = when
+# work finished, not when a prompt was typed. Flushes on the first prompt of a
+# different workday (08:00 boundary) -> one evening is exactly one row.
+# intervals.csv holds each prompt->stop turn, so net hours can drop idle gaps.
 # ponytail: one global marker, no per-repo split.
 set -u
 export LC_ALL=C
@@ -24,7 +21,7 @@ case "$CWD" in "$HOME"/company/*) ;; *) exit 0 ;; esac
 
 NOW=$(date '+%Y-%m-%d %H:%M:%S')
 DOW=$(date '+%u'); HM=$(date '+%H%M')
-in_ot() { [ "$DOW" -gt 5 ] || [ "$HM" -ge 1830 ] || [ "$HM" -lt 800 ]; }
+in_ot() { [ "$DOW" -gt 5 ] || [ "$HM" -ge 1800 ] || [ "$HM" -lt 800 ]; }
 
 # Workday a timestamp belongs to: before 08:00 counts as the previous day.
 workday() {

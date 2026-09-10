@@ -34,7 +34,18 @@ fi
 
 IN=$(cat)
 PROMPT=$(printf '%s' "$IN" | jq -r '.prompt // empty')
-ID=$(printf '%s' "$PROMPT" | grep -oiE '[A-Z][A-Z0-9]{1,9}-[0-9]{2,}' | head -1 | tr '[:lower:]' '[:upper:]')
+# ponytail: strip filesystem paths BEFORE matching — the scratchpad dir
+# `/private/tmp/claude-501/...` made the case-insensitive match fire on
+# `claude-501` and rename the tab to CLAUDE-501. Tokens starting with / ~ ./ ../
+# are dropped; URLs are kept, so an ID pasted inside a Linear link still counts.
+# The blacklist catches the same words when they arrive unslashed (backticks,
+# relative paths) — keep it short, it is a denylist not a spec.
+ID=$(printf '%s' "$PROMPT" \
+  | tr '[:space:]' '\n' \
+  | grep -vE '^(/|~|\.{1,2}/)' \
+  | grep -oiE '[A-Z][A-Z0-9]{1,9}-[0-9]{2,}' \
+  | grep -viE '^(claude|console|tmp)-' \
+  | head -1 | tr '[:lower:]' '[:upper:]')
 if [ -n "$ID" ]; then
   # same ID -> keep "<ID> - <desc>"; new/changed ID -> reset to bare ID
   case "$(cat "$STATE" 2>/dev/null)" in "$ID"*) ;; *) printf '%s' "$ID" > "$STATE" ;; esac

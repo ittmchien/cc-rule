@@ -49,7 +49,7 @@ BLOCKER=""
 while external_running; do
   # tell the task log why it is stalled — a silent wait reads as a hung run
   echo "[queue] waiting on heavy process: $BLOCKER"
-  sleep 10
+  sleep 5
 done
 
 # single arg = whole shell command (compound `git add … && git commit …`);
