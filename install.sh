@@ -52,4 +52,54 @@ if [ -d "$REPO_DIR/skills" ]; then
   done
 fi
 
-echo "done. Hooks fire only if referenced in ~/.claude/settings.json — this repo ships settings.example.json as a reference, it does NOT link it."
+# Hook scripts arrive without the exec bit on a fresh clone on some setups.
+chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/hooks/cbm-* 2>/dev/null || true
+
+# Tools the hooks shell out to. Missing ones are a warning, not a failure —
+# a hook that cannot find jq exits 0 and the session still works.
+MISSING=""
+for t in jq git node; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING $t"; done
+[ -n "$MISSING" ] && echo "warn missing tools:$MISSING — hooks using them will no-op"
+
+# settings.json is NOT symlinked: it holds machine-local keys (plugins, theme,
+# model) this repo has no business owning. Only `.hooks` is installed from the
+# example, and the example's absolute paths are rewritten for this machine —
+# it was dumped on another account, so /Users/<someone> and the nvm node path
+# do not exist here.
+# ponytail: sed over the JSON text, not a jq walk — one line, same result.
+install_settings() {
+  local src="$REPO_DIR/settings.example.json" dst="$CLAUDE_DIR/settings.json"
+  [ -f "$src" ] || { echo "skip settings: no settings.example.json"; return; }
+  command -v jq >/dev/null 2>&1 || { echo "skip settings: jq not installed"; return; }
+
+  local portable hooks
+  portable=$(sed -E "s#/Users/[^/\"]+#$HOME#g" "$src")
+  hooks=$(printf '%s' "$portable" | jq '.hooks')
+
+  if [ -f "$dst" ]; then
+    cp "$dst" "$dst.bak-$(date +%Y%m%d%H%M%S)"
+    printf '%s' "$(jq --argjson h "$hooks" '.hooks = $h' "$dst")" > "$dst"
+    echo "merge settings: .hooks replaced (previous file backed up)"
+  else
+    printf '%s' "$portable" | jq '{hooks, permissions, model, effortLevel}' > "$dst"
+    echo "write settings: $dst (hooks + permissions from example)"
+  fi
+
+  # statusLine points at a sibling repo; wire it only when that repo is cloned
+  # and node is on PATH, else leave the key out so Claude does not error.
+  local node_bin; node_bin=$(command -v node 2>/dev/null || true)
+  if [ -n "$node_bin" ] && [ -f "$HOME/cc-statusline/index.js" ]; then
+    printf '%s' "$(jq --arg c "$node_bin $HOME/cc-statusline/index.js" \
+      '.statusLine = {type:"command", command:$c, refreshInterval:1}' "$dst")" > "$dst"
+    echo "wire statusLine -> $HOME/cc-statusline/index.js"
+  else
+    echo "skip statusLine: clone cc-statusline next to this repo to enable it"
+  fi
+}
+
+case "${1:-}" in
+  --no-settings) echo "skip settings (--no-settings)" ;;
+  *) install_settings ;;
+esac
+
+echo "done. Restart Claude Code so it reloads ~/.claude/settings.json."
