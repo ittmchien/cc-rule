@@ -1,2 +1,3 @@
 hooks/state/
 hooks/.typecheck-lock/
+*.bak
