@@ -201,6 +201,7 @@ Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only E
 5. Report VN: per-day merged / da vao dev chua len release / chưa vào dev / Linear còn treo (by status). IDs bare `DP-XXXX`, one/line, copyable — nothing after ID (no title/summary).
 6. Summary block after ID lists (separate section, keeps lists bare): one line per ID, `- DP-XXXX: <việc làm, VN, ngắn>`. Source = Linear title (`get_issue`, priority) + my commit subjects for detail; Linear unreachable → commits only, mark unverified. Every ID in step 5 gets a line, no ID left out.
 7. `-test` cleanup: for each task branch confirmed in dev (its tip = ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` branch (local + `origin/`). Any found → ASK via AskUserQuestion multiSelect: one option per `-test` branch + one "Xóa tất cả nhánh -test" option. User picks → delete only picked (local `git branch -D`, remote `git push origin --delete`); none picked → skip, no delete. Never delete `-test` whose task NOT yet in dev.
+8. Month-end → OT report AUTO: today = last day of month, or last day falls Sat/Sun and today = Friday before it → after step 7 run OT report (rule below) in same reply, no ask. Compute date with `date`, never eyeball calendar.
 
 ## OT Auto-Log
 
@@ -208,7 +209,7 @@ Hook `ot-auto-log.sh` (UserPromptSubmit `prompt` + Stop `stop`; no-op unless pay
 
 Net: each prompt→stop turn appends `turn_start,turn_end` to `state/ot-log/intervals.csv`; net = sum intervals whose `turn_start` inside row `[start,end]` — cuts idle gaps (meal/meeting/AFK) gross keeps. Default gross; user says break/ngắt quãng → show both.
 
-Trigger "report OT"/"tổng hợp OT": read CSV + open marker (unflushed session). Group workdays (8am boundary), output ONLY table (no Name/Position/Month/Year header), `~/Downloads/OT Log *.csv` format `Date,From,To,Total (hours),Detail`. Total = gross, clamp start first: weekday `max(start,18:00)`, weekend as-is; start missing/blank but end after 18:00 → count from 18:00; row ends before 18:00 → drop. Net on request. Detail: `git log origin/dev --author=chien.tm` commits inside `[start,end]` (whichever `~/company/` repo active), one short line/fix, no timestamps unless asked. Round per user's last in-session rule, default nearest half-hour. After compiling → ASK before clearing/archiving raw CSV + matching `intervals.csv` lines.
+Trigger "report OT"/"tổng hợp OT", or Daily Report step 8 (month-end, auto): read CSV + open marker (unflushed session). Group workdays (8am boundary), output ONLY table (no Name/Position/Month/Year header), `~/Downloads/OT Log *.csv` format `Date,From,To,Total (hours),Detail`. Total = gross, clamp start first: weekday `max(start,18:00)`, weekend as-is; start missing/blank but end after 18:00 → count from 18:00; row ends before 18:00 → drop. Net on request. Detail: `git log origin/dev --author=chien.tm` commits inside `[start,end]` (whichever `~/company/` repo active), one short line/fix, no timestamps unless asked. Round per user's last in-session rule, default nearest half-hour. After compiling → ASK before clearing/archiving raw CSV + matching `intervals.csv` lines.
 
 ## MR Review Feedback
 
