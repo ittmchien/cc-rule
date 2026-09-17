@@ -108,7 +108,8 @@ Trigger: ONLY user asks commit/push ("commit"/"push", /git:cm, /git:cp, git-mana
 - Scope = user's OWN changes only; exclude incoming merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing of mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
 - Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
-- Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`); Write/Edit to markers denied (`edit-routing-gate.sh`).
+- Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`); Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks — hook denies whole compound, touch never runs.
+- NEVER chain `git add`+`git commit` (`&&`, `;`, one heredoc) nor `git commit`+`git push`: gate denial kills WHOLE compound → `add` never runs, retry commits everything EXCEPT those files, miss surfaces much later as `git merge` "local changes would be overwritten" on already-pushed incomplete commit. Stage one call → confirm `git status --porcelain` → commit next call. Queue wrapper same: Heavy Run Queue's "ONE quoted arg" = install+commit share slot; `git add` stays own call BEFORE wrapped command.
 
 ## Merge Branch into Current Branch
 
