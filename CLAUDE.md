@@ -201,7 +201,7 @@ Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only E
 5. Report VN: per-day merged / da vao dev chua len release / chưa vào dev / Linear còn treo (by status). IDs bare `DP-XXXX`, one/line, copyable — nothing after ID (no title/summary).
 6. Summary block after ID lists (separate section, keeps lists bare): one line per ID, `- DP-XXXX: <việc làm, VN, ngắn>`. Source = Linear title (`get_issue`, priority) + my commit subjects for detail; Linear unreachable → commits only, mark unverified. Every ID in step 5 gets a line, no ID left out.
 7. `-test` cleanup: for each task branch confirmed in dev (its tip = ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` branch (local + `origin/`). Any found → ASK via AskUserQuestion multiSelect: one option per `-test` branch + one "Xóa tất cả nhánh -test" option. User picks → delete only picked (local `git branch -D`, remote `git push origin --delete`); none picked → skip, no delete. Never delete `-test` whose task NOT yet in dev.
-8. Month-end → OT report AUTO: today = last day of month, or last day falls Sat/Sun and today = Friday before it → after step 7 run OT report (rule below) in same reply, no ask. Compute date with `date`, never eyeball calendar.
+8. Month-end → OT report AUTO: today = last day of month, or last day falls Sat/Sun and today = nearest Friday before it (= month's last Friday) → after step 7 run OT report (rule below) in same reply, no ask. Compute date with `date`, never eyeball calendar.
 
 ## OT Auto-Log
 
