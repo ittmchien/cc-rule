@@ -11,9 +11,10 @@ MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
 GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/guest"
 PW_DIR="$HOME/.cache/playwright-mcp/devtify"
 
-# Another live chat (parent not reaped → ppid != 1) holds a real-profile attach
+# Another live chat holds a real-profile attach: skip orphans (ppid 1) and this
+# chat's own stale ones (same parent — /mcp reconnect leaves the old alive)
 real_profile_busy() {
-  ps -eo ppid=,command= | awk '$1 != 1 && /npm exec chrome-devtools-mcp@latest --autoConnect/' | grep -q .
+  ps -eo ppid=,command= | awk -v me="$PPID" '$1 != 1 && $1 != me && /npm exec chrome-devtools-mcp@latest --autoConnect/' | grep -q .
 }
 # A Chrome is already running on this user-data-dir
 dir_busy() { pgrep -f -- "--user-data-dir=$1( |$)" >/dev/null; }
