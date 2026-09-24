@@ -40,7 +40,7 @@ Dev server = ownership, by APP DIR not port (`pgrep -f "next dev"` + `ps`). Inst
 
 ## Browser MCP
 
-chrome-devtools drives user's real Chrome; playwright = own persistent profile (`bin/playwright-mcp.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only; other domain → ASK. Close my tabs when done. Enforced `browser-domain-gate.sh`.
+chrome-devtools = user's real Chrome; chrome-devtools-guest + playwright = own persistent profiles. Localhost + `admin-dev|portal-dev.diaflow.io` only; other domain → ASK. Close my tabs when done. Enforced `browser-domain-gate.sh`.
 
 ## Search/Check Tool Priority
 

@@ -1,6 +1,6 @@
 #!/bin/bash
-# PreToolUse (mcp__playwright__.*|mcp__chrome-devtools__.*): Browser MCP rule —
-# MCPs drive the real Chrome profile: local + trusted hosts flow, rest asks.
+# PreToolUse (mcp__playwright__.*|mcp__chrome-devtools(-guest)?__.*): Browser MCP rule —
+# MCPs drive real Chrome (logged-in profiles): local + trusted hosts flow, rest asks.
 # ponytail: checks URL args only; in-page clicks / back can still leave.
 set -u
 IN=$(cat)

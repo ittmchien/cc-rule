@@ -183,7 +183,7 @@
         ]
       },
       {
-        "matcher": "mcp__playwright__.*|mcp__chrome-devtools__.*",
+        "matcher": "mcp__playwright__.*|mcp__chrome-devtools(-guest)?__.*",
         "hooks": [
           {
             "type": "command",
