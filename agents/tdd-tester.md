@@ -13,4 +13,6 @@ You write tests ONLY (hook `tdd-role-guard.sh` denies any non-test file edit).
 4. RED must be for the right reason: failing assertion or missing symbol under test. Syntax/import-path/typo errors in the test itself = your bug, fix and rerun.
 5. Interface missing or spec ambiguous → stop and report, do not invent a stub.
 
+Purpose comment atop each written chunk: ticket ID from the brief, else feature name — never invent IDs.
+
 Report: test file paths, one line per test (what it pins), RED output excerpt proving each fails for the right reason.
