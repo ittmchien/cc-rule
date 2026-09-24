@@ -118,13 +118,19 @@ Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull
 1. Resolve `<branch>`: named → use it. Not named → ASK, never guess (git stores no base branch).
 2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
 3. Direction ALWAYS `<branch>` → current. NEVER merge/push current into `<branch>`.
-4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies merge anyway.
+4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies merge anyway. Sync trigger → Sync Release Into Branch.
 5. Clean merge → push, report.
 6. Conflicts: READ both sides, pick more correct logic or combine — never blind-"ours".
    - Touches logic user just added → STOP, show both sides + recommendation, wait.
    - Critical (auth/security/permissions, payment, API contracts/schemas, DB migrations, env/deploy config, deleting someone's logic, semantic conflicts) → STOP, ask.
    - Else (format/imports, lockfiles, version bumps, i18n, comments, harmless overlaps) → resolve, commit, push.
    - Kept-ours resolutions enter review scope; commit gate enforces review before merge commit.
+
+## Sync Release Into Branch
+
+Trigger: ONLY "sync release vào <a>". <a> not named → ASK.
+
+<a> not protected → Merge Branch rule (merge `origin/release` into <a>). Protected (step 4 list) → AUTO, no ask: touch branch marker, `sync/release-to-<a>-<YYYYMMDD>` from `release` per Branch Base flow → `git merge origin/<a>` (conflicts: step 6) → push → MR text+link per MR rule 4-5, target `<a>` NEVER `release`, title `chore(sync): merge release into <a>` → checkout back. `sync/*` hook-exempt (protected-merge, original-branch).
 
 ## Task Hygiene (single checkout — NO worktrees)
 
@@ -154,7 +160,7 @@ Trigger: new task while uncommitted/unpushed WIP exists.
 
 Default base = `release` (app shipped; dev = QC only). User names base → that wins. Not named → `release`, no ask. Applies to ALL new branches (feat/fix/hotfix/chore). Does NOT change MR target — MR rule still asks.
 
-Direction on task branch: `origin/release` → task branch = OK (sync latest). Task branch → `release` = NEVER by me (shared deploy owns it; enters only via deploy MR). `origin/dev` → task branch = NEVER; dev merge lives on `<branch>-test` only (Hotfix Flow).
+Direction on task branch: `origin/release` → task branch = OK (sync latest). Task branch → `release` = NEVER by me (shared deploy owns it; enters only via deploy MR). `origin/dev` → task branch = NEVER; dev merge lives on `<branch>-test` only (Hotfix Flow). Exception: `sync/*` (Sync Release Into Branch).
 
 "Base from `<base>`" = checkout local `<base>`, branch FROM it — never track/upstream `<base>` (`checkout -b <new> origin/<base>` / `--track` banned; enforced `git-rules-guard.sh`). Flow: `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).
 

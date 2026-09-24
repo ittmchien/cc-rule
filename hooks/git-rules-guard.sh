@@ -124,7 +124,8 @@ fi
 
 # Merge Branch rule: direction ALWAYS source -> current; never merge/push current into protected
 PROT='(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'
-if printf '%s' "$BRANCH" | grep -qE "$PROT"; then
+# Sync Release rule: sync/* name carries release/<a> segments, not protection
+if [[ "$BRANCH" != sync/* ]] && printf '%s' "$BRANCH" | grep -qE "$PROT"; then
   if printf '%s' "$CMD" | grep -qE "${GIT_SUB}merge([[:space:]]|$)"; then
     decide deny "CLAUDE.md Merge Branch rule: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
   fi
@@ -147,7 +148,8 @@ fi
 ORIG=$(cat "$STATE")
 # Hotfix Flow: `<orig>-test` throwaway branch is part of the sanctioned auto
 # flow (merge dev there, push, MR to dev) — commit/push on it needs no re-ask
-case "$BRANCH" in "$ORIG-test"|"${ORIG}_test") exit 0 ;; esac
+# Sync Release rule: sync/* commit/push is part of its auto flow too
+case "$BRANCH" in "$ORIG-test"|"${ORIG}_test"|sync/*) exit 0 ;; esac
 if [ "$BRANCH" != "$ORIG" ] && printf '%s' "$CMD" | grep -qE "${GIT_SUB}(commit|push)([[:space:]]|$)"; then
   decide deny "CLAUDE.md branch rule: session's original branch is '$ORIG' but current is '$BRANCH'. Switch back, or if the user explicitly approved this branch, update the record: echo '$BRANCH' > $STATE"
 fi
