@@ -78,7 +78,7 @@ Trigger: user asks TDD. Main = dispatcher (plan/brief/verify, never edits tests/
 2. Main: `git status` tests only → `git hash-object` them.
 3. `tdd-coder` (spec + test paths) → GREEN → refactor.
 4. Main: hashes unchanged (else reject, redo) + rerun tests. Done → full suite via queue wrapper.
-Hook `tdd-role-guard.sh` walls roles (tester: tests only; coder: no tests/snapshots/runner config).
+Roles enforced `tdd-role-guard.sh`.
 
 ## Completion Check
 
@@ -140,7 +140,7 @@ Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull
 
 Trigger: ONLY "sync release vào <a>". <a> not named → ASK.
 
-<a> not protected → Merge Branch rule (merge `origin/release` into <a>). Protected (step 4 list) → AUTO, no ask: touch branch marker, `sync/release-to-<a>-<YYYYMMDD>` from `release` per Branch Base flow → `git merge origin/<a>` (conflicts: step 6) → push → MR text+link per MR rule 4-5, target `<a>` NEVER `release`, title `chore(sync): merge release into <a>` → checkout back. `sync/*` hook-exempt (protected-merge, original-branch).
+<a> not protected → Merge Branch rule (merge `origin/release` into <a>). Protected (step 4 list) → AUTO, no ask: touch branch marker, `sync/release-to-<a>-<YYYYMMDD>` from `release` per Branch Base flow → `git merge origin/<a>` (conflicts: step 6) → push → MR text+link per MR rule 4-5, target `<a>` NEVER `release`, title `chore(sync): merge release into <a>` → checkout back. `git-rules-guard.sh` exempts `sync/*`.
 
 ## Task Hygiene (single checkout — NO worktrees)
 
