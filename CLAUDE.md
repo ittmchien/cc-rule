@@ -38,6 +38,10 @@ Watcher/test tool I spawn → track PID at launch, kill when testing done (befor
 
 Dev server = ownership, by APP DIR not port (`pgrep -f "next dev"` + `ps`). Instance already serving that dir → user's: reuse, never kill, never start 2nd on another port (Next 16 refuses it but still grabs port + shares `.next/dev`, so killing mine killed theirs — 2026-08-06). Dir free → mine: keep across turns, kill on "tắt server" or when browser work ends. Killed theirs by accident → say so + restart same turn.
 
+## Browser MCP (real Chrome profile)
+
+chrome-devtools + playwright drive user's real Chrome. Localhost + `admin-dev|portal-dev.diaflow.io` only; other domain → ASK. Close my tabs when done. Enforced `browser-domain-gate.sh`.
+
 ## Search/Check Tool Priority
 
 Code search/check: MCP tools FIRST; grep/glob only if no MCP tool fits. Non-code: normal tools.

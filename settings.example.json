@@ -181,6 +181,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "mcp__playwright__.*|mcp__chrome-devtools__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/browser-domain-gate.sh",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [
