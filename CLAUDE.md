@@ -70,6 +70,16 @@ Shared/called code → impact check first: callers via `trace_path`/`search_grap
 
 Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → dispatch parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
 
+## TDD Split Agents
+
+Trigger: user asks TDD. Main = dispatcher (plan/brief/verify, never edits tests/impl). Slices SERIAL; next slice → SendMessage same pair (model change → fresh agent).
+0. Split into behavior slices, simplest first; show plan → dispatch, no wait. Model per slice: tester `sonnet` (`opus` if money/security/concurrency/state); coder per Edit Routing tier. Brief: spec + relevant rules.
+1. `tdd-tester` (spec + interface) → RED for right reason.
+2. Main: `git status` tests only → `git hash-object` them.
+3. `tdd-coder` (spec + test paths) → GREEN → refactor.
+4. Main: hashes unchanged (else reject, redo) + rerun tests. Done → full suite via queue wrapper.
+Hook `tdd-role-guard.sh` walls roles (tester: tests only; coder: no tests/snapshots/runner config).
+
 ## Completion Check
 
 After work done, re-verify WHOLE task before report — grep every call site/sibling case, not just named spot. Missed → fix, re-check, loop till clean. Same pass: DRY check — new/edited code duplicate existing helper/util/logic (search first) → reuse or extract shared, no copy-paste blocks. Enforced `completion-check-gate.sh` (Stop hook): code edited this turn → blocks stop until re-check + `touch` verified marker.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# install: symlink repo's CLAUDE.md/rules/hooks/commands into ~/.claude
+# install: symlink repo's CLAUDE.md/rules/hooks/commands/agents into ~/.claude
 # Existing real files/dirs are backed up to <name>.bak-<timestamp>, never deleted.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
-ITEMS=(CLAUDE.md rules hooks commands)
+ITEMS=(CLAUDE.md rules hooks commands agents)
 
 mkdir -p "$CLAUDE_DIR"
 mkdir -p "$REPO_DIR/hooks/state" # runtime state, gitignored, hooks expect it

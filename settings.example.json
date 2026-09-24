@@ -171,6 +171,16 @@
             "statusMessage": "Checking edit routing..."
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/tdd-role-guard.sh",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [
