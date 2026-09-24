@@ -102,4 +102,18 @@ case "${1:-}" in
   *) install_settings ;;
 esac
 
+# Browser MCP rule: chrome-devtools attaches to the user's running Chrome (real
+# profile; enable chrome://inspect/#remote-debugging once). Playwright runs real
+# Chrome on its own persistent profile (log in once) via bin/playwright-mcp.sh.
+install_mcp() {
+  command -v claude >/dev/null 2>&1 || { echo "skip mcp: claude CLI not found"; return; }
+  chmod +x "$REPO_DIR/bin/playwright-mcp.sh"
+  claude plugin disable playwright@claude-plugins-official >/dev/null 2>&1 || true
+  for name in chrome-devtools playwright; do claude mcp remove "$name" -s user >/dev/null 2>&1 || true; done
+  claude mcp add -s user chrome-devtools -- npx chrome-devtools-mcp@latest --autoConnect >/dev/null
+  claude mcp add -s user playwright -- "$REPO_DIR/bin/playwright-mcp.sh" >/dev/null
+  echo "mcp: chrome-devtools (--autoConnect) + playwright (own profile) registered"
+}
+install_mcp
+
 echo "done. Restart Claude Code so it reloads ~/.claude/settings.json."
