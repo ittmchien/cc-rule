@@ -1,11 +1,7 @@
 #!/bin/bash
-# Browser MCP rule: one launcher for the browser MCPs.
-#   devtools       → attach to the user's real Chrome profile; another chat
-#                    already attached → fall back to the own guest profile
-#   devtools-guest → own persistent guest profile (log in once, for auth)
-#   playwright     → own persistent Playwright profile
-# Own profiles open on the external display when attached; a profile locked by
-# another chat → throwaway isolated profile instead of a lock error.
+# Browser MCP rule launcher. devtools: real Chrome profile, another chat holds it
+# → guest. devtools-guest / playwright: own persistent profiles (log in once).
+# Own profiles open on the external display; locked by another chat → isolated.
 set -euo pipefail
 MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
 GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/guest"
@@ -45,7 +41,8 @@ case "$MODE" in
   playwright)
     profile=(--user-data-dir "$PW_DIR")
     dir_busy "$PW_DIR" && profile=(--isolated)
-    # Playwright MCP takes Chrome args only via config file
+    # Own profile, not --extension (loses tab on navigation: playwright-mcp#1465).
+    # Chrome args only via config file.
     CFG="${TMPDIR:-/tmp}/playwright-mcp-window.json"
     printf '{"browser":{"launchOptions":{"args":["--window-position=%s"]}}}' "$POS" > "$CFG"
     exec npx @playwright/mcp@latest --browser chrome "${profile[@]}" ${POS:+--config "$CFG"} "$@" ;;
