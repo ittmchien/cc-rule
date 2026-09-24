@@ -102,17 +102,19 @@ case "${1:-}" in
   *) install_settings ;;
 esac
 
-# Browser MCP rule: chrome-devtools = running Chrome, real profile (enable
-# chrome://inspect/#remote-debugging once); guest + playwright = own persistent
-# profiles, log in once. Playwright extension mode skipped: loses tab on
-# navigation (microsoft/playwright-mcp#1465).
+# Browser MCP rule (bin/browser-mcp.sh): chrome-devtools = real Chrome profile
+# (enable chrome://inspect/#remote-debugging once), falls back to guest when
+# another chat holds it; guest + playwright = own persistent profiles on the
+# external display. Playwright extension mode skipped: loses tab on navigation
+# (microsoft/playwright-mcp#1465).
 install_mcp() {
   command -v claude >/dev/null 2>&1 || { echo "skip mcp: claude CLI not found"; return; }
+  chmod +x "$REPO_DIR/bin/browser-mcp.sh"
   claude plugin disable playwright@claude-plugins-official >/dev/null 2>&1 || true
   for name in chrome-devtools chrome-devtools-guest playwright; do claude mcp remove "$name" -s user >/dev/null 2>&1 || true; done
-  claude mcp add -s user chrome-devtools -- npx chrome-devtools-mcp@latest --autoConnect >/dev/null
-  claude mcp add -s user chrome-devtools-guest -- npx chrome-devtools-mcp@latest --userDataDir "$HOME/.cache/chrome-devtools-mcp/guest" >/dev/null
-  claude mcp add -s user playwright -- npx @playwright/mcp@latest --browser chrome --user-data-dir "$HOME/.cache/playwright-mcp/devtify" >/dev/null
+  claude mcp add -s user chrome-devtools -- "$REPO_DIR/bin/browser-mcp.sh" devtools >/dev/null
+  claude mcp add -s user chrome-devtools-guest -- "$REPO_DIR/bin/browser-mcp.sh" devtools-guest >/dev/null
+  claude mcp add -s user playwright -- "$REPO_DIR/bin/browser-mcp.sh" playwright >/dev/null
   echo "mcp: chrome-devtools + chrome-devtools-guest + playwright registered"
 }
 install_mcp

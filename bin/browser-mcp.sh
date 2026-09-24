@@ -1,0 +1,52 @@
+#!/bin/bash
+# Browser MCP rule: one launcher for the browser MCPs.
+#   devtools       → attach to the user's real Chrome profile; another chat
+#                    already attached → fall back to the own guest profile
+#   devtools-guest → own persistent guest profile (log in once, for auth)
+#   playwright     → own persistent Playwright profile
+# Own profiles open on the external display when attached; a profile locked by
+# another chat → throwaway isolated profile instead of a lock error.
+set -euo pipefail
+MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
+GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/guest"
+PW_DIR="$HOME/.cache/playwright-mcp/devtify"
+
+# Another live chat (parent not reaped → ppid != 1) holds a real-profile attach
+real_profile_busy() {
+  ps -eo ppid=,command= | awk '$1 != 1 && /npm exec chrome-devtools-mcp@latest --autoConnect/' | grep -q .
+}
+# A Chrome is already running on this user-data-dir
+dir_busy() { pgrep -f -- "--user-data-dir=$1( |$)" >/dev/null; }
+
+# Top-left of first non-built-in screen, in Chrome's y-down global coords
+POS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(){
+  const s = $.NSScreen.screens, H = s.objectAtIndex(0).frame.size.height;
+  for (let i = 0; i < s.count; i++) {
+    const sc = s.objectAtIndex(i);
+    if (/Built-in/i.test(ObjC.unwrap(sc.localizedName))) continue;
+    const f = sc.frame;
+    return `${f.origin.x + 40},${H - (f.origin.y + f.size.height) + 40}`;
+  }
+  return "";
+}' 2>/dev/null || true)
+
+devtools_own() {
+  local profile=(--userDataDir "$GUEST_DIR")
+  dir_busy "$GUEST_DIR" && profile=(--isolated)
+  exec npx chrome-devtools-mcp@latest "${profile[@]}" ${POS:+"--chromeArg=--window-position=$POS"} "$@"
+}
+
+case "$MODE" in
+  devtools)
+    real_profile_busy && devtools_own "$@"
+    exec npx chrome-devtools-mcp@latest --autoConnect "$@" ;;
+  devtools-guest) devtools_own "$@" ;;
+  playwright)
+    profile=(--user-data-dir "$PW_DIR")
+    dir_busy "$PW_DIR" && profile=(--isolated)
+    # Playwright MCP takes Chrome args only via config file
+    CFG="${TMPDIR:-/tmp}/playwright-mcp-window.json"
+    printf '{"browser":{"launchOptions":{"args":["--window-position=%s"]}}}' "$POS" > "$CFG"
+    exec npx @playwright/mcp@latest --browser chrome "${profile[@]}" ${POS:+--config "$CFG"} "$@" ;;
+  *) echo "unknown mode: $MODE" >&2; exit 2 ;;
+esac
