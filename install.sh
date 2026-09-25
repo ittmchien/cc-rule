@@ -116,4 +116,19 @@ install_mcp() {
 }
 install_mcp
 
+
+# Shell functions (clearjs, mycc) live in shell/*.zsh; ~/.zshrc sources them all
+# with one loop line, appended once. Secrets stay in ~/.zshrc, never in this repo.
+install_shell() {
+  local rc="$HOME/.zshrc"
+  local line="for f in $REPO_DIR/shell/*.zsh(N); do source \"\$f\"; done"
+  if [ -f "$rc" ] && grep -qF "$REPO_DIR/shell/" "$rc"; then
+    echo "ok   shell: ~/.zshrc already sources $REPO_DIR/shell"
+    return
+  fi
+  printf '\n# cc-rule shell functions (clearjs, mycc)\n%s\n' "$line" >> "$rc"
+  echo "add  shell: ~/.zshrc now sources $REPO_DIR/shell/*.zsh"
+}
+install_shell
+
 echo "done. Restart Claude Code so it reloads ~/.claude/settings.json."
