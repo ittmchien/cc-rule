@@ -1,12 +1,13 @@
 #!/bin/bash
 # Browser MCP rule launcher. devtools: real Chrome profile, another chat holds it
-# → guest. devtools-guest / playwright: own persistent profiles (log in once).
+# → guest. devtools-guest / playwright: shared persistent guest profile (log in once).
 # Own profiles open on the external display; locked by another chat → isolated.
 set -euo pipefail
 MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
 # chrome-devtools-mcp's own default profile — already logged in, reuse it
 GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-profile"
-PW_DIR="${PLAYWRIGHT_MCP_PROFILE_DIR:-$HOME/.cache/playwright-mcp/devtify}"
+# Playwright shares the logged-in guest profile; devtools-guest holding it → isolated
+PW_DIR="${PLAYWRIGHT_MCP_PROFILE_DIR:-$GUEST_DIR}"
 
 # Another live chat holds a real-profile attach: skip orphans (ppid 1) and this
 # chat's own stale ones (same parent — /mcp reconnect leaves the old alive)
