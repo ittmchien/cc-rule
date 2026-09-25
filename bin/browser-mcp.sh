@@ -6,8 +6,7 @@ set -euo pipefail
 MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
 # chrome-devtools-mcp's own default profile — already logged in, reuse it
 GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-profile"
-# Playwright MCP's earlier default profile — already logged in, reuse it
-PW_DIR="${PLAYWRIGHT_MCP_PROFILE_DIR:-$HOME/Library/Caches/ms-playwright-mcp/mcp-chrome-e5d19bc}"
+PW_DIR="${PLAYWRIGHT_MCP_PROFILE_DIR:-$HOME/.cache/playwright-mcp/devtify}"
 
 # Another live chat holds a real-profile attach: skip orphans (ppid 1) and this
 # chat's own stale ones (same parent — /mcp reconnect leaves the old alive)
