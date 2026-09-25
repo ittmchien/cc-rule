@@ -52,6 +52,11 @@ while external_running; do
   sleep 5
 done
 
+# Lock serializes sessions, but one slot can still fan out: turbo defaults to
+# concurrency 10 → husky `turbo typecheck` spawned 6+ tsc at once on 16GB RAM,
+# swap filled (19/20GB) and runs took 50min+ (2026-09-25). Cap unless caller set it.
+export TURBO_CONCURRENCY="${TURBO_CONCURRENCY:-2}"
+
 # single arg = whole shell command (compound `git add … && git commit …`);
 # multi arg = plain argv
 if [ $# -eq 1 ]; then bash -c "$1"; else "$@"; fi
