@@ -4,7 +4,8 @@
 # Own profiles open on the external display; locked by another chat → isolated.
 set -euo pipefail
 MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
-GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/guest"
+# chrome-devtools-mcp's own default profile — already logged in, reuse it
+GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-profile"
 PW_DIR="$HOME/.cache/playwright-mcp/devtify"
 
 # Another live chat holds a real-profile attach: skip orphans (ppid 1) and this
