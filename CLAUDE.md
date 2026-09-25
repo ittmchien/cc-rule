@@ -40,7 +40,7 @@ Dev server ownership = APP DIR, not port (`pgrep -f "next dev"` + `ps`). Dir alr
 
 ## Browser MCP
 
-chrome-devtools = real Chrome (held by another chat → guest); chrome-devtools-guest + playwright = own profiles. Launcher `bin/browser-mcp.sh`. Localhost + `admin-dev|portal-dev.diaflow.io` only; other domain → ASK. Close my tabs when done. Enforced `browser-domain-gate.sh`.
+chrome-devtools = real Chrome (held by another chat → falls back to guest, tell user); chrome-devtools-guest + playwright = own profiles; launcher `bin/browser-mcp.sh`. First devtools use/session → ASK real vs guest, stick to it (`browser-profile-gate.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only; other domain → ASK. Close my tabs when done. Enforced `browser-domain-gate.sh`.
 
 ## Search/Check Tool Priority
 

@@ -191,6 +191,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "mcp__chrome-devtools(-guest)?__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/browser-profile-gate.sh",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [

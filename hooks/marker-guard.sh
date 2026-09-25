@@ -9,6 +9,6 @@ IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # guard fix: also cover branch-guard state files — a subagent rewriting the
 # recorded original branch would bypass the branch rule same as a marker touch
-printf '%s' "$CMD" | grep -qE '/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty)-|\.claude/hooks/state/' || exit 0
+printf '%s' "$CMD" | grep -qE '/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|browser-profile)-|\.claude/hooks/state/' || exit 0
 jq -cn '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:"Gate markers are main-loop authority — subagents never touch/remove them. Do your task, report back; the main loop satisfies its own gates."}}'
 exit 0
