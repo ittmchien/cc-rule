@@ -30,7 +30,10 @@ POS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(){
 devtools_own() {
   local profile=(--userDataDir "$GUEST_DIR")
   dir_busy "$GUEST_DIR" && profile=(--isolated)
-  exec npx chrome-devtools-mcp@latest "${profile[@]}" ${POS:+"--chromeArg=--window-position=$POS"} "$@"
+  # Drop the flags that block Chrome account sign-in / extensions (Playwright
+  # launches without them and signs in fine)
+  exec npx chrome-devtools-mcp@latest "${profile[@]}" ${POS:+"--chromeArg=--window-position=$POS"} \
+    --ignoreDefaultChromeArg=--enable-automation --ignoreDefaultChromeArg=--disable-extensions "$@"
 }
 
 case "$MODE" in
