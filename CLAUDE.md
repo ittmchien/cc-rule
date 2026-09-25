@@ -144,7 +144,7 @@ Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull
 
 Trigger: ONLY "sync release vào <a>". <a> not named → ASK.
 
-<a> not protected → Merge Branch rule (merge `origin/release` into <a>). Protected (step 4 list) → AUTO, no ask: touch branch marker, `sync/release-to-<a>-<YYYYMMDD>` from `release` per Branch Base flow → `git merge origin/<a>` (conflicts: step 6) → push → MR text+link per MR rule 4-5, target `<a>` NEVER `release`, title `chore(sync): merge release into <a>` → checkout back. `git-rules-guard.sh` exempts `sync/*`.
+<a> not protected → Merge Branch rule (merge `origin/release` into <a>). Protected (step 4 list) → AUTO, no ask: touch branch marker, `sync/release-to-<a>-<YYYYMMDD>` from `release` per Branch Base flow → `git merge origin/<a>` (conflicts: step 6) → push → MR text+link per MR rule 4-5b, target `<a>` NEVER `release`, title `chore(sync): merge release into <a>` → checkout back. `git-rules-guard.sh` exempts `sync/*`.
 
 ## Task Hygiene (single checkout — NO worktrees)
 
@@ -198,7 +198,8 @@ Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — br
 4. Copy-paste-ready title (conventional + ticket ID from branch, e.g. `fix(builder): ... (DP-1652)`) + description (changes, why, affected areas, testing notes). Target = `<base>`.
 5. Prefilled "New MR" link: source+target+title only — desc NEVER in URL (stays step-4 block); `merge_request[description]=%20` blanks GitLab auto-fill (empty param ignored). Web host from `git remote get-url origin` (strip `.git`, `git@host:path` → `https://host/path`), URL-encode values:
    `<web>/-/merge_requests/new?merge_request[source_branch]=<current>&merge_request[target_branch]=<base>&merge_request[title]=<title>&merge_request[description]=%20`. GitHub → `<web>/compare/<base>...<current>?expand=1&title=<title>`.
-6. NO MR creation (no glab/gh/API) — text + link only.
+5b. `<base>` = `release`/`<p>/release` → AUTO after MR link: tag link per series `<web>/-/tags/new?tag_name=<next>&ref=<base>`. Series (`fetch --tags` first): diff touches `apps/<p>/` + `<p>-v*` tags exist → `<p>-v*`; touches elsewhere → `v*`; `<base>` = `<p>/release` → `<p>-v*` only. `<next>` = top `git tag -l '<series>' --sort=-v:refname` + patch. Note: tag AFTER merge.
+6. NO MR/tag creation (no glab/gh/API) — text + links only.
 
 ## Deploy Prod Ticket (diaflow Linear)
 
