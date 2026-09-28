@@ -1,19 +1,70 @@
 #!/bin/bash
-# Browser MCP rule launcher. devtools: real Chrome profile, another chat holds it
-# → guest. devtools-guest / playwright: own persistent profiles (log in once).
-# Own profiles open on the external display; locked by another chat → isolated.
+# Browser MCP rule launcher: the one chrome-devtools MCP. Own Chrome profile per
+# repo (session cwd; linked worktree → main checkout's name), display name = repo name,
+# seeded once from the logged-in legacy guest profile. Opens on the external
+# display. Master held by another chat on the same repo → throwaway APFS clone.
 set -euo pipefail
-MODE="${1:?usage: browser-mcp.sh devtools|devtools-guest|playwright}"; shift
-GUEST_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-devtools"
-PW_DIR="${PLAYWRIGHT_MCP_PROFILE_DIR:-$HOME/.cache/playwright-mcp/playwright}"
+SEED_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-devtools"
+PROFILE_ROOT="$HOME/.cache/browser-mcp"
+CLONE_ROOT="$HOME/.cache/browser-mcp-clones"
 
-# Another live chat holds a real-profile attach: skip orphans (ppid 1) and this
-# chat's own stale ones (same parent — /mcp reconnect leaves the old alive)
-real_profile_busy() {
-  ps -eo ppid=,command= | awk -v me="$PPID" '$1 != 1 && $1 != me && /npm exec chrome-devtools-mcp@latest --autoConnect/' | grep -q .
-}
 # A Chrome is already running on this user-data-dir
 dir_busy() { pgrep -f -- "--user-data-dir=$1( |$)" >/dev/null; }
+
+# Repo name of $PWD: main checkout for linked worktrees, toplevel otherwise
+# (submodule layout), plain dir name outside git
+repo_name() {
+  local common
+  common=$(git -C "$PWD" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { basename "$PWD"; return; }
+  if [ "$(basename "$common")" = .git ]; then basename "$(dirname "$common")"
+  else basename "$(git -C "$PWD" rev-parse --show-toplevel)"; fi
+}
+
+# jq-edit a JSON file atomically; missing file → skip, jq error → log, never block startup
+jq_inplace() {
+  local f="$1"; shift
+  [ -f "$f" ] || return 0
+  local tmp="$f.tmp.$$"
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; echo "browser-mcp: rename failed: $f" >&2; }
+}
+# Profile display name = repo name ($2). Only on a dir no running Chrome holds (it rewrites both on exit)
+name_profile() {
+  jq_inplace "$1/Local State" --arg n "$2" '.profile.info_cache.Default.name = $n | .profile.info_cache.Default.is_using_default_name = false'
+  jq_inplace "$1/Default/Preferences" --arg n "$2" '.profile.name = $n'
+}
+
+# Clone profile $1 → $2 (clonefile: near-instant, keeps the logged-in session;
+# works on a live dir), drop Chrome's single-instance + LevelDB locks, name = repo name
+clone_profile() {
+  rm -rf "$2"
+  # a file Chrome deletes mid-copy makes cp exit 1 — rest is fine
+  cp -cR "$1" "$2" || echo "browser-mcp: clone of $1 partial" >&2
+  find "$2" \( -name 'Singleton*' -o -name LOCK \) -delete
+  name_profile "$2" "$NAME"
+}
+
+# Prune clones whose owning claude process is gone
+mkdir -p "$PROFILE_ROOT" "$CLONE_ROOT"
+for d in "$CLONE_ROOT"/*-*; do
+  [ -d "$d" ] || continue
+  kill -0 "${d##*-}" 2>/dev/null || rm -rf "$d"
+done
+
+# Pick PROFILE: repo master when free (logins persist), else clone at
+# $CLONE_ROOT/<repo>-<owning claude pid>.
+# ponytail: clones are throwaway — logins made in a clone don't persist to master.
+# Busy check runs at MCP startup, not first use → two chats on one repo starting
+# while master is free both pick it (second Chrome fails at first use).
+NAME=$(repo_name)
+MASTER="$PROFILE_ROOT/$NAME"
+if [ ! -d "$MASTER" ]; then
+  if [ -d "$SEED_DIR" ]; then clone_profile "$SEED_DIR" "$MASTER"; else mkdir -p "$MASTER"; fi
+fi
+if dir_busy "$MASTER"; then
+  PROFILE="$CLONE_ROOT/$NAME-$PPID"; clone_profile "$MASTER" "$PROFILE"
+else
+  PROFILE="$MASTER"; name_profile "$MASTER" "$NAME"
+fi
 
 # Top-left of first non-built-in screen, in Chrome's y-down global coords
 POS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(){
@@ -27,27 +78,6 @@ POS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(){
   return "";
 }' 2>/dev/null || true)
 
-devtools_own() {
-  local profile=(--userDataDir "$GUEST_DIR")
-  dir_busy "$GUEST_DIR" && profile=(--isolated)
-  # Drop the flags that block Chrome account sign-in / extensions (Playwright
-  # launches without them and signs in fine)
-  exec npx chrome-devtools-mcp@latest "${profile[@]}" ${POS:+"--chromeArg=--window-position=$POS"} \
-    --ignoreDefaultChromeArg=--enable-automation --ignoreDefaultChromeArg=--disable-extensions "$@"
-}
-
-case "$MODE" in
-  devtools)
-    real_profile_busy && devtools_own "$@"
-    exec npx chrome-devtools-mcp@latest --autoConnect "$@" ;;
-  devtools-guest) devtools_own "$@" ;;
-  playwright)
-    profile=(--user-data-dir "$PW_DIR")
-    dir_busy "$PW_DIR" && profile=(--isolated)
-    # Own profile, not --extension (loses tab on navigation: playwright-mcp#1465).
-    # Chrome args only via config file.
-    CFG="${TMPDIR:-/tmp}/playwright-mcp-window.json"
-    printf '{"browser":{"launchOptions":{"args":["--window-position=%s"]}}}' "$POS" > "$CFG"
-    exec npx @playwright/mcp@latest --browser chrome "${profile[@]}" ${POS:+--config "$CFG"} "$@" ;;
-  *) echo "unknown mode: $MODE" >&2; exit 2 ;;
-esac
+# Drop the flags that block Chrome account sign-in / extensions
+exec npx chrome-devtools-mcp@latest --userDataDir "$PROFILE" ${POS:+"--chromeArg=--window-position=$POS"} \
+  --ignoreDefaultChromeArg=--enable-automation --ignoreDefaultChromeArg=--disable-extensions "$@"

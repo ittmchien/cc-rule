@@ -41,7 +41,7 @@ Start mine: port = lowest free from 3000 up, explicit (`-p`/`--port`/`PORT=`); N
 
 ## Browser MCP
 
-chrome-devtools = real Chrome (another chat holds it → launcher falls back to own profile, tell user); chrome-devtools-guest + playwright = own profiles (`bin/browser-mcp.sh`). Default guest, NO ask; guest held by another chat → real or playwright; user asks real → honor; pick sticks per session (`browser-profile-gate.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). Close my tabs when done.
+ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, named after repo dir, seeded from logged-in profile; busy (other chat same repo) → throwaway clone (logins made there don't persist). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). Close my tabs when done.
 
 ## Search/Check Tool Priority
 

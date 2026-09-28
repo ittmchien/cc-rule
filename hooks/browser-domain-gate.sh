@@ -1,6 +1,6 @@
 #!/bin/bash
-# PreToolUse (mcp__playwright__.*|mcp__chrome-devtools(-guest)?__.*): Browser MCP rule —
-# MCPs drive real Chrome (logged-in profiles): local + trusted hosts flow, rest asks.
+# PreToolUse (mcp__chrome-devtools__.*): Browser MCP rule — the MCP drives a
+# logged-in Chrome profile: local + trusted hosts flow, rest asks.
 # ponytail: checks URL args only; in-page clicks / back can still leave.
 set -u
 IN=$(cat)
@@ -13,7 +13,6 @@ ask() {
   exit 0
 }
 
-case "$TOOL" in *browser_run_code_unsafe) ask "arbitrary Playwright code" ;; esac
 [ -z "$URL" ] && exit 0
 LOCAL='localhost|[^/:]+\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]'
 TRUSTED='(admin-dev|portal-dev)\.diaflow\.io'

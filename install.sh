@@ -102,17 +102,17 @@ case "${1:-}" in
   *) install_settings ;;
 esac
 
-# Browser MCP rule: register the browser MCPs through bin/browser-mcp.sh (modes
-# documented there). Once per machine: enable chrome://inspect/#remote-debugging.
+# Browser MCP rule: one chrome-devtools MCP through bin/browser-mcp.sh (profile
+# per repo, documented there); drop the retired guest/playwright servers.
 install_mcp() {
   command -v claude >/dev/null 2>&1 || { echo "skip mcp: claude CLI not found"; return; }
   chmod +x "$REPO_DIR/bin/browser-mcp.sh"
   claude plugin disable playwright@claude-plugins-official >/dev/null 2>&1 || true
-  for pair in chrome-devtools:devtools chrome-devtools-guest:devtools-guest playwright:playwright; do
-    claude mcp remove "${pair%%:*}" -s user >/dev/null 2>&1 || true
-    claude mcp add -s user "${pair%%:*}" -- "$REPO_DIR/bin/browser-mcp.sh" "${pair#*:}" >/dev/null
+  for name in chrome-devtools chrome-devtools-guest playwright; do
+    claude mcp remove "$name" -s user >/dev/null 2>&1 || true
   done
-  echo "mcp: chrome-devtools + chrome-devtools-guest + playwright registered"
+  claude mcp add -s user chrome-devtools -- "$REPO_DIR/bin/browser-mcp.sh" >/dev/null
+  echo "mcp: chrome-devtools registered"
 }
 install_mcp
 

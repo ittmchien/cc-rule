@@ -210,21 +210,11 @@
         ]
       },
       {
-        "matcher": "mcp__playwright__.*|mcp__chrome-devtools(-guest)?__.*",
+        "matcher": "mcp__chrome-devtools__.*",
         "hooks": [
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/browser-domain-gate.sh",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__chrome-devtools(-guest)?__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/browser-profile-gate.sh",
             "timeout": 5
           }
         ]
@@ -285,7 +275,7 @@
     "context7@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": true,
-    "playwright@claude-plugins-official": true,
+    "playwright@claude-plugins-official": false,
     "claude-md-management@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "caveman@caveman": true,
