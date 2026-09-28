@@ -141,6 +141,22 @@ find "$HOME/.claude/hooks/state/branch-guard" -mindepth 1 -maxdepth 1 -type d -m
 STATE_DIR="$HOME/.claude/hooks/state/branch-guard/$SID"
 mkdir -p "$STATE_DIR"
 STATE="$STATE_DIR/$(printf '%s' "$REPO_ROOT" | shasum | cut -c1-16)"
+# branch-guard fix: a branch THIS session creates (marker-approved above) or
+# checks out is its own — record it; the hook runs pre-command, so commit/push
+# chained after the switch targets it too. Branch switched by another chat
+# still hits the deny below.
+# ponytail: last checkout/switch in the command wins; path restores
+# (`checkout -- f`, `checkout <ref> -- f`, `checkout <file>`) are skipped.
+CO_SEG=$(printf '%s' "$CMD" | grep -oE "${GIT_SUB}(checkout|switch)([[:space:]]+-[bBcC])?[[:space:]]+[^-;&|[:space:]][^;&|]*" | tail -1)
+if [ -n "$CO_SEG" ] && ! printf '%s' "$CO_SEG" | grep -qE '[[:space:]]--([[:space:]]|$)'; then
+  CO_TARGET=$(printf '%s' "$CO_SEG" | sed -E 's/^.*(checkout|switch)([[:space:]]+-[bBcC])?[[:space:]]+//' | awk '{print $1}')
+  if printf '%s' "$CO_SEG" | grep -qE '[[:space:]]-[bBcC][[:space:]]' ||
+     git -C "$REPO_ROOT" show-ref --verify --quiet "refs/heads/$CO_TARGET" ||
+     git -C "$REPO_ROOT" show-ref --verify --quiet "refs/remotes/origin/$CO_TARGET"; then
+    printf '%s\n' "$CO_TARGET" > "$STATE"
+    exit 0
+  fi
+fi
 if [ ! -f "$STATE" ]; then
   printf '%s\n' "$BRANCH" > "$STATE"
   exit 0
