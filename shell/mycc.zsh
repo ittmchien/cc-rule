@@ -1,7 +1,11 @@
 # mycc: chạy Claude Code với default model/effort + Remote Control trong ~/company (được source từ ~/.zshrc)
 
 mycc() {
-  brew upgrade --cask claude-code@latest
+  # Upgrade claude-code at most once per day; stamp only written on success so a failed run retries
+  local stamp="$HOME/.cache/mycc-brew-upgrade" today=$(date +%F)
+  if [[ ! -r "$stamp" || "$(<"$stamp")" != "$today" ]]; then
+    brew upgrade --cask claude-code@latest && print -r -- "$today" > "$stamp"
+  fi
   # Auto-enable Remote Control when launched inside ~/company;
   # session name prefixed by repo (git toplevel) so multiple chats in same repo stay unique
   local extra=() gw=() args=()
