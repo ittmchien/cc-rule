@@ -10,7 +10,7 @@ Reply Vietnamese always. Work output (code/commits/docs/MR) English. Overrides a
 
 Factual claims (API/config names, versions, paths, behavior, numbers, sources) → verify first (read code, run command, Context7/docs, cite source). Can't verify → still answer, label uncertainty (guess/likely/unverified), never as fact. Third-party findings (subagent/web) → unverified unless checked. Applies to answers, fixes, reviews, rule edits.
 
-FRESH DATA ALWAYS: every git/Linear/issue read fetched at use time (`fetch --prune` or `pull` first, `get_issue` fresh) — context goes stale, never reuse as fact.
+FRESH DATA ALWAYS: git/Linear reads fetched at use time (`fetch --prune`/`pull`, fresh `get_issue`); stale context never reused as fact.
 
 ## Git Rules Scope
 
@@ -18,7 +18,7 @@ Git rules apply ONLY when MAIN checkout under `~/company/` (linked worktrees cou
 
 ## Merge Never Rebase (all repos)
 
-Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside merge (Merge Branch rule), never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, force-push after rewrite. User asks rebase explicitly THIS message → touch marker from deny msg, run, no re-ask; `rebase --abort|--quit|--continue|--skip` free. Enforced `git-rules-guard.sh` (rebase cmds, machine-wide, before `~/company/` filter); force-push rule-only.
+Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside merge (Merge Branch rule), never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, force-push after rewrite. User asks rebase explicitly THIS message → touch marker from deny msg, run, no re-ask; `rebase --abort|--quit|--continue|--skip` free. Force-push (`-f`/`--force*`/`+refspec`) same gate + marker. Enforced `git-rules-guard.sh` (machine-wide, before `~/company/` filter).
 
 ## Old Project Reference (diaflow only)
 
@@ -37,10 +37,11 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 Watcher/test tool I spawn → track PID, kill when testing done (before report). Only mine, never user's.
 
 Dev server ownership = APP DIR, not port (`pgrep -f "next dev"` + `ps`). Dir already served → user's: reuse, never kill, never start 2nd on another port (Next 16 refuses but grabs port + shares `.next/dev` → killing mine killed theirs, 2026-08-06). Dir free → mine: keep across turns, kill on "tắt server" or when browser work ends. Killed theirs by accident → say so + restart same turn.
+Start mine: port = lowest free from 3000 up, explicit (`-p`/`--port`/`PORT=`); Next → `rm -rf .next` same command (`cd <app> && rm -rf .next && yarn dev -p 3000`), never edit package.json. Still slow → report + ASK. Enforced `dev-server-port-gate.sh`.
 
 ## Browser MCP
 
-chrome-devtools = real Chrome (held by another chat → falls back to guest, tell user); chrome-devtools-guest + playwright = own profiles; launcher `bin/browser-mcp.sh`. First devtools use/session → ASK real vs guest, stick to it (`browser-profile-gate.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only; other domain → ASK. Close my tabs when done. Enforced `browser-domain-gate.sh`.
+chrome-devtools = real Chrome (another chat holds it → launcher falls back to own profile, tell user); chrome-devtools-guest + playwright = own profiles (`bin/browser-mcp.sh`). Default guest, NO ask; guest held by another chat → real or playwright; user asks real → honor; pick sticks per session (`browser-profile-gate.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). Close my tabs when done.
 
 ## Search/Check Tool Priority
 
@@ -53,19 +54,19 @@ Auto-route; no inline work where dedicated agent fits better.
 | Task | Route |
 |---|---|
 | Explore / locate code | `Explore` / `cavecrew-investigator` |
-| Small edit (1-2 files) | `cavecrew-builder` |
-| Review diff / PR / file | `code-reviewer` / `cavecrew-reviewer` |
-| Plan feature | `superpowers:brainstorming` → `Plan`/`planner` |
-| Big multi-file feature | `planner` → `fullstack-developer` |
-| Debug / test failure | `superpowers:systematic-debugging` → `debugger` |
-| Frontend in this monorepo | `implement-frontend` skill first |
+| Small edit (1-2 files) | per Edit Model Routing (Mid → `cavecrew-builder` / `sonnet` agent) |
+| Review diff / PR / file | `/code-review` / `cavecrew-reviewer` |
+| Plan feature | `superpowers:brainstorming` → `Plan` |
+| Big multi-file feature | `Plan` → `opus` agent (Edit Model Routing) |
+| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing |
+| Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 
 User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`.
 
 ## Edit Model Routing
 
-Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt.
+Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into `~/cc-rule` → gated like project files.
 Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references); breaks callers → widen scope, re-tier.
 - Light (typo/text/comment/format/config/rename/1-line) → inline; `touch` marker per edit (path in deny message).
 - Mid (small feature, 1-2 file logic) → `sonnet` agent; scope grows → escalate `opus`.
@@ -90,11 +91,11 @@ After work, re-verify WHOLE task before report — grep every call site/sibling 
 
 ## Type Safety
 
-Type work (fix/add/edit types) → no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`. Order: precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; OK → use + comment why.
+Type work (fix/add/edit types) → no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`. Order: precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; OK → use + comment why. Enforced `type-safety-gate.sh` (`~/company/` .ts/.tsx; user OK → marker from deny msg, one edit).
 
 ## Code Quality
 
-All code: KISS, YAGNI, DRY, single-responsibility, fail-fast (no silent catch), guard clauses (nesting >3 → restructure), intention-revealing names (boolean `is/has/should`), no magic values, dead code → delete not comment-out. Reuse > stdlib/native > existing dep > new code; existing repo pattern beats new invention (deviate → say why); new dep → ASK first. React/Next: derivable state → compute, don't store; memo/effect deps exact; no API call in loop — batch/parallel. No debug leftovers (console.log/debugger) in commits. Secrets never in code/log/commit; validate input at trust boundary (API route/server action). New env var → update `.env.example` same task.
+All code: KISS, YAGNI, DRY, single-responsibility, fail-fast (no silent catch), guard clauses (nesting >3 → restructure), intention-revealing names (boolean `is/has/should`), no magic values, dead code → delete not comment-out. Reuse > stdlib/native > existing dep > new code; existing repo pattern beats new invention (deviate → say why); new dep → ASK first. React/Next: derivable state → compute, don't store; memo/effect deps exact; no API call in loop — batch/parallel. No debug leftovers (console.log/debugger) in commits (enforced `commit-gates.sh`; intentional → marker from deny msg, one commit). Secrets never in code/log/commit; validate input at trust boundary (API route/server action). New env var → update `.env.example` same task.
 
 ## i18n Mandatory
 
@@ -106,7 +107,7 @@ Every written/edited chunk → one purpose comment (bug/ticket ID or feature) at
 
 ## Commit Messages
 
-Ticket ID MANDATORY: last line, bare `DP-XXXX`, blank line before, never in subject. Source: user's message FIRST > branch name > Linear issue in play; none → ASK.
+Ticket ID MANDATORY: last line, bare `DP-XXXX`, blank line before, never in subject. Source: user's message FIRST > branch name > Linear issue in play; none → ASK. Enforced `commit-msg-length-gate.sh` (merge exempt).
 
 Subject: conventional, <100 chars — overflow → body. Body: changes only, one bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars (commitlint `body-max-line-length`) — split long bullets. Exception: MR review-fix commits embed score+findings (MR Review Feedback wins). Enforced `commit-msg-length-gate.sh`.
 
@@ -114,7 +115,7 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 
 ## Code Review Before Commit/Push
 
-Trigger: ONLY user asks commit/push ("commit"/"push", /git:cm, /git:cp, git-manager). Order: install → review → fix → re-review → loop until pass → commit → push.
+Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review → fix → re-review → loop until pass → commit → push.
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
 - `/code-review` on pending diff (staged+unstaged+untracked). Pass = zero findings, or only user-accepted/deferred ones.
@@ -122,12 +123,12 @@ Trigger: ONLY user asks commit/push ("commit"/"push", /git:cm, /git:cp, git-mana
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
 - Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
-- Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`); Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks (hook denies whole compound).
-- NEVER chain `git add`+`git commit` (`&&`, `;`, one heredoc) nor `git commit`+`git push`: gate denial kills WHOLE compound → `add` never runs, retry commits all EXCEPT those files → later `git merge` "local changes would be overwritten" on pushed incomplete commit. Stage → confirm `git status --porcelain` → commit, separate calls. Queue wrapper same: Heavy Run Queue's "ONE quoted arg" = install+commit share slot; `git add` stays own call BEFORE wrapped command.
+- Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`) → subagent stops, first report line `BLOCKED: <marker> — <why>`; main Stop blocked till handled (`subagent-blocked-gate.sh`): legit → touch + resume, else ASK; Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks (hook denies whole compound).
+- NEVER chain `git add`+`git commit` nor `git commit`+`git push` (`&&`/`;`/heredoc): gate denial kills WHOLE compound → `add` skipped → incomplete commit pushed. Stage → confirm `git status --porcelain` → commit, separate calls; wrapped commit → `git add` own call BEFORE wrapper. Enforced `git-rules-guard.sh`.
 
 ## Merge Branch into Current Branch
 
-Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull dev", "conflict feature-x"), or MR-prep step 1. Never after ordinary commit+push.
+Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull dev", "conflict feature-x"), MR-prep step 1, or another rule invoking it (Sync Release, Hotfix Flow, Deploy step 5). Never after ordinary commit+push.
 
 1. `<branch>` named → use. Not named → ASK, never guess.
 2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
@@ -148,9 +149,9 @@ Trigger: ONLY "sync release vào <a>". <a> not named → ASK.
 
 ## Task Hygiene (single checkout — NO worktrees)
 
-Work direct in checkout; no worktrees/EnterWorktree unless user explicitly asks (parallel task).
+Work direct in checkout; no worktrees/EnterWorktree/Agent `isolation: worktree` unless user explicitly asks (parallel task) → touch marker from deny msg (session-wide). Enforced `worktree-gate.sh` + `git-rules-guard.sh`.
 
-Per task: stage only THIS task's files (NEVER `git add -A`/`.`); foreign files stay unstaged, report; review scope = this task's files; skip branch merge until tree clean or user confirms; one commit per task.
+Per task: stage only THIS task's files (NEVER `git add -A`/`.`); foreign files stay unstaged, report; review scope = this task's files; skip branch merge until tree clean or user confirms; task's own commits only (split per Commit Messages groups/50 files), never mixed with another task.
 
 Branch: commit/push only to session's branch (first git use; branch I create w/ marker or checkout myself becomes it, hook auto-records); switched by other chat → not mine. New branch: user asked → touch hook marker, create per Branch Base rule, `push -u origin`, no re-ask; own idea → ask first; name exists locally → inspect (`git log origin/<base>..<branch>` + files), report what it fixes, ASK reuse vs fresh. Unrelated changed files on current branch → `git stash push -u -m "<current-branch>" -- <those files>` first, then create branch, continue.
 
@@ -168,7 +169,7 @@ Trigger: new task while uncommitted/unpushed WIP exists.
 
 1. Related (same ticket/branch) → continue, no compact.
 2. Else: old WIP untouched, never auto-commit/delete. New task, no branch requested → after edits, `git stash push -u -m "<task-label>" -- <files>` (this task's files only). Report stash ref + files.
-3. Drop stash → re-verify right before (`git stash list` + `show <ref>`: label/files match; refs stale, indices shift); mismatch/unsure → report, no drop.
+3. Drop stash → re-verify right before (`git stash list` + `show <ref>`: label/files match; refs stale, indices shift); mismatch/unsure → report, no drop. Verified → touch destroy marker from deny msg (one command; `git-rules-guard.sh`).
 
 ## Branch Base & Sync
 
@@ -182,15 +183,18 @@ Before ANY git work sync: `fetch --prune`; behind → `pull`; unpushed → push 
 
 ## Hotfix Flow
 
-"tạo hotfix"/"hotfix <ticket>": id given → `hotfix/<ticket>` exists local/origin → checkout+pull; missing → create per Branch Base rule (touch branch marker before `checkout -b`); no ask, no reuse-vs-fresh prompt (overrides Task Hygiene). No id → ASK id first.
+"tạo hotfix"/"hotfix <ticket>": id given → `hotfix/<ticket>` exists local/origin → checkout+pull; missing → create per Branch Base rule (touch branch marker before `checkout -b`); no ask, no reuse-vs-fresh prompt (overrides Task Hygiene). No id → ASK id first (branch name needs it).
 
-MR target release → prepare normal. Target dev → ALWAYS `-test`, ANY base, no detect, no ask. AUTO: checkout -b `<branch>-test` from tip (touch marker), merge `origin/dev`, push, MR `<branch>-test` → dev, checkout back.
+Branch ready → AUTO, no ask: read bug (fresh `get_issue` desc+comments+attachments + user's words) → reproduce LOCALLY, never assume from code. Reproduced → fix (Debug route) → rerun repro: fixed + no nearby regression → report (repro, root cause, fix, result) for user check; no commit/push until asked. Can't reproduce → STOP, report tried + missing, ASK; never fix blind.
+Repro server (save RAM): reuse a running dev server of ANY checkout (`pgrep -f "next dev|vite"` → `lsof` cwd+port → branch) if same app+remote and there, after `fetch origin release`: `rev-list --count HEAD..origin/release` = 0, extra commits miss bug area, app dir clean. Reused = browse only, never kill/restart/clear; report port. None fits → start mine. Verify fix → THIS checkout's server (served → reuse; else start mine), keep for user check, report port.
+
+MR target release → prepare normal. Target dev → ALWAYS `-test`, ANY base, no detect, no ask. AUTO: checkout -b `<branch>-test` from tip (touch marker), merge `origin/dev`, push, MR `<branch>-test` → dev, checkout back; back on `hotfix/*` → AUTO `git merge origin/release` (public-app flow → `origin/public-app/release`) per Merge Branch rule 2-6, push, before finishing (Stop blocked till done: `hotfix-sync-gate.sh`; user says skip → rm its marker).
 "MR public-app dev" → SAME flow, but branch = current prefix + `/public-app/<id>-test` (insert `public-app/` before id, append `-test`: `hotfix/DP-1652` → `hotfix/public-app/DP-1652-test`) from current tip; merge `origin/public-app/dev` (NOT `origin/dev`), push, MR → `public-app/dev`, checkout back.
-Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push, checkout back. Target not named → ask per MR rule. `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt; `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold line.
+Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push, checkout back. `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt; `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold line.
 
 ## MR Title & Description (user creates MR manually)
 
-Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — branch = target `<base>`, /git:pr).
+Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — branch = target `<base>`).
 
 1. `<base>` named → use. Not named → ASK "MR vào đâu?", never auto-default; `release` ONLY on explicit deploy/release ask, never inferred (hotfix included). Target dev → `-test` flow (Hotfix Flow). Then sync with `<base>` per Merge Branch rule.
 2. Own commits only: `git log origin/<base>..HEAD --no-merges --author=chien.tm`; diff their files: `git diff origin/<base>...HEAD -- <files>`.
@@ -206,7 +210,7 @@ Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — br
 Trigger: "chuẩn bị"/"deploy" + prod/release. Deploy ticket ID optional; user-given ID authoritative (any title/label; MR by others).
 
 1. Candidates: DP IDs in my origin/dev commits since previous deploy ticket (`git log origin/dev --author=chien.tm --no-merges`, grep `DP-[0-9]+`) + my "BA Verified" tickets missed by earlier deploys. Ancestor-check first (`git merge-base --is-ancestor <commit> origin/release`): in release = on prod → skip.
-1b. Ticket-less sweep (no `DP-XXXX`, step 1 grep misses): `git log origin/release..origin/dev --author=chien.tm --no-merges --since="7 days ago"` → per commit `git branch -r --contains <sha>`, drop `HEAD`, refs ending `/dev` or `dev`, any `-test`/`_test` → keep ONLY all-mine branches (`git log origin/release..<branch> --no-merges --format=%an | grep -cv chien.tm` = 0; branch also carrying others' commits = integration branch, merging drags their work to prod → never a source) → pick SMALLEST `git rev-list --count origin/release..<branch>` (narrowest = real source; alphabetical/`head -1` picks integration branches like `admin-portal/dev`); dedupe. Report "nhánh lệch dev↔release cần merge" (branch + subjects + DP ID/`(no ticket)`). No all-mine candidate (only dev carries it / own branch deleted / only shared branches) → one line `<sha> <subject>` + DP ID or `(no ticket)` under "commit không có nhánh nguồn" → report + ASK (cherry-pick vs skip), never silently drop. Widen window on ask; branch covered by step-1/2 ticket → drop, no double-merge.
+1b. Ticket-less sweep (no `DP-XXXX`, step 1 grep misses): `git log origin/release..origin/dev --author=chien.tm --no-merges --since="7 days ago"` → per commit `git branch -r --contains <sha>`, drop `HEAD`, refs ending `/dev` or `dev`, any `-test`/`_test` → keep ONLY all-mine branches (`git log origin/release..<branch> --no-merges --format=%an | grep -cv chien.tm` = 0; others' commits = integration branch → drags their work to prod, never source) → pick SMALLEST `git rev-list --count origin/release..<branch>` (narrowest = real source; never `head -1`/alphabetical); dedupe. Report "nhánh lệch dev↔release cần merge" (branch + subjects + DP ID/`(no ticket)`). No all-mine candidate (only dev carries it / own branch deleted / only shared branches) → one line `<sha> <subject>` + DP ID or `(no ticket)` under "commit không có nhánh nguồn" → report + ASK (cherry-pick vs skip), never silently drop. Widen window on ask; branch covered by step-1/2 ticket → drop, no double-merge.
 2. `get_issue` each: ONLY "BA Verified" in; rest → report pending. User-named ticket → verify status, add.
 3. Prepare = run 1-2 → chat list "BA Verified sẵn sàng deploy" (bare `DP-XXXX`, one/line) + step-1b branches as SEPARATE block. NO branch grep for step-1/2 tickets, NO merge, NO Linear write. WAIT: ticket ID → 4; deploy branch → 5. No re-prepare unless stale.
 4. Desc write (needs ticket ID); fresh `get_issue` before EVERY save. Empty → write NOTHING, chat list only, no ask. Has content → STOP, show it + proposed addition, ASK — never auto-insert. Confirmed → COPY its format (headings/grouping/checkbox/order/total) into matching sections, never reshape; append-ONLY, never delete/rewrite others'; wrong → report. Changed under me → rebase onto THEIR latest, re-ask if materially different, loop till applied. Bugs grouped by area (Flow / Nodes, Drive...); Improvement vs Bug from label/title; entries bare `DP-XXXX`, nothing after (auto-chip; `@`/md-link break).
@@ -228,7 +232,7 @@ Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only E
    - Todo = Linear unstarted (Todo/Estimated/Backlog).
    Trạng thái = git state (chưa lên release / lên release một phần / chưa vào dev) + Linear status. Each ID once, highest section wins; every step 1-4 ID gets a line. Description = Linear title (`get_issue`, priority) + my commit subjects; Linear unreachable → commits only, mark unverified.
 6. After list, only if any: stale/superseded branches (content already in dev/release) + step-7 ask.
-7. `-test` cleanup: per task branch in dev (tip ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` (local + `origin/`). Found → AskUserQuestion multiSelect: one option per `-test` branch + "Xóa tất cả nhánh -test". Delete only picked (local `git branch -D`, remote `git push origin --delete`); none → no delete. Never delete `-test` whose task NOT in dev.
+7. `-test` cleanup: per task branch in dev (tip ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` (local + `origin/`). Found → AskUserQuestion multiSelect: one option per `-test` branch + "Xóa tất cả nhánh -test". Delete only picked (local `git branch -D`, remote `git push origin --delete`; touch destroy marker per command, `git-rules-guard.sh`); none → no delete. Never delete `-test` whose task NOT in dev.
 8. Month-end → OT report AUTO: today = month's last day, or that day is Sat/Sun and today = month's last Friday → after step 7 run OT report, same reply, no ask. Compute via `date`, never eyeball calendar.
 
 ## OT Auto-Log
@@ -254,7 +258,7 @@ Trigger: ONLY user's message says "code review" (pasted feedback).
 
 ## Terminal Title
 
-Hook auto-sets tab title to task ID from prompt. Task clear → `~/.claude/hooks/terminal-title.sh --set "<Linear-task-ID> - <việc đang làm, tiếng Việt ngắn>"` (e.g. `DP-1652` then `- <làm gì>`); once per task, re-set on task switch.
+`terminal-title.sh` (UserPromptSubmit + Stop) auto-sets tab title `<repo dir> - <branch>` (e.g. `diaflow-expo-2 - hotfix/DP-1234`) from cwd; nothing to do manually.
 
 ## Docs Sync After Logic/Rule Changes
 

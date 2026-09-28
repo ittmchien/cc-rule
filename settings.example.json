@@ -93,12 +93,27 @@
           },
           {
             "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/hotfix-sync-gate.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/subagent-blocked-gate.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/repo-lock-clear.sh",
             "timeout": 5
           },
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh stop",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
             "timeout": 5
           }
         ]
@@ -139,9 +154,21 @@
           },
           {
             "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/commit-file-count-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking commit file count..."
+          },
+          {
+            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
             "timeout": 5,
             "statusMessage": "Checking Next server before branch switch..."
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/dev-server-port-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking dev server port..."
           },
           {
             "type": "command",
@@ -198,6 +225,26 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/browser-profile-gate.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "EnterWorktree|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/worktree-gate.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/type-safety-gate.sh",
             "timeout": 5
           }
         ]
