@@ -1,14 +1,10 @@
 #!/bin/bash
-# terminal-title: rename terminal tab to "<task ID> - <short Vietnamese desc>".
-# Two modes:
-#  - hook mode (UserPromptSubmit, stdin JSON): prompt mentions a Jira-style ID
-#    -> store bare ID (a NEW id resets any stale desc), re-assert stored title
-#    every prompt so anything overwriting the title only wins until next turn
-#  - CLI mode: terminal-title.sh --set "DP-1652 - sửa lỗi builder" -> the model
-#    appends the description once the task is clear (Terminal Title rule in
-#    global CLAUDE.md)
-# ponytail: ID = uppercase KEY-123 with 2+ digits (kills UTF-8/MD-5 false
-# hits); lowercase accepted, uppercased. Widen regex if a project differs.
+# terminal-title: rename terminal tab to "<repo> - <branch>".
+# Wired on UserPromptSubmit AND Stop -- Stop too because the branch can
+# change mid-turn (e.g. checkout <branch>-test and back) and the title
+# should reflect where we actually ended up, not just where the turn began.
+# Subagent payloads (non-empty .agent_type) are skipped: their cwd/branch
+# isn't the user's terminal context.
 set -u
 tty_dev() {
   { true > /dev/tty; } 2>/dev/null && { echo /dev/tty; return; }
@@ -24,31 +20,24 @@ tty_dev() {
 }
 TTYDEV=$(tty_dev)
 [ -z "$TTYDEV" ] && exit 0
-STATE="/tmp/claude-termtitle-$(basename "$TTYDEV")"
 set_title() { printf '\033]0;%s\007' "$1" > "$TTYDEV" 2>/dev/null; }
 
-if [ "${1:-}" = "--set" ]; then
-  [ -n "${2:-}" ] && { printf '%s' "$2" > "$STATE"; set_title "$2"; }
-  exit 0
+IN=$(cat)
+AGENT_TYPE=$(printf '%s' "$IN" | jq -r '.agent_type // empty' 2>/dev/null)
+[ -n "$AGENT_TYPE" ] && exit 0
+
+CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty' 2>/dev/null)
+[ -z "$CWD" ] && CWD="$PWD"
+
+TOPLEVEL=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null)
+if [ -n "$TOPLEVEL" ]; then
+  REPO=$(basename "$TOPLEVEL")
+  BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
+  [ -z "$BRANCH" ] && BRANCH=$(git -C "$CWD" rev-parse --short HEAD 2>/dev/null)
+  TITLE="$REPO - $BRANCH"
+else
+  TITLE=$(basename "$CWD")
 fi
 
-IN=$(cat)
-PROMPT=$(printf '%s' "$IN" | jq -r '.prompt // empty')
-# ponytail: strip filesystem paths BEFORE matching — the scratchpad dir
-# `/private/tmp/claude-501/...` made the case-insensitive match fire on
-# `claude-501` and rename the tab to CLAUDE-501. Tokens starting with / ~ ./ ../
-# are dropped; URLs are kept, so an ID pasted inside a Linear link still counts.
-# The blacklist catches the same words when they arrive unslashed (backticks,
-# relative paths) — keep it short, it is a denylist not a spec.
-ID=$(printf '%s' "$PROMPT" \
-  | tr '[:space:]' '\n' \
-  | grep -vE '^(/|~|\.{1,2}/)' \
-  | grep -oiE '[A-Z][A-Z0-9]{1,9}-[0-9]{2,}' \
-  | grep -viE '^(claude|console|tmp)-' \
-  | head -1 | tr '[:lower:]' '[:upper:]')
-if [ -n "$ID" ]; then
-  # same ID -> keep "<ID> - <desc>"; new/changed ID -> reset to bare ID
-  case "$(cat "$STATE" 2>/dev/null)" in "$ID"*) ;; *) printf '%s' "$ID" > "$STATE" ;; esac
-fi
-[ -f "$STATE" ] && set_title "$(cat "$STATE")"
+set_title "$TITLE"
 exit 0
