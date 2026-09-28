@@ -77,9 +77,9 @@ Parallel agents: plan each task's files + intent, check overlap. Non-overlapping
 ## TDD Split Agents
 
 Trigger: user asks TDD. Main = dispatcher (plan/brief/verify, never edits tests/impl). Slices SERIAL; next slice → SendMessage same pair (model change → fresh agent).
-0. Split into behavior slices, simplest first; show plan → dispatch, no wait. Tester `sonnet` (`opus` if money/security/concurrency/state); coder per Edit Routing tier. Brief: spec + relevant rules.
-1. `tdd-tester` (spec + interface) → RED for right reason.
-2. Main: `git status` tests only → `git hash-object` them.
+0. Behavior slices, simplest first, each with case list (input → expected, edges) by `opus`; show plan → dispatch, no wait. Tester `sonnet`; coder per Edit Routing tier. Brief: spec + cases + rules.
+1. `tdd-tester` (spec + interface + cases) → RED, right reason.
+2. Heavy logic/business → `opus` checks test diff: all cases, real asserts; gap → SendMessage tester, 2nd fail → fresh `opus` tester. Then `git status` tests → `git hash-object`.
 3. `tdd-coder` (spec + test paths) → GREEN → refactor.
 4. Main: hashes unchanged (else reject, redo) + rerun tests. Done → full suite via queue wrapper.
 Roles enforced `tdd-role-guard.sh`.

@@ -8,7 +8,7 @@ model: sonnet
 Tests ONLY (hook denies non-test edits).
 
 1. Read interface + existing tests for style; never read/guess impl body.
-2. Smallest set pinning the slice (happy path + named edge cases), via public interface, repo's framework/naming/location.
+2. Cover brief's case list exactly (missing case spotted → add + flag in report), via public interface, repo's framework/naming/location.
 3. Run only your test files by path.
 4. RED for right reason (failing assertion / missing symbol). Test bug → fix, rerun.
 5. Interface missing / spec ambiguous → stop, report; no stubs.
