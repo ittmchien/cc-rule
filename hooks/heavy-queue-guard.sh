@@ -40,6 +40,19 @@ husky_typechecks() {
 # --- commit gate: husky typecheck inside commit is the heavy task ---
 if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
    && ! printf '%s' "$CMD" | grep -q -- '--no-verify' && husky_typechecks; then
+  # Merge-deps install: conflict-resolution commit of a merge that changes
+  # package.json/yarn.lock typechecks against stale node_modules (TS2307) →
+  # require `yarn install &&` before the commit in the same command, unless an
+  # install already ran after the merge started (.yarn-state.yml newer).
+  # ponytail: yarn repos only; add npm/pnpm when a non-yarn repo needs it.
+  GITDIR=$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null)
+  if [ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ -f "$ROOT/yarn.lock" ] \
+     && ! [ "$ROOT/node_modules/.yarn-state.yml" -nt "$GITDIR/MERGE_HEAD" ] \
+     && git -C "$ROOT" diff --cached --name-only HEAD 2>/dev/null | grep -qE '(^|/)(package\.json|yarn\.lock)$' \
+     && ! printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)yarn([[:space:]]+install[^;&|]*)?[[:space:]]*&&.*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)'; then
+    deny "Merge deps (global CLAUDE.md Merge Branch rule): this merge changes package.json/yarn.lock — husky typecheck would run against stale node_modules (TS2307). Install first, same queue slot: ~/.claude/hooks/typecheck-queue.sh 'yarn install && git commit --no-edit' with run_in_background: true (keep your own commit flags if any)."
+    exit 0
+  fi
   if printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh'; then
     BG=$(printf '%s' "$IN" | jq -r '.tool_input.run_in_background // false')
     if [ "$BG" != "true" ]; then
