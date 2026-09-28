@@ -1,7 +1,9 @@
 #!/bin/bash
 # PreToolUse hook (Bash git/glab/gh): enforce the deterministic git rules from
 # global CLAUDE.md (Task Hygiene branch rule, no `git add -A`, Merge-Branch
-# direction, MR-is-text-only). Company-repo scope via gate-lib.sh.
+# direction, MR-is-text-only, no add/commit/push chaining, no worktrees,
+# confirmed deletes, hotfix-sync marker). Company-repo scope via gate-lib.sh;
+# rebase/force-push checks run machine-wide before it.
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
@@ -26,11 +28,11 @@ GIT_SUB='git([[:space:]]+-[^;&|[:space:]]*([[:space:]]+[^-;&|[:space:]][^;&|[:sp
 
 # Merge Never Rebase rule: integrate with merge, never rebase — machine-wide,
 # so this runs BEFORE the ~/company/ scope filter below. One-shot marker lets
-# the user's explicit "rebase" request through.
+# the user's explicit "rebase" / "force-push" request through.
 RB_MARK="/tmp/claude-rebase-ok-$SID"
 rebase_gate() { # $1 = what was matched
   if [ -f "$RB_MARK" ]; then rm -f "$RB_MARK"; return 0; fi
-  decide deny "CLAUDE.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for rebase -> touch $RB_MARK ; retry (no re-ask)."
+  decide deny "CLAUDE.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for it THIS message -> touch $RB_MARK ; retry (no re-ask)."
 }
 # Match against a copy with quoted segments blanked: `git commit -m "... git
 # rebase ..."` is prose, not an invocation, and the raw regex denied it.
@@ -46,9 +48,48 @@ fi
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}config[^;&|]*pull\.rebase[[:space:]=]*(true|interactive|merges)"; then
   rebase_gate "setting pull.rebase makes every pull a rebase"
 fi
+# Merge Never Rebase: force-push (--force, -f in a flag cluster,
+# --force-with-lease, +refspec) overwrites remote history — same marker.
+if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}push[^;&|]*[[:space:]](--force(-with-lease)?([=[:space:]]|$)|-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)|\+[^[:space:]])"; then
+  rebase_gate "force-push overwrites remote history"
+fi
 
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
+. "$HOME/.claude/hooks/hook-lib.sh"
+
+# Code Review rule: never chain add+commit or commit+push in one command — a
+# gate denial kills the whole compound, so the retry commits without the
+# staged files. Wrapper payloads count (normalize_cmd unwraps them).
+# ponytail: quotes are stripped, so a commit message containing "; git push"
+# false-positives — reword the message if it ever bites.
+CMD_NORM=$(normalize_cmd "$CMD")
+has_git_sub() { printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}$1([[:space:]]|$)"; }
+if { has_git_sub add && has_git_sub commit; } || { has_git_sub commit && has_git_sub push; }; then
+  decide deny "CLAUDE.md Code Review rule: never chain git add+commit or commit+push in one command (a gate denial kills the whole compound). Separate calls: git add <paths> -> git status --porcelain (confirm) -> git commit -> git push."
+fi
+
+# Task Hygiene: no worktrees unless the user explicitly asked (session marker,
+# kept — covers the rest of the session; worktree-gate.sh reads the same one)
+WT_MARK="/tmp/claude-worktree-ok-$SID"
+if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}worktree[[:space:]]+add([[:space:]]|$)" && [ ! -f "$WT_MARK" ]; then
+  decide deny "CLAUDE.md Task Hygiene: single checkout, no worktrees. User explicitly asked for a worktree -> touch $WT_MARK ; retry (no re-ask)."
+fi
+
+# Daily Report step 7 / Task Switch step 3: branch deletes and stash
+# drop/clear need a user-confirmed marker, consumed here — one command each
+DESTROY_MARK="/tmp/claude-destroy-ok-$SID"
+destroy_gate() { # $1 = deny reason
+  if [ -f "$DESTROY_MARK" ]; then rm -f "$DESTROY_MARK"; return 0; fi
+  decide deny "$1 Then: touch $DESTROY_MARK (own call) ; retry. Marker covers ONE command."
+}
+if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}branch[^;&|]*[[:space:]](-[a-zA-Z]*[dD][a-zA-Z]*|--delete)([[:space:]]|$)" ||
+   printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}push[^;&|]*[[:space:]](-d|--delete|:[^[:space:]]+)([[:space:]]|$)"; then
+  destroy_gate "CLAUDE.md Daily Report step 7: delete a branch only after the user picked it via AskUserQuestion."
+fi
+if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}stash[[:space:]]+(drop|clear)([[:space:]]|$)"; then
+  destroy_gate "CLAUDE.md Task Switch step 3: drop a stash only after re-verifying right before (git stash list + git stash show <ref>: label/files match)."
+fi
 
 # MR Title & Description rule: NO MR creation — text only
 if printf '%s' "$CMD" | grep -qE '(glab[[:space:]]+mr|gh[[:space:]]+pr)[[:space:]]+create'; then
@@ -83,13 +124,31 @@ fi
 BRANCH=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null)
 [ -z "$BRANCH" ] && exit 0
 
+# Hotfix Flow: pushing `hotfix/*-test` (the MR-dev step) arms the Stop gate
+# hotfix-sync-gate.sh, which then demands <release> merged into the orig
+# hotfix branch and pushed. Writer lives here: BRANCH/REPO_ROOT/scope are
+# already resolved; the Stop hook stays a plain marker check.
+# Marker line: `<orig> <release-ref> <repo-root>` (root last: may hold spaces).
+# ponytail: one marker per session — the latest hotfix-test push wins.
+if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push([[:space:]]|$)"; then
+  HF=$({ printf '%s\n' "$BRANCH"; printf '%s' "$CMD_NORM" | grep -oE 'hotfix/[^[:space:];&|:]+'; } | grep -m1 -E '^hotfix/.+[-_]test$')
+  if [ -n "$HF" ]; then
+    HF_ORIG="${HF%[-_]test}"
+    HF_REL=origin/release
+    case "$HF_ORIG" in
+      hotfix/public-app/*) HF_ORIG="hotfix/${HF_ORIG#hotfix/public-app/}"; HF_REL=origin/public-app/release ;;
+    esac
+    printf '%s %s %s\n' "$HF_ORIG" "$HF_REL" "$REPO_ROOT" > "/tmp/claude-hotfix-sync-$SID"
+  fi
+fi
+
 # Task Hygiene / Task Switch rule: stash must be labeled + scoped to a
 # pathspec — never a silent blanket stash that could bury other WIP
 if printf '%s' "$CMD" | grep -qE "${GIT_SUB}stash([[:space:]]|$)"; then
   STASH_SUB=$(printf '%s' "$CMD" | grep -oE 'stash[[:space:]]+[^[:space:]]+' | head -1 | awk '{print $2}')
   case "$STASH_SUB" in
     list|pop|apply|drop|show|clear|branch)
-      : # read/cleanup ops, no restriction
+      : # read/cleanup ops, no -m/pathspec rule (drop/clear gated above)
       ;;
     save)
       decide deny "CLAUDE.md stash rule: 'git stash save' deprecated — use 'git stash push -u -m \"<task ID or what changed>\" -- <files>'."

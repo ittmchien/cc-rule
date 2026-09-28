@@ -1,7 +1,7 @@
 #!/bin/bash
-# PreToolUse hook (Bash): both commit gates in one pass — code review first,
-# then docs sync (merged from review-gate-commit.sh + docs-sync-gate.sh: same
-# trigger, same scoping, one git-status run). Each gate denies once with
+# PreToolUse hook (Bash): commit gates in one pass — debug-leftover scan, code
+# review, then docs sync (review + docs merged from review-gate-commit.sh +
+# docs-sync-gate.sh: same trigger, same scoping, one git-status run). Each gate denies once with
 # instructions; the main loop touches the named marker and retries. Markers
 # are cleared per successful commit by review-mark-clear.sh.
 # `git push` is NOT gated: push publishes commits (each already gated at
@@ -18,27 +18,47 @@ CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
 REVIEWED="/tmp/claude-reviewed-$SID"
 DOCSYNC="/tmp/claude-docsync-$SID"
-[ -f "$REVIEWED" ] && [ -f "$DOCSYNC" ] && exit 0
+DEBUGOK="/tmp/claude-debug-ok-$SID"
+
+deny() {
+  trap - EXIT # denied commit keeps the debug-ok marker for the retry
+  jq -cn --arg r "$1" \
+    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+  exit 0
+}
 
 # Target-dir resolution + ~/company scoping shared across all git gates
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
+GITDIR=$(cd "$REPO_ROOT" 2>/dev/null && git rev-parse --absolute-git-dir 2>/dev/null)
+
+# Code Quality: no console.log/debugger on ADDED staged lines of code files.
+# Runs before the markers early-exit so reviewed commits are still scanned.
+# ponytail: staged diff only (`commit -a`/pathspec commits unscanned), merge
+# commits skipped (incoming hunks aren't mine); widen if leftovers slip through.
+if [ ! -f "$GITDIR/MERGE_HEAD" ]; then
+  DEBUG_HITS=$(git -C "$REPO_ROOT" diff --cached -U0 --no-color 2>/dev/null | RE="$CODE_FILE_RE" awk '
+    /^\+\+\+ /{f=substr($0,5); sub(/^b\//,"",f); code=(f ~ ENVIRON["RE"]); next}
+    /^@@/{split($3,a,","); ln=substr(a[1],2)+0; next}
+    /^\+/{if (code && ($0 ~ /console\.log\(/ || $0 ~ /^\+[[:space:]]*debugger;?[[:space:]]*$/)) print f ":" ln ": " substr($0,2,60); ln++}' | head -5)
+  if [ -n "$DEBUG_HITS" ]; then
+    [ -f "$DEBUGOK" ] || deny "CLAUDE.md Code Quality: no debug leftovers (console.log/debugger) in commits — remove them. Intentional (CLI output etc.) → \`touch $DEBUGOK\`, retry (covers one commit). Found:
+$DEBUG_HITS"
+    # marker consumed only if this hook ends up allowing the commit
+    trap 'rm -f "$DEBUGOK"' EXIT
+  fi
+fi
+
+[ -f "$REVIEWED" ] && [ -f "$DOCSYNC" ] && exit 0
 
 # Merge commit with nothing of my own in it (no Edit/Write this turn → no
 # kept-ours resolution to review): the diff is purely incoming → skip both
 # gates. Conflict resolutions I typed set the dirty marker and stay gated.
-GITDIR=$(cd "$REPO_ROOT" 2>/dev/null && git rev-parse --absolute-git-dir 2>/dev/null)
 [ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && exit 0
 
 STATUS=$(cd "$REPO_ROOT" 2>/dev/null && git status --porcelain 2>/dev/null)
 CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
 [ "${CODE_CHANGES:-0}" -eq 0 ] && exit 0
-
-deny() {
-  jq -cn --arg r "$1" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
-  exit 0
-}
 
 if [ ! -f "$REVIEWED" ]; then
   deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) invoke the /code-review skill on the pending diff (staged + unstaged + untracked) now — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix confirmed findings; (3) run: touch $REVIEWED ; (4) retry the commit."
