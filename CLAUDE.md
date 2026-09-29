@@ -209,6 +209,7 @@ Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — br
 
 1. `<base>` named → use. Not named → ASK "MR vào đâu?", never auto-default; `release` ONLY on explicit deploy/release ask, never inferred (hotfix included). Target dev → `-test` flow (Hotfix Flow). Then sync with `<base>` per Merge Branch rule.
 2. Own commits only: `git log origin/<base>..HEAD --no-merges --author=chien.tm`; diff their files: `git diff origin/<base>...HEAD -- <files>`.
+2b. Own files >50 → stacked MRs ≤50 files each: `<branch>-N` built on `-(N-1)`, MR `-N` → `-(N-1)` (`-1` → `<base>`), title `(N/total)`. Propose split + ASK first.
 3. Review still-unreviewed changes (Code Review rule).
 4. Copy-paste-ready title (conventional + ticket ID from branch, e.g. `fix(builder): ... (DP-1652)`) + description = ONLY `## Changes` (bullet/change), nothing else. Target = `<base>`.
 5. Prefilled "New MR" link: source+target+title only — desc NEVER in URL (stays step-4 block); `merge_request[description]=%20` blanks GitLab auto-fill (empty param ignored). Web host from `git remote get-url origin` (strip `.git`, `git@host:path` → `https://host/path`), URL-encode values:
