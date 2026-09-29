@@ -121,6 +121,7 @@ Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
 - `/code-review` on pending diff (staged+unstaged+untracked). Pass = zero findings, or only user-accepted/deferred ones.
+- Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
 - Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
 - Every reviewer/verify agent (subagents + Workflow): Opus, effort high, every iteration.
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
@@ -253,7 +254,7 @@ Trigger: ONLY user's message says "code review" (pasted feedback).
 
 1. Verify each finding first (superpowers:receiving-code-review) — no blind fixes.
 2. Ownership (`git blame` / `git diff <base>...HEAD`, `<base>` = MR target, ask if unknown): not in user's own branch changes (incl. kept-ours) → do NOT edit, draft reply comment (ALWAYS English) to paste in MR. Own → continue.
-3. Reject (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — const for semantically-fixed literal, one-use abstraction, etc.; worth vs cost per YAGNI/ponytail) → touch NO code (no logic, no comment, no commit) — ONLY raw-text English reply draft in chat, copy-paste block. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
+3. Reject (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — const for semantically-fixed literal, one-use abstraction, etc.; worth vs cost per YAGNI/ponytail; real bug in rare case ≠ low-value → fix) → touch NO code (no logic, no comment, no commit) — ONLY raw-text English reply draft in chat, copy-paste block. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
 4. Mechanical/peripheral (naming, types, style, small refactor, edge case keeping intended behavior) → fix (per Code Comments rule) + sibling sweep (Code Review rule), commit, push auto. Commit-gate denies once → self-resolve (touch marker per its instructions), retry, never stop to ask. Branch has `-test` counterpart → after push, propagate per Hotfix Flow.
 5. Fix would change logic user just built (behavior, flow, business rules, API shape) → STOP, propose, wait.
 6. Fix commit BODY embeds review sent — score verbatim (e.g. `Review score: 7/10`) + each finding one line (`- <finding>: fixed/rejected/skipped`). Subject conventional.
