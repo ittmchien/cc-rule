@@ -89,6 +89,8 @@ Roles enforced `tdd-role-guard.sh`.
 
 After work, re-verify WHOLE task before report — grep every call site/sibling case, not just named spot. Missed → fix, re-check, loop till clean. Same pass DRY check: new/edited code duplicates existing helper/util/logic (search first) → reuse or extract shared, no copy-paste. Enforced `completion-check-gate.sh` (Stop hook): code edited this turn → blocks stop until re-check + `touch` verified marker.
 
+Fix re-test: every UI/flow fix (incl. sweep twins) → browser re-test (`chrome-devtools`, repo dev server: reuse, else start mine) BEFORE report/commit — original case + each twin, OLD data/path AND new (fix stays backward-compatible; can't → STOP, ASK). Report `file:line` → steps → pass/fail; fail → loop. No UI → scoped unit test or say why; never claim fixed untested.
+
 ## Type Safety
 
 Type work (fix/add/edit types) → no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`. Order: precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; OK → use + comment why. Enforced `type-safety-gate.sh` (`~/company/` .ts/.tsx; user OK → marker from deny msg, one edit).
@@ -119,6 +121,7 @@ Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
 - `/code-review` on pending diff (staged+unstaged+untracked). Pass = zero findings, or only user-accepted/deferred ones.
+- Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
 - Every reviewer/verify agent (subagents + Workflow): Opus, effort high, every iteration.
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
@@ -186,7 +189,7 @@ Before ANY git work sync: `fetch --prune`; behind → `pull`; unpushed → push 
 
 "tạo hotfix"/"hotfix <ticket>": id given → `hotfix/<ticket>` exists local/origin → checkout+pull; missing → create per Branch Base rule (touch branch marker before `checkout -b`); no ask, no reuse-vs-fresh prompt (overrides Task Hygiene). No id → ASK id first (branch name needs it).
 
-Branch ready → AUTO, no ask: read bug (fresh `get_issue` desc+comments+attachments + user's words) → reproduce LOCALLY, never assume from code. Reproduced → fix (Debug route) → rerun repro: fixed + no nearby regression → report (repro, root cause, fix, result) for user check; no commit/push until asked. Can't reproduce → STOP, report tried + missing, ASK; never fix blind.
+Branch ready → AUTO, no ask: read bug (fresh `get_issue` desc+comments+attachments + user's words) → reproduce LOCALLY, never assume from code. Reproduced → fix (Debug route) + sibling sweep (Code Review rule) → rerun repro: fixed + no nearby regression → report (repro, root cause, fix, result) for user check; no commit/push until asked. Can't reproduce → STOP, report tried + missing, ASK; never fix blind.
 Repro server (save RAM): reuse a running dev server of ANY checkout (`pgrep -f "next dev|vite"` → `lsof` cwd+port → branch) if same app+remote and there, after `fetch origin release`: `rev-list --count HEAD..origin/release` = 0, extra commits miss bug area, app dir clean. Reused = browse only, never kill/restart/clear; report port. None fits → start mine. Verify fix → THIS checkout's server (served → reuse; else start mine), keep for user check, report port.
 
 MR target release → prepare normal. Target dev → ALWAYS `-test`, ANY base, no detect, no ask. AUTO: checkout -b `<branch>-test` from tip (touch marker), merge `origin/dev` (deps changed → install first, Merge Branch 5-6), push, MR `<branch>-test` → dev, checkout back; back on `hotfix/*` → AUTO `git merge origin/release` (public-app flow → `origin/public-app/release`) per Merge Branch rule 2-6, push, before finishing (Stop blocked till done: `hotfix-sync-gate.sh`; user says skip → rm its marker).
@@ -251,7 +254,7 @@ Trigger: ONLY user's message says "code review" (pasted feedback).
 1. Verify each finding first (superpowers:receiving-code-review) — no blind fixes.
 2. Ownership (`git blame` / `git diff <base>...HEAD`, `<base>` = MR target, ask if unknown): not in user's own branch changes (incl. kept-ours) → do NOT edit, draft reply comment (ALWAYS English) to paste in MR. Own → continue.
 3. Reject (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — const for semantically-fixed literal, one-use abstraction, etc.; worth vs cost per YAGNI/ponytail) → touch NO code (no logic, no comment, no commit) — ONLY raw-text English reply draft in chat, copy-paste block. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
-4. Mechanical/peripheral (naming, types, style, small refactor, edge case keeping intended behavior) → fix (per Code Comments rule), commit, push auto. Commit-gate denies once → self-resolve (touch marker per its instructions), retry, never stop to ask. Branch has `-test` counterpart → after push, propagate per Hotfix Flow.
+4. Mechanical/peripheral (naming, types, style, small refactor, edge case keeping intended behavior) → fix (per Code Comments rule) + sibling sweep (Code Review rule), commit, push auto. Commit-gate denies once → self-resolve (touch marker per its instructions), retry, never stop to ask. Branch has `-test` counterpart → after push, propagate per Hotfix Flow.
 5. Fix would change logic user just built (behavior, flow, business rules, API shape) → STOP, propose, wait.
 6. Fix commit BODY embeds review sent — score verbatim (e.g. `Review score: 7/10`) + each finding one line (`- <finding>: fixed/rejected/skipped`). Subject conventional.
 7. Report: fixed / rejected (draft only, no code) / skipped (why) / comment drafted / awaiting approval.
