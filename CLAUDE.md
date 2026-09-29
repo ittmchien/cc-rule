@@ -124,7 +124,7 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review → fix → re-review → loop until pass → commit → push.
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
-- `/code-review` on pending diff (staged+unstaged+untracked). Pass = zero findings, or only user-accepted/deferred ones.
+- `/code-review` on pending diff (staged+unstaged+untracked). Fix critical (bug/security/data loss); non-critical (style/nit) → may skip, list. User-sent review → MR Review Feedback.
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
 - Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
 - Every reviewer/verify agent (subagents + Workflow): Opus, effort high, every iteration.
