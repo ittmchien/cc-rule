@@ -32,6 +32,10 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 - Typecheck ONLY for type work, or commit-verify where pre-commit lacks it. Husky pre-commit typechecks → NEVER run own; real need (type debug/user asked) → prefix `TYPECHECK_FORCE=1`. `--no-verify` + scoped lint/build/tests normal.
 - `git checkout|switch <branch>` (not `-b`/`-c` create, `--`/path restore) or `git commit` (wrapped counts), SAME repo → `next-server-gate.sh` kills Next server in-hook (by pid, never pattern pkill), systemMessage, command proceeds — I do nothing (consented 2026-07-16, exception to Spawned Process Cleanup). Heavy run in that repo → NEVER killed; hook denies once → rerun same command via wrapper.
 
+## Usage Limit
+
+5h/7d ≥100%, not yet reset (= extra usage) → `usage-limit-gate.sh` denies all tools → STOP, tell user limit + reset time, no workaround. User says continue → main loop `touch /tmp/claude-usage-override-<sid>`. Data: cc-statusline `~/.claude/state/rate-limits.json`.
+
 ## Spawned Process Cleanup
 
 Watcher/test tool I spawn → track PID, kill when testing done (before report). Only mine, never user's.

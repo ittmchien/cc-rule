@@ -11,7 +11,8 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # guard fix: also cover branch-guard state files — a subagent rewriting the
 # recorded original branch would bypass the branch rule same as a marker touch
 # rebase-ok also unlocks force-push; worktree/destroy/hotfix-sync/debug/type added with their gates
-MARKER_RE='/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|browser-profile|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok)-|\.claude/hooks/state/'
+# usage-override: only the main loop may lift the usage-limit stop (usage-limit-gate.sh)
+MARKER_RE='/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|browser-profile|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override)-|\.claude/hooks/state/'
 printf '%s' "$CMD" | grep -qE "$MARKER_RE" || exit 0
 
 # SBG: main loop can't see this deny (subagent's own tool result), so log it
