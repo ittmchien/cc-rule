@@ -249,11 +249,14 @@ Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only E
 
 ## OT Auto-Log
 
-Hook `ot-auto-log.sh` (UserPromptSubmit `prompt` + Stop `stop`; no-op unless payload `.cwd` under `~/company/`) auto-records OT. Window = **all Sat/Sun** (whole day) **or from 18:00 weekday** — weekday before 18:00 never recorded. Before 08:00 = previous day → 22:00→02:00 one row on earlier day. Marker `state/ot-log/open-session` = `start,last-seen,turn-start`; `stop` refreshes last-seen → **end = work actually finished**, not prompt typed, not commit/push/MR. Flush → `~/company/ot-auto-log.csv` (`start,end`) on first prompt of *different workday* (08:00 boundary) — one evening = one row, gross span, no idle-split. Floor: work before session's first prompt uncounted.
+Hook `ot-auto-log.sh` (UserPromptSubmit + Stop; only `.cwd` under `~/company/`) records OT: Sat/Sun whole day, weekday from 18:00; before 08:00 = previous workday. State `~/.claude/hooks/state/ot-log/` (NOT `~/.claude/state/`): `open-session` = `start,last-seen,turn-start` (end = last stop); `intervals.csv` = one `turn_start,turn_end` per turn. New workday's first prompt flushes session → `~/company/ot-auto-log.csv` (`start,end`, gross span).
 
-Net: each prompt→stop turn appends `turn_start,turn_end` to `state/ot-log/intervals.csv`; net = sum intervals whose `turn_start` inside row `[start,end]` (cuts idle gaps — meal/meeting/AFK — gross keeps). Default gross; user says break/ngắt quãng → show both.
-
-Trigger "report OT"/"tổng hợp OT", or Daily Report step 8: read CSV + open marker (unflushed session). Group workdays (8am boundary), output ONLY table (no Name/Position/Month/Year header), `~/Downloads/OT Log *.csv` format `Date,From,To,Total (hours),Detail`. Total = gross, clamp start first: weekday `max(start,18:00)`, weekend as-is; start missing/blank but end after 18:00 → from 18:00; row ends before 18:00 → drop. Net on request. Detail: `git log origin/dev --author=chien.tm` commits inside `[start,end]` (active `~/company/` repo), one short line/fix, no timestamps unless asked. Round per user's last in-session rule, default nearest half-hour. After compiling → ASK before clearing/archiving raw CSV + matching `intervals.csv` lines.
+Trigger "report OT"/"tổng hợp OT", or Daily Report step 8:
+- Total = NET/day (gross on request): intervals (+`intervals-archive.csv`) clipped to OT window → union overlaps → gap <10 min = work, ≥10 = break → sum → nearest 0.5h; 0 → drop.
+- From = first turn start (nearest half-hour); To = From + Total (`24h30` past midnight).
+- Detail = `git log origin/dev --author=chien.tm` inside gross span (CSV + open marker), per task `DP-XXXX: <short phrase>; …` (ID from subject+footer; no ticket → phrase), never per-commit.
+- Chat = table only `Date,From,To,Total (hours),Detail`; file `~/Downloads/OT Log <Mon> <YYYY>_Chien Tran_Developer.csv` = prior months' layout (header block + total).
+- Then ASK archive: CSV rows → `~/company/ot-auto-log-archive.csv`, intervals → `intervals-archive.csv`; open marker untouched; archived month's late-flushed row → skip.
 
 ## MR Review Feedback
 
