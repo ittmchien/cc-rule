@@ -130,7 +130,10 @@ BRANCH=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null)
 # already resolved; the Stop hook stays a plain marker check.
 # Marker line: `<orig> <release-ref> <repo-root>` (root last: may hold spaces).
 # ponytail: one marker per session — the latest hotfix-test push wins.
-if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push([[:space:]]|$)"; then
+# Branch-delete pushes (`--delete`/`-d`/`:<ref>`, e.g. Daily Report -test
+# cleanup) are not the MR-dev step -> never arm.
+if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push([[:space:]]|$)" &&
+   ! printf '%s' "$CMD_NORM" | grep -qE '[[:space:]](--delete|-d)([[:space:]]|$)|[[:space:]]:[^[:space:]]'; then
   HF=$({ printf '%s\n' "$BRANCH"; printf '%s' "$CMD_NORM" | grep -oE 'hotfix/[^[:space:];&|:]+'; } | grep -m1 -E '^hotfix/.+[-_]test$')
   if [ -n "$HF" ]; then
     HF_ORIG="${HF%[-_]test}"
