@@ -175,6 +175,12 @@
           },
           {
             "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/mr-size-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking MR size..."
+          },
+          {
+            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
             "timeout": 5,
             "statusMessage": "Checking Next server before branch switch..."
