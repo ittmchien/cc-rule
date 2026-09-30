@@ -49,19 +49,37 @@ $DEBUG_HITS"
   fi
 fi
 
-[ -f "$REVIEWED" ] && [ -f "$DOCSYNC" ] && exit 0
-
 # Merge commit with nothing of my own in it (no Edit/Write this turn → no
 # kept-ours resolution to review): the diff is purely incoming → skip both
 # gates. Conflict resolutions I typed set the dirty marker and stay gated.
-[ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && exit 0
+SKIP_MERGE=0
+[ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && SKIP_MERGE=1
+
+# Post-review change gate: review-snapshot.sh hashed the pending code diff
+# when the review started; code changed since → post-review fixes that the
+# main loop must judge (re-review or self-approve). No snapshot (trivial-diff
+# skip, no review ran) → gates behave as before.
+# ponytail: snapshot cleared per commit (review-mark-clear.sh), so in a
+# multi-group commit only the first group is compared; keep per-file hashes +
+# subset check if later groups need it.
+SNAP="/tmp/claude-review-snap-$SID"
+REREVIEWOK="/tmp/claude-rereview-ok-$SID"
+if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && [ ! -f "$REREVIEWOK" ]; then
+  IFS=$'\t' read -r SNAP_ROOT SNAP_HASH < "$SNAP"
+  if [ "$SNAP_ROOT" = "$REPO_ROOT" ] && [ "$(pending_code_hash "$REPO_ROOT")" != "$SNAP_HASH" ]; then
+    deny "Code changed after the last review (post-review fixes). Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-run /code-review now (new snapshot), fix, retry; non-risky (mechanical/rename/comment/format/test-only/i18n text) → \`touch $REREVIEWOK\` (own Bash call) and retry, stating in one line why it's non-risky."
+  fi
+fi
+
+[ -f "$REVIEWED" ] && [ -f "$DOCSYNC" ] && exit 0
+[ "$SKIP_MERGE" -eq 1 ] && exit 0
 
 STATUS=$(cd "$REPO_ROOT" 2>/dev/null && git status --porcelain 2>/dev/null)
 CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
 [ "${CODE_CHANGES:-0}" -eq 0 ] && exit 0
 
 if [ ! -f "$REVIEWED" ]; then
-  deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) invoke the /code-review skill on the pending diff (staged + unstaged + untracked) now — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix critical findings; style/nit → fix if worth it, else list + why; your fix doubtful/risky → re-review automatically, else ask the user: review again or commit; + sibling sweep (same pattern repo-wide, fix twins) + browser re-test UI fixes, old and new cases (Fix re-test rule); (3) run: touch $REVIEWED ; (4) retry the commit."
+  deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) invoke the /code-review skill on the pending diff (staged + unstaged + untracked) now — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix critical findings; style/nit → fix if worth it, else list + why; your fix risky/logic-changing → re-review automatically, else touch $REREVIEWOK yourself and continue (no ask); + sibling sweep (same pattern repo-wide, fix twins) + browser re-test UI fixes, old and new cases (Fix re-test rule); (3) run: touch $REVIEWED ; (4) retry the commit."
 fi
 
 # docs-sync: only fires when no doc change rides along with the code change

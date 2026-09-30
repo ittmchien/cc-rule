@@ -10,7 +10,8 @@ FP=$(printf '%s' "$IN" | jq -r '.tool_input.file_path // empty')
 # marker-guard: gate markers move only via sanctioned Bash touch — writing one
 # via Write/Edit is a gate bypass, deny for main loop and subagents alike.
 # guard fix: branch-guard state files covered too (same authority as markers)
-if printf '%s' "$FP" | grep -qE '^(/private)?/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty)-|\.claude/hooks/state/'; then
+# rereview-ok/review-snap: post-review change gate — snapshot is hook-written only
+if printf '%s' "$FP" | grep -qE '^(/private)?/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rereview-ok|review-snap)-|\.claude/hooks/state/'; then
   cat <<'DENY'
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Gate markers move only via the Bash touch named in the gate's own deny message, after doing what it asks — never via Write/Edit."}}
 DENY

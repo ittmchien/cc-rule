@@ -12,5 +12,6 @@ EC=$(printf '%s' "$IN" | jq -r '.tool_response.exit_code // empty')
 [ -n "$EC" ] && [ "$EC" != "0" ] && exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 [ -z "$SID" ] && exit 0
-rm -f "/tmp/claude-reviewed-$SID" "/tmp/claude-docsync-$SID"
+rm -f "/tmp/claude-reviewed-$SID" "/tmp/claude-docsync-$SID" \
+  "/tmp/claude-review-snap-$SID" "/tmp/claude-rereview-ok-$SID"
 exit 0

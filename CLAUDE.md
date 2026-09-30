@@ -124,13 +124,14 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review → fix → re-review → loop until pass → commit → push.
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
-- `/code-review` on pending diff (staged+unstaged+untracked). Critical → fix. Nit → worth it (MR Review Feedback 3) → fix; else list + why. Then: fix risky → re-review AUTO; else ASK re-review or commit. User-sent review → MR Review Feedback.
+- `/code-review` on pending diff (staged+unstaged+untracked). Critical → fix. Nit → worth it (MR Review Feedback 3) → fix; else list + why. Then: fix risky/logic → re-review AUTO; else self-touch rereview-ok marker + continue (no ask), one line why non-risky. User-sent review → MR Review Feedback.
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
 - Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
 - Every reviewer/verify agent (subagents + Workflow): Opus, effort high, every iteration.
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
 - Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
+- Review start → hook snapshots pending code diff; commit with code changed after it denied until re-review (new snapshot) or `claude-rereview-ok` marker (non-risky fixes). Enforced `review-snapshot.sh` + `commit-gates.sh`.
 - Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`) → subagent stops, first report line `BLOCKED: <marker> — <why>`; main Stop blocked till handled (`subagent-blocked-gate.sh`): legit → touch + resume, else ASK; Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks (hook denies whole compound).
 - NEVER chain `git add`+`git commit` nor `git commit`+`git push` (`&&`/`;`/heredoc): gate denial kills WHOLE compound → `add` skipped → incomplete commit pushed. Stage → confirm `git status --porcelain` → commit, separate calls; wrapped commit → `git add` own call BEFORE wrapper. Enforced `git-rules-guard.sh`.
 

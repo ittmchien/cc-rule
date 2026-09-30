@@ -47,3 +47,20 @@ for p in "$REPO_ROOT" "$MAIN_ROOT"; do
     "$HOME/company"/*|"$HOME/company") IN_SCOPE=1 ;;
   esac
 done
+
+# review-snapshot: fingerprint of the pending CODE changes in repo $1 (tracked
+# vs HEAD, staged, untracked) — shared by review-snapshot.sh (review start) and
+# commit-gates.sh (commit) so both compute it identically. Code files only:
+# the docs-sync step edits docs AFTER review by design.
+# ponytail: newline-split paths (a filename containing \n hashes wrong) and
+# working-tree content only (staged-then-reverted content not distinguished);
+# upgrade to `git ls-files -s` blob ids if that ever matters.
+pending_code_hash() {
+  ( cd "$1" 2>/dev/null || exit 0
+    { git diff HEAD --name-only -z; git diff --cached --name-only -z
+      git ls-files --others --exclude-standard -z; } 2>/dev/null |
+      tr '\0' '\n' | grep -E "$CODE_FILE_RE" | sort -u | while IFS= read -r f; do
+        printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo deleted)"
+      done
+  ) | shasum -a 256 | cut -d' ' -f1
+}

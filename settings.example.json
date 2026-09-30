@@ -253,6 +253,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "Skill|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/review-snapshot.sh",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionStart": [
