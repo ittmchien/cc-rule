@@ -34,7 +34,12 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 ## Usage Limit
 
-5h/7d ≥100%, not yet reset (= extra usage) → `usage-limit-gate.sh` denies all tools → STOP, tell user limit + reset time, no workaround. User says continue → main loop `touch /tmp/claude-usage-override-<sid>`. Data: cc-statusline `~/.claude/state/rate-limits.json`.
+`usage-limit-gate.sh` (5h/7d, not reset):
+- ≥90% → chat warning once/window + tools denied → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
+- ≥100% (extra usage, wins) → STOP, tell limit + reset. Continue → `touch /tmp/claude-usage-override-<sid>`.
+- Stop while ≥90% → session's markers deleted → decide again next prompt.
+
+Data: cc-statusline `~/.claude/state/rate-limits.json`.
 
 ## Spawned Process Cleanup
 
