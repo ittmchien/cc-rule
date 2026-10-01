@@ -1,4 +1,4 @@
-# mycc: chạy Claude Code với default model/effort + Remote Control trong ~/company (được source từ ~/.zshrc)
+# mycc: run Claude Code with default model/effort + Remote Control everywhere (sourced from ~/.zshrc)
 
 mycc() {
   # Upgrade claude-code at most once per day; stamp only written on success so a failed run retries
@@ -6,8 +6,8 @@ mycc() {
   if [[ ! -r "$stamp" || "$(<"$stamp")" != "$today" ]]; then
     brew upgrade --cask claude-code@latest && print -r -- "$today" > "$stamp"
   fi
-  # Auto-enable Remote Control when launched inside ~/company;
-  # session name prefixed by repo (git toplevel) so multiple chats in same repo stay unique
+  # Always enable Remote Control; session name prefixed by repo (git toplevel,
+  # else cwd name) so multiple chats in same repo stay unique
   local extra=() gw=() args=()
   # --local / -l: route THIS run through the devtify gateway; default is the official Claude login
   for a in "$@"; do
@@ -17,11 +17,9 @@ mycc() {
       args+=("$a")
     fi
   done
-  if [[ "$PWD/" == "$HOME/company/"* ]]; then
-    local repo
-    repo=$(command git rev-parse --show-toplevel 2>/dev/null)
-    extra+=(--remote-control --remote-control-session-name-prefix "${${repo:-$PWD}:t}")
-  fi
+  local repo
+  repo=$(command git rev-parse --show-toplevel 2>/dev/null)
+  extra+=(--remote-control --remote-control-session-name-prefix "${${repo:-$PWD}:t}")
   # Default to opus everywhere. User-passed --model always wins.
   if [[ "${args[*]}" != *"--model"* ]]; then
     extra+=(--model opus)
