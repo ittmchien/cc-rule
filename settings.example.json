@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools before grep.'",
+            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools before grep. Code: keep anything outside this change working (data/config/callers/API); internal code -> replace freely; unsure -> ask keep/remove, default keep + compat: note; drop old only if bug/user asked.'",
             "timeout": 5
           },
           {
@@ -288,6 +288,11 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/cbm-subagent-reminder"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/subagent-rules-reminder.sh",
+            "timeout": 5
           }
         ]
       }
