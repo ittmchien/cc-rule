@@ -217,6 +217,7 @@ Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — br
    `<web>/-/merge_requests/new?merge_request[source_branch]=<current>&merge_request[target_branch]=<base>&merge_request[title]=<title>&merge_request[description]=%20&merge_request[reviewer_ids][]=<MR_REVIEWER_ID>`. GitHub → `<web>/compare/<base>...<current>?expand=1&title=<title>`.
 5b. `<base>` = `release`/`<p>/release` → AUTO after MR link: tag link per series `<web>/-/tags/new?tag_name=<next>&ref=<base>`. Series (`fetch --tags` first): diff touches `apps/<p>/` + `<p>-v*` tags exist → `<p>-v*`; touches elsewhere → `v*`; `<base>` = `<p>/release` → `<p>-v*` only. `<next>` = top `git tag -l '<series>' --sort=-v:refname` + patch. Note: tag AFTER merge.
 6. NO MR/tag creation (no glab/gh/API) — text + links only.
+7. MR prepared this session → every later done-report on that branch ENDS with MR link (title inside) + desc, refreshed from current diff.
 
 ## Deploy Prod Ticket (diaflow Linear)
 
