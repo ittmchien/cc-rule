@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# install: symlink repo's CLAUDE.md/rules/hooks/commands/agents into ~/.claude
+# install: symlink repo's CLAUDE.md/rules/hooks/commands/agents/shell into ~/.claude
 # Existing real files/dirs are backed up to <name>.bak-<timestamp>, never deleted.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
-ITEMS=(CLAUDE.md rules hooks commands agents)
+ITEMS=(CLAUDE.md rules hooks commands agents shell)
 
 mkdir -p "$CLAUDE_DIR"
 mkdir -p "$REPO_DIR/hooks/state" # runtime state, gitignored, hooks expect it
@@ -85,15 +85,27 @@ install_settings() {
     echo "write settings: $dst (hooks + permissions from example)"
   fi
 
-  # statusLine points at a sibling repo; wire it only when that repo is cloned
-  # and node is on PATH, else leave the key out so Claude does not error.
+  # statusLine runs the sibling cc-statusline repo through the stable link
+  # ~/.claude/cc-statusline (re-pointed here, so moving both repos only needs a
+  # re-run); wire it only when the link resolves and node is on PATH, else
+  # leave the key out so Claude does not error.
   local node_bin; node_bin=$(command -v node 2>/dev/null || true)
-  if [ -n "$node_bin" ] && [ -f "$HOME/cc-statusline/index.js" ]; then
-    printf '%s' "$(jq --arg c "$node_bin $HOME/cc-statusline/index.js" \
+  local sl_repo sl_link="$CLAUDE_DIR/cc-statusline"
+  sl_repo="$(dirname "$REPO_DIR")/cc-statusline"
+  if [ -f "$sl_repo/index.js" ]; then
+    if [ -e "$sl_link" ] && [ ! -L "$sl_link" ]; then
+      local bak; bak="$sl_link.bak-$(date +%Y%m%d%H%M%S)"
+      mv "$sl_link" "$bak"
+      echo "back cc-statusline -> $bak"
+    fi
+    ln -sfn "$sl_repo" "$sl_link"
+  fi
+  if [ -n "$node_bin" ] && [ -f "$sl_link/index.js" ]; then
+    printf '%s' "$(jq --arg c "$node_bin $sl_link/index.js" \
       '.statusLine = {type:"command", command:$c, refreshInterval:1}' "$dst")" > "$dst"
-    echo "wire statusLine -> $HOME/cc-statusline/index.js"
+    echo "wire statusLine -> $sl_link/index.js"
   else
-    echo "skip statusLine: clone cc-statusline next to this repo to enable it"
+    echo "skip statusLine: clone cc-statusline next to this repo (or run its install.sh) to enable it"
   fi
 }
 
@@ -118,16 +130,24 @@ install_mcp
 
 
 # Shell functions (clearjs, mycc) live in shell/*.zsh; ~/.zshrc sources them all
-# with one loop line, appended once. Secrets stay in ~/.zshrc, never in this repo.
+# through the ~/.claude/shell link with one loop line, appended once. An older
+# line pointing at an absolute repo path is rewritten in place, not duplicated.
+# Secrets stay in ~/.zshrc, never in this repo.
 install_shell() {
-  local rc="$HOME/.zshrc"
-  local line="for f in $REPO_DIR/shell/*.zsh(N); do source \"\$f\"; done"
-  if [ -f "$rc" ] && grep -qF "$REPO_DIR/shell/" "$rc"; then
-    echo "ok   shell: ~/.zshrc already sources $REPO_DIR/shell"
+  local rc="$HOME/.zshrc" marker="# cc-rule shell functions (clearjs, mycc)"
+  local line='for f in $HOME/.claude/shell/*.zsh(N); do source "$f"; done'
+  local old_re='^for f in .*cc-rule/shell/\*\.zsh(N); do source'
+  if [ -f "$rc" ] && grep -qxF "$line" "$rc"; then
+    echo "ok   shell: ~/.zshrc already sources ~/.claude/shell"
     return
   fi
-  printf '\n# cc-rule shell functions (clearjs, mycc)\n%s\n' "$line" >> "$rc"
-  echo "add  shell: ~/.zshrc now sources $REPO_DIR/shell/*.zsh"
+  if [ -f "$rc" ] && { grep -qxF "$marker" "$rc" || grep -q "$old_re" "$rc"; }; then
+    sed -i '' -e "/^$marker\$/{n;s#.*#$line#;}" -e "s#$old_re.*#$line#" "$rc"
+    echo "fix  shell: ~/.zshrc cc-rule line now sources ~/.claude/shell/*.zsh"
+    return
+  fi
+  printf '\n%s\n%s\n' "$marker" "$line" >> "$rc"
+  echo "add  shell: ~/.zshrc now sources ~/.claude/shell/*.zsh"
 }
 install_shell
 

@@ -300,7 +300,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "/Users/comchientrung/.nvm/versions/node/v22.22.3/bin/node /Users/comchientrung/cc-statusline/index.js",
+    "command": "/Users/comchientrung/.nvm/versions/node/v22.22.3/bin/node /Users/comchientrung/.claude/cc-statusline/index.js",
     "refreshInterval": 1
   },
   "enabledPlugins": {

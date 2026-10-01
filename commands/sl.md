@@ -5,7 +5,7 @@ argument-hint: '[folder|git|funny|jokeapi|model|context|session|rolling|ratelimi
 Run this and report the one-line result back to the user, terse, no extra explanation:
 
 ```bash
-bash ~/github/cc-statusline/toggle.sh $ARGUMENTS
+bash ~/.claude/cc-statusline/toggle.sh $ARGUMENTS
 ```
 
 Boolean keys (on/off, or omit the value to flip):
