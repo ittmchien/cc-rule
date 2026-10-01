@@ -130,6 +130,11 @@
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/mr-desc-copy.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh stop",
+            "timeout": 5
           }
         ]
       }
@@ -246,6 +251,11 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/browser-domain-gate.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh",
             "timeout": 5
           }
         ]

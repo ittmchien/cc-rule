@@ -50,7 +50,7 @@ Start mine: port = project's configured one (vite `port` / dev script `-p`|`--po
 
 ## Browser MCP
 
-ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, named after repo dir, seeded from logged-in profile; busy (other chat same repo) → throwaway clone (logins made there don't persist). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). Close my tabs when done.
+ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, named after repo dir, seeded from logged-in profile; busy (other chat same repo) → throwaway clone (logins made there don't persist). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). Close my tabs when done. Browser repro/re-test/screenshot → `sonnet` agent (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop). Enforced `browser-delegate-gate.sh`.
 
 ## Search/Check Tool Priority
 
@@ -98,7 +98,7 @@ Roles enforced `tdd-role-guard.sh`.
 
 After work, re-verify WHOLE task before report — grep every call site/sibling case, not just named spot. Missed → fix, re-check, loop till clean. Same pass DRY check: new/edited code duplicates existing helper/util/logic (search first) → reuse or extract shared, no copy-paste. Enforced `completion-check-gate.sh` (Stop hook): code edited this turn → blocks stop until re-check + `touch` verified marker.
 
-Fix re-test: every UI/flow fix (incl. sweep twins) → browser re-test (`chrome-devtools`, repo dev server: reuse, else start mine) BEFORE report/commit — original case + each twin, OLD data/path AND new (fix stays backward-compatible per Code Quality; can't → STOP, ASK). Report `file:line` → steps → pass/fail; fail → loop. No UI → scoped unit test or say why; never claim fixed untested.
+Fix re-test: every UI/flow fix (incl. sweep twins) → browser re-test (`sonnet` agent per Browser MCP; repo dev server: reuse, else start mine) BEFORE report/commit — original case + each twin, OLD data/path AND new (fix stays backward-compatible per Code Quality; can't → STOP, ASK). Report `file:line` → steps → pass/fail; fail → loop. No UI → scoped unit test or say why; never claim fixed untested.
 
 ## Type Safety
 

@@ -15,7 +15,8 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # usage-near-ok: same for the user-OK'd 90% near-limit gate (usage-limit-gate.sh)
 # rereview-ok/review-snap: post-review change gate (commit-gates.sh + review-snapshot.sh)
 # mr-size-ok: user-OK'd oversized dev MR push (mr-size-gate.sh)
-MARKER_RE='/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|browser-profile|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok)-|\.claude/hooks/state/'
+# browser-main-ok: main-loop-only browser use justification (browser-delegate-gate.sh)
+MARKER_RE='/tmp/claude-(reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|browser-profile|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok)-|\.claude/hooks/state/'
 printf '%s' "$CMD" | grep -qE "$MARKER_RE" || exit 0
 
 # SBG: main loop can't see this deny (subagent's own tool result), so log it
