@@ -70,7 +70,7 @@ User model override → obey. Never swap own main-loop model mid-session — del
 
 ## Edit Model Routing
 
-Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into `~/cc-rule` → gated like project files.
+Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into `~/github/cc-rule` → gated like project files.
 Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references); breaks callers → widen scope, re-tier.
 - Light (typo/text/comment/format/config/rename/1-line) → inline; `touch` marker per edit (path in deny message).
 - Mid (small feature, 1-2 file logic) → `sonnet` agent; scope grows → escalate `opus`.
