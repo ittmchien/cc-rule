@@ -15,9 +15,9 @@ case "$FP" in
 esac
 case "$FP" in "$HOME/company/"*) ;; *) exit 0 ;; esac
 
-# ponytail: word-boundary `\bany\b` avoids "company"/"anything" false-positives;
-# strings/comments with "any" after `:` can still false-positive — accepted.
-PATTERN='(:|<|,|\||&|\(|\bas)[[:space:]]*any\b|\bany\[\]|@ts-ignore|@ts-expect-error|as[[:space:]]+unknown[[:space:]]+as'
+# Shared banned-pattern regex (hook-lib.sh TYPE_BAN_RE), also used by bash-edit-guard.sh.
+. "$(dirname "$0")/hook-lib.sh"
+PATTERN="$TYPE_BAN_RE"
 count() { printf '%s' "$1" | grep -oE "$PATTERN" 2>/dev/null | wc -l | tr -d ' '; }
 
 case "$TOOL" in
@@ -47,5 +47,5 @@ if [ -f "$MARK" ]; then
 fi
 
 SNIPPETS=$(printf '%s' "$NEW" | grep -oE "$PATTERN" 2>/dev/null | head -3 | tr '\n' ';' | sed 's/;/; /g')
-jq -cn --arg f "$FP" --arg s "$SNIPPETS" --arg m "$MARK" \
-  '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:("CLAUDE.md Type Safety: edit adds `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as` in " + $f + ". Use precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; user OK → `touch " + $m + "`, retry (covers ONE edit), add a comment explaining why. Offending: " + $s)}}'
+# DRY: shared decision JSON (hook-lib)
+pretool_decision deny "CLAUDE.md Type Safety: edit adds \`any\`/\`@ts-ignore\`/\`@ts-expect-error\`/\`as unknown as\` in $FP. Use precise type > generic > \`unknown\`+narrow > targeted \`as\`. Truly unavoidable → ASK user; user OK → \`touch $MARK\`, retry (covers ONE edit), add a comment explaining why. Offending: $SNIPPETS"
