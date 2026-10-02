@@ -66,7 +66,7 @@ if ! git -C "$REPO_ROOT" rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
   HAS_FOOTER=$(printf '%s\n' "$MSG" | awk '{l[NR]=$0} NF{n=NR} END{print (n>2 && l[n] ~ /^DP-[0-9]+$/ && l[n-1] !~ /[^[:space:]]/)}')
   if [ "$HAS_FOOTER" != 1 ] || printf '%s' "$SUBJECT" | grep -qE 'DP-[0-9]+'; then
     HINT=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null | grep -oiE 'DP-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')
-    decide deny "CLAUDE.md Commit Messages: last line must be bare ticket ID \`DP-XXXX\` after a blank line, never in subject. Source: user's message > branch name > Linear issue; none → ASK user.${HINT:+ Branch suggests $HINT.}"
+    decide deny "CLAUDE.md Commit Messages: last line must be bare ticket ID \`DP-XXXX\` after a blank line, never in subject. Source: user's message > Linear issue being worked > branch name (task done on another task's branch → that task's ID); none → ASK user.${HINT:+ Branch suggests $HINT.}"
   fi
 fi
 exit 0
