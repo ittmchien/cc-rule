@@ -10,8 +10,10 @@
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
-# gate-bypass fix: regex, not substring — catches `git -C <path> commit` too
-printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)' || exit 0
+# DRY: shared command-position matcher (hook-lib) — catches `git -C <path>
+# commit` and wrapped commits, not `git log --grep commit`
+. "$(dirname "$0")/hook-lib.sh"
+is_git_commit "$CMD" || exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 [ -z "$SID" ] && exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
@@ -20,23 +22,24 @@ REVIEWED="/tmp/claude-reviewed-$SID"
 DOCSYNC="/tmp/claude-docsync-$SID"
 DEBUGOK="/tmp/claude-debug-ok-$SID"
 
+# DRY: JSON shape lives in hook-lib pretool_decision
 deny() {
   trap - EXIT # denied commit keeps the debug-ok marker for the retry
-  jq -cn --arg r "$1" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+  pretool_decision deny "$1"
   exit 0
 }
 
 # Target-dir resolution + ~/company scoping shared across all git gates
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
-GITDIR=$(cd "$REPO_ROOT" 2>/dev/null && git rev-parse --absolute-git-dir 2>/dev/null)
+# DRY: one merge-in-progress test (hook-lib), shared by both spots below
+MERGING=0; is_merging "$REPO_ROOT" && MERGING=1
 
 # Code Quality: no console.log/debugger on ADDED staged lines of code files.
 # Runs before the markers early-exit so reviewed commits are still scanned.
 # ponytail: staged diff only (`commit -a`/pathspec commits unscanned), merge
 # commits skipped (incoming hunks aren't mine); widen if leftovers slip through.
-if [ ! -f "$GITDIR/MERGE_HEAD" ]; then
+if [ "$MERGING" -eq 0 ]; then
   DEBUG_HITS=$(git -C "$REPO_ROOT" diff --cached -U0 --no-color 2>/dev/null | RE="$CODE_FILE_RE" awk '
     /^\+\+\+ /{f=substr($0,5); sub(/^b\//,"",f); code=(f ~ ENVIRON["RE"]); next}
     /^@@/{split($3,a,","); ln=substr(a[1],2)+0; next}
@@ -53,7 +56,7 @@ fi
 # kept-ours resolution to review): the diff is purely incoming → skip both
 # gates. Conflict resolutions I typed set the dirty marker and stay gated.
 SKIP_MERGE=0
-[ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && SKIP_MERGE=1
+[ "$MERGING" -eq 1 ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && SKIP_MERGE=1
 
 # Post-review change gate: review-snapshot.sh hashed the pending code diff
 # when the review started; code changed since → post-review fixes that the

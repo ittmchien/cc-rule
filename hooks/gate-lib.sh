@@ -16,6 +16,9 @@ resolve_dir() {
   local raw="$1"
   raw="${raw%\"}"; raw="${raw#\"}"
   raw="${raw%\'}"; raw="${raw#\'}"
+  # `cd ~/x` arrives unexpanded — resolve it, else the session cwd wins and a
+  # repo outside ~/company gets the company git gates.
+  case "$raw" in "~") raw="$HOME" ;; "~/"*) raw="$HOME/${raw#\~/}" ;; esac
   [ -z "$raw" ] && return 1
   if [[ "$raw" = /* ]]; then
     (cd "$raw" 2>/dev/null && pwd)
@@ -57,10 +60,27 @@ done
 # upgrade to `git ls-files -s` blob ids if that ever matters.
 pending_code_hash() {
   ( cd "$1" 2>/dev/null || exit 0
+    pending_code_files . | while IFS= read -r f; do
+      printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo deleted)"
+    done
+  ) | shasum -a 256 | cut -d' ' -f1
+}
+
+# DRY: sorted unique pending CODE paths in repo $1 (tracked vs HEAD, staged,
+# untracked) — the one list behind pending_code_hash and pending_code_lines.
+pending_code_files() {
+  ( cd "$1" 2>/dev/null || exit 0
     { git diff HEAD --name-only -z; git diff --cached --name-only -z
       git ls-files --others --exclude-standard -z; } 2>/dev/null |
-      tr '\0' '\n' | grep -E "$CODE_FILE_RE" | sort -u | while IFS= read -r f; do
-        printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo deleted)"
-      done
-  ) | shasum -a 256 | cut -d' ' -f1
+      tr '\0' '\n' | grep -E "$CODE_FILE_RE" | sort -u )
+}
+
+# Review-model gate: added+deleted lines over the pending code files of repo $1
+# (tracked vs HEAD via numstat, untracked counted whole; binary "-" counts 0).
+pending_code_lines() {
+  ( cd "$1" 2>/dev/null || { echo 0; exit 0; }
+    { git diff HEAD --numstat --no-renames 2>/dev/null | grep -E "$CODE_FILE_RE" | awk '{ print $1 + $2 }'
+      git ls-files --others --exclude-standard -z 2>/dev/null | tr '\0' '\n' | grep -E "$CODE_FILE_RE" |
+        while IFS= read -r f; do wc -l < "$f"; done
+    } | awk '{ n += $1 } END { print n + 0 }' )
 }

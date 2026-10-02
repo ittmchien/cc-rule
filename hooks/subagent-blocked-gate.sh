@@ -5,10 +5,11 @@
 # the way so the next Stop passes (no infinite block loop).
 set -u
 IN=$(cat)
-# SubagentStop may route here too — main loop only, subagent payloads carry agent_type.
-[ -n "$(printf '%s' "$IN" | jq -r '.agent_type // empty')" ] && exit 0
+# SubagentStop may route here too — main loop only (DRY: shared hook-lib guard).
+. "$(dirname "$0")/hook-lib.sh" || exit 0
+is_subagent "$IN" && exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
-LOG="$HOME/.claude/hooks/state/subagent-blocked/$SID"
+LOG="$SUBAGENT_BLOCK_DIR/$SID" # DRY: same dir log_subagent_block writes (hook-lib)
 [ -s "$LOG" ] || exit 0
 
 CONTENT=$(cat "$LOG")

@@ -7,11 +7,9 @@ IN=$(cat)
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 URL=$(printf '%s' "$IN" | jq -r '.tool_input.url // empty')
 
-ask() {
-  jq -cn --arg r "Browser MCP rule: $1 — needs user approval." \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"ask",permissionDecisionReason:$r}}'
-  exit 0
-}
+# DRY: shared decision JSON (hook-lib)
+. "$(dirname "$0")/hook-lib.sh"
+ask() { pretool_decision ask "Browser MCP rule: $1 — needs user approval."; exit 0; }
 
 [ -z "$URL" ] && exit 0
 LOCAL='localhost|[^/:]+\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]'

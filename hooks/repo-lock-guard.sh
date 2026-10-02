@@ -40,8 +40,9 @@ if [ -f "$LOCK" ]; then
   fi
   if [ "$MUTATING" -eq 1 ] && [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ]; then
     OBRANCH=$(awk '{print $2}' "$LOCK" 2>/dev/null)
-    jq -cn --arg r "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'). Never rm the lock. Do NOT wait and do NOT poll it in chat — any task, code review included: fix on the current tree (this task's files only), then git stash push -u -m '<target-branch>' -- <files> and report; resume per the Repo Lock rule once the lock is free." \
-      '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+    # DRY: shared decision JSON (hook-lib)
+    . "$(dirname "$0")/hook-lib.sh"
+    pretool_decision deny "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'). Never rm the lock. Do NOT wait and do NOT poll it in chat — any task, code review included: fix on the current tree (this task's files only), then git stash push -u -m '<target-branch>' -- <files> and report; resume per the Repo Lock rule once the lock is free."
     exit 0
   fi
   # foreign but read-only, or stale: reads pass, stale mutating takes over below

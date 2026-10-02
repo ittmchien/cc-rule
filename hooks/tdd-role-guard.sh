@@ -11,11 +11,9 @@ TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 # Test surface: test/spec files, test dirs, snapshots/mocks, test runner config
 TEST_RE='(^|[/[:space:]"'"'"'=])(__tests__|__mocks__|__snapshots__|tests?|e2e)(/|[[:space:]"'"'"']|$)|[._-](test|spec)\.[[:alnum:]]+|(^|[/[:space:]"'"'"'=])test_[^/[:space:]]*\.py|(jest|vitest|playwright|cypress)\.config\.|setupTests\.'
 
-deny() {
-  jq -cn --arg r "TDD role guard ($ROLE): $1 Report back instead." \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
-  exit 0
-}
+# DRY: JSON shape lives in hook-lib pretool_decision
+. "$(dirname "$0")/hook-lib.sh"
+deny() { pretool_decision deny "TDD role guard ($ROLE): $1 Report back instead."; exit 0; }
 
 if [ "$TOOL" = "Bash" ]; then
   [ "$ROLE" = "tdd-coder" ] || exit 0

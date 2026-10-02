@@ -4,8 +4,10 @@
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
-# gate-bypass fix: regex, not substring — catches `git -C <path> commit` too
-printf '%s' "$CMD" | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$)' || exit 0
+# DRY: same commit matcher as commit-gates.sh (hook-lib) — `git -C <path>
+# commit` / wrapped commits clear, `git log --grep commit` no longer does
+. "$(dirname "$0")/hook-lib.sh"
+is_git_commit "$CMD" || exit 0
 # failed commit (e.g. pre-commit hook reject) keeps the review valid — don't
 # clear. exit_code absent on older CC versions -> falls through to clear.
 EC=$(printf '%s' "$IN" | jq -r '.tool_response.exit_code // empty')

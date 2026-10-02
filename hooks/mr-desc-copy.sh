@@ -5,7 +5,9 @@
 # Dedupe: sha of last copied block per session in $MR_DESC_STATE_DIR/mr-desc-<sid>.
 set -u
 IN=$(cat)
-[ -n "$(printf '%s' "$IN" | jq -r '.agent_type // empty' 2>/dev/null)" ] && exit 0
+# Main loop only (DRY: shared hook-lib guard); lib missing → fail open.
+. "$(dirname "$0")/hook-lib.sh" || exit 0
+is_subagent "$IN" && exit 0
 TRANSCRIPT=$(printf '%s' "$IN" | jq -r '.transcript_path // empty' 2>/dev/null)
 [ -r "$TRANSCRIPT" ] || exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty' 2>/dev/null)

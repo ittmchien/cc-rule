@@ -14,6 +14,7 @@ TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 WT_MARK="/tmp/claude-worktree-ok-$SID"
 [ -f "$WT_MARK" ] && exit 0
-jq -cn --arg r "CLAUDE.md Task Hygiene: single checkout, no worktrees ($TOOL). Agent -> drop isolation:\"worktree\". User explicitly asked for a worktree -> touch $WT_MARK ; retry (no re-ask)." \
-  '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+# DRY: shared decision JSON (hook-lib)
+. "$(dirname "$0")/hook-lib.sh"
+pretool_decision deny "CLAUDE.md Task Hygiene: single checkout, no worktrees ($TOOL). Agent -> drop isolation:\"worktree\". User explicitly asked for a worktree -> touch $WT_MARK ; retry (no re-ask)."
 exit 0

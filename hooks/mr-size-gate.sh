@@ -21,9 +21,8 @@ MARK="${MR_SIZE_MARK_DIR:-/tmp}/claude-mr-size-ok-$SID"
 
 . "$HOME/.claude/hooks/hook-lib.sh" 2>/dev/null || exit 0
 # Push segment at command position (wrapper payloads unwrapped by
-# normalize_cmd); same `git + global flags` shape as git-rules-guard.sh, so
+# normalize_cmd); shared hook-lib GIT_SUB (`git + global flags`), so
 # `git stash push` is not a push.
-GIT_SUB='git([[:space:]]+-[^;&|[:space:]]*([[:space:]]+[^-;&|[:space:]][^;&|[:space:]]*)?)*[[:space:]]+'
 SEG=$(normalize_cmd "$CMD" | grep -oE "(^|[;&|(])[[:space:]]*${GIT_SUB}push([[:space:]][^;&|]*)?" | head -1)
 [ -z "$SEG" ] && exit 0
 ARGS=$(printf '%s' "$SEG" | sed -E 's/^.*[[:space:]]push([[:space:]]|$)//')
@@ -83,6 +82,6 @@ COUNT=$(printf '%s\n' "$FILES" | grep -c .)
 # Single-use override: this oversized push passes, the next one asks again
 [ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
 
-jq -cn --arg r "CLAUDE.md MR step 2b: '$NAME' MR would carry $COUNT files vs $BASE — max $MAX. Split into stacked MRs: ${STEM}-1 -> $DEV_BASE, ${STEM}-2 built on -1 (MR -> -1), ..., each <=$MAX files, grouped by related files. User explicitly OKs pushing it as ONE MR -> main loop: touch /tmp/claude-mr-size-ok-$SID (own call) ; retry." \
-  '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+# DRY: decision JSON from hook-lib pretool_decision
+pretool_decision deny "CLAUDE.md MR step 2b: '$NAME' MR would carry $COUNT files vs $BASE — max $MAX. Split into stacked MRs: ${STEM}-1 -> $DEV_BASE, ${STEM}-2 built on -1 (MR -> -1), ..., each <=$MAX files, grouped by related files. User explicitly OKs pushing it as ONE MR -> main loop: touch /tmp/claude-mr-size-ok-$SID (own call) ; retry."
 exit 0

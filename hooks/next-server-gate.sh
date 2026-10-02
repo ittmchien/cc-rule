@@ -52,8 +52,8 @@ if [ -n "$TRIGGER" ]; then
     KILLED="auto-killed Next server pids:$NPIDS."
   fi
   if [ -n "${TPIDS// /}" ] && ! printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh'; then
-    jq -cn --arg r "Next-server gate: $TRIGGER in $ROOT — ${KILLED:+$KILLED }Heavy run still going (pids:$TPIDS): do NOT kill it, wait. Rerun the SAME command as ~/.claude/hooks/typecheck-queue.sh '<full command>' with run_in_background: true — the wrapper waits it out, then runs yours. Report queued, read task output." \
-      '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+    # DRY: shared decision JSON (hook-lib)
+    pretool_decision deny "Next-server gate: $TRIGGER in $ROOT — ${KILLED:+$KILLED }Heavy run still going (pids:$TPIDS): do NOT kill it, wait. Rerun the SAME command as ~/.claude/hooks/typecheck-queue.sh '<full command>' with run_in_background: true — the wrapper waits it out, then runs yours. Report queued, read task output."
     exit 0
   fi
   [ -n "$KILLED" ] && jq -cn --arg m "Next-server gate: $TRIGGER in $ROOT — $KILLED" '{systemMessage:$m}'

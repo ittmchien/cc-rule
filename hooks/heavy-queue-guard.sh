@@ -12,10 +12,8 @@ IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 [ -z "$CMD" ] && exit 0
 
-deny() {
-  jq -cn --arg r "$1" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
-}
+# DRY: JSON shape lives in hook-lib (sourced below, before any deny); prints only
+deny() { pretool_decision deny "$1"; }
 
 # process mgmt (pkill/pgrep/kill, whole command only) → allow
 printf '%s' "$CMD" | grep -qE '^[[:space:]]*(pkill|pgrep|kill)[[:space:]][^;&|]*$' && exit 0
@@ -61,7 +59,7 @@ if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
     fi
     exit 0
   fi
-  deny "Commit queue (global CLAUDE.md): husky pre-commit runs typecheck — serialize machine-wide (parallel chats). Rerun as: ~/.claude/hooks/typecheck-queue.sh <your full command> with run_in_background: true. Compound command (&& or ;) → pass it as ONE quoted arg: ~/.claude/hooks/typecheck-queue.sh 'git add ... && git commit ...'. Wrapper waits for running typechecks/commits, then runs yours; report queued, read task output for result."
+  deny "Commit queue (global CLAUDE.md): husky pre-commit runs typecheck — serialize machine-wide (parallel chats). Rerun as: ~/.claude/hooks/typecheck-queue.sh <your full command> with run_in_background: true. Compound command (&& or ;) → pass it as ONE quoted arg, e.g. ~/.claude/hooks/typecheck-queue.sh 'yarn install && git commit ...' (git add stays its own call BEFORE the wrapper — add+commit chains are denied). Wrapper waits for running typechecks/commits, then runs yours; report queued, read task output for result."
   exit 0
 fi
 

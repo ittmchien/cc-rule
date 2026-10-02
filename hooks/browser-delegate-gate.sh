@@ -21,5 +21,7 @@ if [ "$MODE" = "stop" ]; then
 fi
 
 [ -f "$MARK" ] && exit 0
-jq -cn --arg m "$MARK" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:("Browser MCP rule: delegate browser repro/re-test to a `sonnet` agent (Agent tool, model sonnet) with steps + expected results; it reports pass/fail + evidence. Main loop drives the browser only for debugging with unclear direction → state why in the reply, then run `touch " + $m + "` (own call) and retry.")}}'
+# DRY: shared decision JSON (hook-lib); lib missing → fail open
+. "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
+pretool_decision deny "Browser MCP rule: delegate browser repro/re-test to a \`sonnet\` agent (Agent tool, model sonnet) with steps + expected results; it reports pass/fail + evidence. Main loop drives the browser only for debugging with unclear direction → state why in the reply, then run \`touch $MARK\` (own call) and retry."
 exit 0

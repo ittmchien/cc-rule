@@ -7,15 +7,13 @@ MAX=50
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 [ -z "$CMD" ] && exit 0
-printf '%s' "$CMD" | grep -qE '(^|[[:space:]&;|(])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+([^[:space:]]+[[:space:]]+)*commit([[:space:]]|$)' || exit 0
+# DRY: shared command-position matcher + decision JSON (hook-lib)
+. "$(dirname "$0")/hook-lib.sh"
+is_git_commit "$CMD" || exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
 
-decide() {
-  jq -cn --arg d "$1" --arg r "$2" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}}'
-  exit 0
-}
+decide() { pretool_decision "$1" "$2"; exit 0; }
 
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
@@ -24,10 +22,8 @@ decide() {
 # smaller commits, so the 50-file ceiling can never be met — skip it, the same
 # way commit-gates.sh skips a merge. Resolutions typed during the merge stay
 # covered by the review gate there, which does NOT skip once the edit-dirty
-# marker is set. `--absolute-git-dir` rather than "$TARGET_DIR/.git" so this
-# holds in a linked worktree, where .git is a file.
-GITDIR=$(git -C "$TARGET_DIR" rev-parse --absolute-git-dir 2>/dev/null)
-[ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && exit 0
+# marker is set. DRY: hook-lib is_merging (worktree-safe MERGE_HEAD test).
+is_merging "$TARGET_DIR" && exit 0
 
 # Files this commit would carry: staged set, plus tracked modifications when
 # -a/--all is used. Path-arg commits (`git commit -- a b`) aren't parsed here —
