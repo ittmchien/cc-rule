@@ -4,6 +4,8 @@
 # Hooks don't receive rate_limits, so read the snapshot cc-statusline writes.
 # Near limit (90 <= pct < 100) also blocks until the user OKs that window period
 # (marker claude-usage-near-ok-<sid>-<label>-<resets_at>), to keep quota for hotfixes.
+# 5h window >= 70%: Agent spawns must pick model sonnet/haiku (opus/empty/fork denied) unless the
+# one-shot marker claude-opus-ok-<sid> is set; HIT/NEAR denies still win. 7d has no 70% rule.
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
 #   usage-limit-gate.sh prompt   UserPromptSubmit: inject additionalContext on HIT/NEAR,
 #                                systemMessage warning once per window at >=90%
@@ -17,35 +19,61 @@ SNAP="${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-limits.json}"
 MARKER_DIR="${USAGE_LIMIT_MARKER_DIR:-/tmp}"
 [ -r "$SNAP" ] || exit 0
 
-deny() {
-  jq -cn --arg r "$1" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
-}
+# DRY: JSON shape lives in hook-lib pretool_decision; lib missing → fail open
+. "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
+deny() { pretool_decision deny "$1"; }
 
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"' 2>/dev/null) || exit 0
 MARKER="$MARKER_DIR/claude-usage-override-$SID"
+NOW=$(date +%s)
+
+# Usage Limit sonnet-only rule: 5h window (reset in future) >= 70% → an Agent spawn needs model
+# sonnet/haiku. Opus / empty model (inherits main = opus) / fork (always parent model) is denied
+# unless the one-shot opus-ok marker exists. Decided in pass(), so HIT/NEAR denies still win and a
+# spawn they block never consumes the marker. pretool mode only.
+OPUS_MARK="$MARKER_DIR/claude-opus-ok-$SID"
+OPUS_REASON=""
+if [ "$MODE" = pretool ] && [ "$(printf '%s' "$IN" | jq -r '.tool_name // empty' 2>/dev/null)" = Agent ]; then
+  FIVE_PCT=$(jq -r --argjson now "$NOW" '.five_hour | select((.resets_at // 0) > $now) | (.used_percentage // 0) | floor' "$SNAP" 2>/dev/null)
+  if [ "${FIVE_PCT:-0}" -ge 70 ] 2>/dev/null; then
+    MODEL=$(printf '%s' "$IN" | jq -r '.tool_input.model // empty' 2>/dev/null)
+    STYPE=$(printf '%s' "$IN" | jq -r '.tool_input.subagent_type // empty' 2>/dev/null)
+    if [ "$STYPE" = fork ] || ! is_cheap_model "$MODEL"; then
+      OPUS_REASON="Usage ≥70% (5h $FIVE_PCT%): subagents sonnet only. Re-spawn with model: \"sonnet\". Task heavy (Implement tier / adversarial review)? ASK the user sonnet vs opus; user picks opus → touch $OPUS_MARK (own call, covers ONE spawn)."
+    fi
+  fi
+fi
+# Every pretool "allow" exit goes through here so the sonnet-only rule still applies.
+pass() {
+  [ -n "$OPUS_REASON" ] || exit 0
+  [ -e "$OPUS_MARK" ] && { rm -f "$OPUS_MARK"; exit 0; }
+  deny "$OPUS_REASON"
+  exit 0
+}
 
 # Windows at >=90 with reset still in the future (expired window = ignore).
 # Output per window: "<label> <pct> <resets_at> <seconds-until-reset>", e.g. "7d 92 1790000000 5400".
-NOW=$(date +%s)
 WINDOWS=$(jq -r --argjson now "$NOW" '
   [["5h", .five_hour], ["7d", .seven_day]][]
   | select((.[1].used_percentage // 0) >= 90 and (.[1].resets_at // 0) > $now)
-  | "\(.[0]) \(.[1].used_percentage | floor) \(.[1].resets_at | floor) \(.[1].resets_at - $now | floor)"' "$SNAP" 2>/dev/null) || exit 0
-[ -z "$WINDOWS" ] && exit 0
+  | "\(.[0]) \(.[1].used_percentage | floor) \(.[1].resets_at | floor) \(.[1].resets_at - $now | floor)"' "$SNAP" 2>/dev/null) || pass
+[ -z "$WINDOWS" ] && pass
 
 # Stop: still >=90% after a finished turn → drop this session's OK/override markers (user decides again
 # next prompt). Main loop only; never rm on an empty dir/sid prefix; prints nothing, never blocks.
 if [ "$MODE" = "stop" ]; then
-  [ -n "$(printf '%s' "$IN" | jq -r '.agent_type // empty' 2>/dev/null)" ] && exit 0
+  is_subagent "$IN" && exit 0 # DRY: shared main-loop guard (hook-lib)
   case "$SID" in "" | nosession) exit 0 ;; esac
   [ -n "$MARKER_DIR" ] || exit 0
-  rm -f -- "$MARKER_DIR"/claude-usage-near-ok-"$SID"-* "$MARKER"
+  # Background work (subagents/shells) launched under the user's OK keeps it until the
+  # session is truly idle — else the agents get denied the moment the main turn ends.
+  [ "$(printf '%s' "$IN" | jq -r '.background_tasks // [] | length' 2>/dev/null)" -gt 0 ] 2>/dev/null && exit 0
+  rm -f -- "$MARKER_DIR"/claude-usage-near-ok-"$SID"-* "$MARKER" "$OPUS_MARK" # + sonnet-only rule's opus-ok
   exit 0
 fi
 
-# Override marker lifts the gate (pretool/prompt).
-[ -e "$MARKER" ] && exit 0
+# Override marker lifts the HIT/NEAR gate (pretool/prompt); sonnet-only rule still applies (pass).
+[ -e "$MARKER" ] && pass
 
 fmt_reset() { printf '%dh %dm' $(($1 / 3600)) $(($1 % 3600 / 60)); }
 
@@ -97,7 +125,7 @@ if [ "$MODE" = "prompt" ]; then
   exit 0
 fi
 
-[ -z "$REASON" ] && [ -z "$NEAR_REASON" ] && exit 0
+[ -z "$REASON" ] && [ -z "$NEAR_REASON" ] && pass # sonnet-only rule decides the rest
 
 # The override / near-OK touch itself must pass, else lifting the gate is impossible.
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty' 2>/dev/null)

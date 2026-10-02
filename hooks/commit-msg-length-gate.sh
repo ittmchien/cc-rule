@@ -9,15 +9,13 @@ IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 [ -z "$CMD" ] && exit 0
 # self-filter: only git commit commands reach the scope resolution
-printf '%s' "$CMD" | grep -qE '(^|[[:space:]&;|(])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+([^[:space:]]+[[:space:]]+)*commit([[:space:]]|$)' || exit 0
+# (DRY: shared command-position matcher + decision JSON from hook-lib)
+. "$(dirname "$0")/hook-lib.sh"
+is_git_commit "$CMD" || exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
 
-decide() {
-  jq -cn --arg d "$1" --arg r "$2" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}}'
-  exit 0
-}
+decide() { pretool_decision "$1" "$2"; exit 0; }
 
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
@@ -53,6 +51,16 @@ if [ "$LEN" -ge 100 ]; then
   decide deny "CLAUDE.md Commit Messages: subject is $LEN chars — must be <100 (else commitlint fails). Shorten the subject; move detail to the body. Subject: '$SUBJECT'"
 fi
 
+# Conventional subject (Commit Messages rule): type(scope)!: text. Merge commits
+# (MERGE_HEAD pending or git's "Merge ..." text) and git's default `Revert "..."`
+# subjects are exempt.
+IS_MERGE=0
+is_merging "$REPO_ROOT" && IS_MERGE=1 # DRY: shared MERGE_HEAD test (hook-lib)
+if [ "$IS_MERGE" -eq 0 ] && ! printf '%s' "$SUBJECT" | grep -qE '^(Merge |Revert ")' &&
+   ! printf '%s' "$SUBJECT" | grep -qE '^(feat|fix|chore|docs|refactor|test|perf|style|build|ci|revert)(\([^)]+\))?!?: .+'; then
+  decide deny "CLAUDE.md Commit Messages: subject must be conventional — '<type>(<scope>)?: <text>' with type in feat|fix|chore|docs|refactor|test|perf|style|build|ci|revert (e.g. 'fix(builder): keep popover on caret'). Subject: '$SUBJECT'"
+fi
+
 # commitlint body-max-line-length: every body line must be <=100 chars too —
 # subject-only checking let long bullets through and commitlint kept failing
 LONG=$(printf '%s\n' "$MSG" | awk 'NR>1 && length($0)>100 {printf "line %d (%d chars): %s\n", NR, length($0), substr($0,1,70); exit}')
@@ -62,7 +70,7 @@ fi
 
 # Ticket footer: last non-empty line is bare DP-XXXX after a blank line, never
 # in the subject. Merge commits exempt (git-generated message).
-if ! git -C "$REPO_ROOT" rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+if [ "$IS_MERGE" -eq 0 ]; then
   HAS_FOOTER=$(printf '%s\n' "$MSG" | awk '{l[NR]=$0} NF{n=NR} END{print (n>2 && l[n] ~ /^DP-[0-9]+$/ && l[n-1] !~ /[^[:space:]]/)}')
   if [ "$HAS_FOOTER" != 1 ] || printf '%s' "$SUBJECT" | grep -qE 'DP-[0-9]+'; then
     HINT=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null | grep -oiE 'DP-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')

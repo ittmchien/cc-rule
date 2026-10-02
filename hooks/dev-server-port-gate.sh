@@ -4,6 +4,7 @@
 # .env PORT) if free (explicit optional); busy → next free above it; none →
 # lowest free from 3000; explicit in both fallbacks so parallel chats never race.
 # Escape: DEV_PORT_SKIP=1 (turbo multi-server `yarn dev`, non-web servers).
+# Override: user asked a specific port → /tmp/claude-dev-port-ok-<sid> (one-shot).
 # Also enforces: a Next start must clear `.next` in the same command (never via
 # package.json edits) — stale `.next` causes stuck/slow dev compiles. ponytail:
 # raw command matched (quotes kept so `pgrep -f "next dev"` passes); `yarn
@@ -20,10 +21,15 @@ BIN="((npx|bunx|yarn|pnpm)[[:space:]]+)?(next[[:space:]]+(dev|start)$END|vite([[
 SCRIPT="((yarn|pnpm|bun)([[:space:]]+run)?[[:space:]]+|npm[[:space:]]+(run[[:space:]]+)?)(dev|start)(:[^[:space:];&|]+)?$END"
 printf '%s' "$CMD" | grep -qE "$ANCHOR$ENVS($BIN|$SCRIPT)" || exit 0
 printf '%s' "$CMD" | grep -q 'DEV_PORT_SKIP=1' && exit 0
+# User-requested port override: one-shot marker lets an explicit, free port
+# through (checked after the .next rule, consumed on use)
+SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
+PORT_MARK="/tmp/claude-dev-port-ok-$SID"
 
+# DRY: JSON shape lives in hook-lib pretool_decision
+. "$(dirname "$0")/hook-lib.sh"
 deny() {
-  jq -cn --arg r "Dev-server rule: $1 App dir already served (pgrep -f 'next dev' + ps cwd) → reuse it, don't start a 2nd (Spawned Process Cleanup rule)." \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+  pretool_decision deny "Dev-server rule: $1 App dir already served (pgrep -f 'next dev' + ps cwd) → reuse it, don't start a 2nd (Spawned Process Cleanup rule). User asked a specific port → touch $PORT_MARK, retry with that explicit port."
   exit 0
 }
 
@@ -33,6 +39,23 @@ deny() {
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // "."')
 DIR=$(printf '%s' "$CMD" | grep -oE "${ANCHOR}cd[[:space:]]+[^;&|[:space:]]+" | tail -1 | sed -E "s/.*cd[[:space:]]+//; s#^~#$HOME#")
 case "$DIR" in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
+# Served-dir rule: dev-server ownership = APP DIR, not port. A running server whose
+# cwd is the target dir (or nested either way = same app) is the user's → reuse,
+# never start a 2nd (2026-08-06: Next 16 shared .next/dev, killing mine killed
+# theirs). Tests inject servers via PATH shims for pgrep/lsof (no code switch).
+real_dir() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
+TARGET=$(real_dir "$DIR")
+# "vite( |$)|bin/vite" so a vitest watcher is not mistaken for a dev server.
+for pid in $(pgrep -f "next dev|vite( |$)|bin/vite|expo start|next-server" 2>/dev/null); do
+  [ "$pid" = "$$" ] && continue
+  SERVER_DIR=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)
+  [ -z "$SERVER_DIR" ] && continue
+  SERVER_DIR=$(real_dir "$SERVER_DIR")
+  case "$TARGET/" in "$SERVER_DIR"/*) ;; *) case "$SERVER_DIR/" in "$TARGET"/*) ;; *) continue ;; esac ;; esac
+  SERVER_PORT=$(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | head -1)
+  pretool_decision deny "Dev server already running for $TARGET (pid $pid${SERVER_PORT:+, port $SERVER_PORT}) — reuse it, do not start another (Spawned Process Cleanup rule)."
+  exit 0
+done
 if printf '%s' "$CMD" | grep -qE "$ANCHOR$ENVS((npx|bunx|yarn|pnpm)[[:space:]]+)?next[[:space:]]+(dev|start)$END" \
   || ls "$DIR"/next.config.* >/dev/null 2>&1; then
   printf '%s' "$CMD" | grep -qE 'rm[[:space:]]+-(rf|fr)[[:space:]]+[^;&|]*\.next([[:space:]]|$|[;&|])' \
@@ -64,6 +87,12 @@ fi
 
 GIVEN=$(printf '%s' "$CMD" | port_of)
 HINT="next: \`-p N\`, vite: \`--port N\`, CRA/craco: \`PORT=N\`"
+
+# Port override marker: explicit free port wins over declared/fallback port
+if [ -n "$GIVEN" ] && [ -f "$PORT_MARK" ] && [ -n "$(free_from "$GIVEN" "$GIVEN")" ]; then
+  rm -f "$PORT_MARK"
+  exit 0
+fi
 
 if [ -n "$DECL" ]; then
   if [ -n "$(free_from "$DECL" "$DECL")" ]; then

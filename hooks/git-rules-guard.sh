@@ -10,21 +10,15 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 [ -z "$CMD" ] && exit 0
 # streamline: the settings `if` filter is gone (glob missed compound commands
 # like `cd x && git ...`) — self-filter here so non-git Bash skips gate-lib
-printf '%s' "$CMD" | grep -qE '(^|[[:space:]&;|(])(git|glab|gh)([[:space:]]|$)' || exit 0
+printf '%s' "$CMD" | grep -qE '(^|[[:space:]&;|(])(git|glab|gh|curl)([[:space:]]|$)' || exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
 
-decide() {
-  jq -cn --arg d "$1" --arg r "$2" \
-    '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}}'
-  exit 0
-}
-
-# `git` + only global flags (each optionally taking a value) before the
-# subcommand, so `git stash push` no longer reads as a push and `git log |
-# grep merge` no longer reads as a merge. Append the subcommand to use it.
-GIT_SUB='git([[:space:]]+-[^;&|[:space:]]*([[:space:]]+[^-;&|[:space:]][^;&|[:space:]]*)?)*[[:space:]]+'
+# DRY: hook-lib (helpers only) sourced up front — GIT_SUB (`git` + global
+# flags before the subcommand), normalize_cmd and the decision JSON live there
+. "$HOME/.claude/hooks/hook-lib.sh"
+decide() { pretool_decision "$1" "$2"; exit 0; }
 
 # Merge Never Rebase rule: integrate with merge, never rebase — machine-wide,
 # so this runs BEFORE the ~/company/ scope filter below. One-shot marker lets
@@ -56,7 +50,6 @@ fi
 
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
-. "$HOME/.claude/hooks/hook-lib.sh"
 
 # Code Review rule: never chain add+commit or commit+push in one command — a
 # gate denial kills the whole compound, so the retry commits without the
@@ -91,9 +84,43 @@ if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}stash[[:space:]]+(drop|clear)([[:
   destroy_gate "CLAUDE.md Task Switch step 3: drop a stash only after re-verifying right before (git stash list + git stash show <ref>: label/files match)."
 fi
 
-# MR Title & Description rule: NO MR creation — text only
-if printf '%s' "$CMD" | grep -qE '(glab[[:space:]]+mr|gh[[:space:]]+pr)[[:space:]]+create'; then
-  decide deny "CLAUDE.md MR rule: never create MRs/PRs via CLI — output copy-paste-ready title + description instead; the user creates the MR manually."
+# MR Title & Description rule (step 6): NO MR/tag/release creation — text +
+# links only, no marker escape. Covers CLI, raw API (glab/gh api, curl) and git
+# tag creation/pushing so no route around the `mr create` block exists.
+MR_DENY="CLAUDE.md MR rule: never create MRs/PRs/tags/releases (CLI, API, git tag/push --tags) — output copy-paste-ready title + description + prefilled link (and tag link) instead; the user creates them manually."
+if printf '%s' "$CMD" | grep -qE '(glab[[:space:]]+mr[[:space:]]+(create|new)|gh[[:space:]]+pr[[:space:]]+create|(glab|gh)[[:space:]]+release[[:space:]]+create)([[:space:]]|$)'; then
+  decide deny "$MR_DENY"
+fi
+# ponytail: matched on the raw command (URLs/paths are often quoted), so prose
+# inside a commit message mentioning these calls can false-positive — reword it.
+# Write-ish call = explicit POST, or gh api -f/-F/--field/--input (implicit POST)
+# unless -X GET; target = an MR/PR/tag/release endpoint. Reads (GET) pass.
+WRITE_RE='((-X|--method|--request)[[:space:]=]*POST|-XPOST)'
+API_TARGET_RE='merge_requests|/pulls|/repository/tags|/releases'
+TARGET_RE="$API_TARGET_RE|/tags([/?[:space:]\"']|\$)"
+if printf '%s' "$CMD" | grep -qE '(^|[[:space:];&|(])(glab|gh)[[:space:]]+api[[:space:]]' &&
+   printf '%s' "$CMD" | grep -qE "$TARGET_RE" &&
+   { printf '%s' "$CMD" | grep -qiE "$WRITE_RE" ||
+     { printf '%s' "$CMD" | grep -qE '[[:space:]](-f|-F|--field|--raw-field|--input)([[:space:]=]|$)' &&
+       ! printf '%s' "$CMD" | grep -qiE '(-X|--method)[[:space:]=]*GET'; }; }; then
+  decide deny "$MR_DENY"
+fi
+if printf '%s' "$CMD" | grep -qE '(^|[[:space:];&|(])curl[[:space:]]' &&
+   printf '%s' "$CMD" | grep -qE "$API_TARGET_RE" &&
+   printf '%s' "$CMD" | grep -qiE "$WRITE_RE|[[:space:]](--data[a-z-]*|-d|--json|-F|--form)"; then
+  decide deny "$MR_DENY"
+fi
+# git tag <name> creates a tag; bare `git tag` / list / delete / verify flags don't
+while IFS= read -r TAG_SEG; do
+  [ -z "$TAG_SEG" ] && continue
+  TAG_ARGS=$(printf '%s' "$TAG_SEG" | sed -E "s/^${GIT_SUB}tag//; s/[;&|]\$//")
+  printf '%s' "$TAG_ARGS" | grep -qE '(^|[[:space:]])(-l|-n[0-9]*|-ln[0-9]*|-v|-d|--list|--delete|--verify|--contains|--points-at|--merged|--no-merged|--sort|--format)([[:space:]=]|$)' && continue
+  if printf '%s' "$TAG_ARGS" | grep -qE '(^|[[:space:]])[^-[:space:]]|(^|[[:space:]])-[a-zA-Z]*[amsuf]'; then
+    decide deny "$MR_DENY"
+  fi
+done < <(printf '%s' "$RB_CMD" | grep -oE "${GIT_SUB}tag([[:space:]][^;&|]*)?([;&|]|\$)")
+if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}push[^;&|]*[[:space:]](--tags|--follow-tags|refs/tags/[^[:space:]]*|[^[:space:]]*:refs/tags/[^[:space:]]*|tag[[:space:]]+[^[:space:]]+)([[:space:]]|\$)"; then
+  decide deny "$MR_DENY"
 fi
 
 # Branch Base & Sync rule: never create a branch tracking its base — checkout
