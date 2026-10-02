@@ -29,111 +29,49 @@
     "mcp-builder": "off"
   },
   "hooks": {
-    "UserPromptSubmit": [
+    "PostToolUse": [
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools before grep. Code: keep anything outside this change working (data/config/callers/API); internal-only old -> ask keep/remove, default keep + compat: note; drop old only if bug/user asked.'",
-            "timeout": 5
+            "command": "/Users/comchientrung/.claude/hooks/review-mark-clear.sh",
+            "timeout": 5,
+            "type": "command"
           },
           {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/edit-routing-clear.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh prompt",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh prompt",
-            "timeout": 5
+            "async": true,
+            "command": "/Users/comchientrung/.claude/hooks/cbm-reindex-after-commit.sh",
+            "timeout": 10,
+            "type": "command"
           }
-        ]
-      }
-    ],
-    "PostToolUse": [
+        ],
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "/Users/comchientrung/.claude/hooks/edit-dirty-mark.sh",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write"
+      },
       {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/review-mark-clear.sh",
+            "command": "/Users/comchientrung/.claude/hooks/bash-edit-guard.sh",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/cbm-reindex-after-commit.sh",
-            "timeout": 10,
-            "async": true
           }
         ]
       },
       {
-        "matcher": "Edit|Write",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/edit-dirty-mark.sh",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/completion-check-gate.sh",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/hotfix-sync-gate.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/subagent-blocked-gate.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/repo-lock-clear.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh stop",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh stop",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/mr-desc-copy.sh",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh stop",
+            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh track",
             "timeout": 5
           }
         ]
@@ -141,144 +79,160 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "*",
         "hooks": [
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh",
-            "timeout": 5
+            "timeout": 5,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "*"
       },
       {
-        "matcher": "Bash",
         "hooks": [
           {
-            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh gate",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
             "command": "/Users/comchientrung/.claude/hooks/marker-guard.sh",
-            "timeout": 5
+            "timeout": 5,
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/repo-lock-guard.sh",
+            "statusMessage": "Checking repo lock...",
             "timeout": 5,
-            "statusMessage": "Checking repo lock..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/commit-gates.sh",
+            "statusMessage": "Checking commit gates (review + docs sync)...",
             "timeout": 5,
-            "statusMessage": "Checking commit gates (review + docs sync)..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/git-rules-guard.sh",
+            "statusMessage": "Checking git rules...",
             "timeout": 5,
-            "statusMessage": "Checking git rules..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/commit-msg-length-gate.sh",
+            "statusMessage": "Checking commit subject length...",
             "timeout": 5,
-            "statusMessage": "Checking commit subject length..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/commit-file-count-gate.sh",
+            "statusMessage": "Checking commit file count...",
             "timeout": 5,
-            "statusMessage": "Checking commit file count..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/mr-size-gate.sh",
+            "statusMessage": "Checking MR size...",
             "timeout": 5,
-            "statusMessage": "Checking MR size..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
+            "statusMessage": "Checking Next server before branch switch...",
             "timeout": 5,
-            "statusMessage": "Checking Next server before branch switch..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/dev-server-port-gate.sh",
+            "statusMessage": "Checking dev server port...",
             "timeout": 5,
-            "statusMessage": "Checking dev server port..."
+            "type": "command"
           },
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/heavy-queue-guard.sh",
+            "statusMessage": "Checking heavy process queue...",
             "timeout": 5,
-            "statusMessage": "Checking heavy process queue..."
-          }
-        ]
-      },
-      {
-        "matcher": "Grep|Glob",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/cbm-code-discovery-gate",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/edit-routing-gate.sh",
-            "timeout": 5,
-            "statusMessage": "Checking edit routing..."
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|NotebookEdit|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/tdd-role-guard.sh",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__chrome-devtools__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/browser-domain-gate.sh",
-            "timeout": 5
+            "type": "command"
           },
           {
             "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/i18n-parity-gate.sh",
+            "statusMessage": "Checking i18n key parity...",
+            "timeout": 10
+          }
+        ],
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "~/.claude/hooks/cbm-code-discovery-gate",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Grep|Glob"
+      },
+      {
+        "hooks": [
+          {
+            "command": "/Users/comchientrung/.claude/hooks/edit-routing-gate.sh",
+            "statusMessage": "Checking edit routing...",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write|Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "/Users/comchientrung/.claude/hooks/tdd-role-guard.sh",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write|NotebookEdit|Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "/Users/comchientrung/.claude/hooks/browser-domain-gate.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
             "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh",
-            "timeout": 5
+            "timeout": 5,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "mcp__chrome-devtools__.*"
       },
       {
-        "matcher": "EnterWorktree|Agent",
         "hooks": [
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/worktree-gate.sh",
-            "timeout": 5
+            "timeout": 5,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "EnterWorktree|Agent"
       },
       {
-        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
-            "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/type-safety-gate.sh",
-            "timeout": 5
+            "timeout": 5,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "Edit|Write|MultiEdit"
       },
       {
         "matcher": "Skill|Agent",
@@ -295,23 +249,132 @@
       {
         "hooks": [
           {
+            "command": "~/.claude/hooks/cbm-session-reminder",
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "/Users/comchientrung/.claude/hooks/completion-check-gate.sh",
+            "timeout": 10,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/hotfix-sync-gate.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/subagent-blocked-gate.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/repo-lock-clear.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh stop",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh stop",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/mr-desc-copy.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh stop",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
             "type": "command",
-            "command": "~/.claude/hooks/cbm-session-reminder"
+            "command": "/Users/comchientrung/.claude/hooks/stop-language-gate.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/answer-repeat-gate.sh stop",
+            "timeout": 5
           }
         ]
       }
     ],
     "SubagentStart": [
       {
-        "matcher": "*",
         "hooks": [
           {
-            "type": "command",
-            "command": "~/.claude/hooks/cbm-subagent-reminder"
+            "command": "~/.claude/hooks/cbm-subagent-reminder",
+            "type": "command"
           },
           {
             "type": "command",
             "command": "~/.claude/hooks/subagent-rules-reminder.sh",
+            "timeout": 5
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools before grep. Code: keep anything outside this change working (data/config/callers/API); internal-only old -> ask keep/remove, default keep + compat: note; drop old only if bug/user asked.'",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/edit-routing-clear.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh prompt",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh prompt",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/answer-repeat-gate.sh prompt",
             "timeout": 5
           }
         ]
