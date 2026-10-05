@@ -219,6 +219,8 @@ Always-on (not trigger-bound):
 
 Trigger "chuẩn bị"/"deploy" + prod/release → load skill `deploy-prod` (Skill tool) FIRST and follow it exactly.
 
+Always-on: ANY merge+push into `deploy/*` (incl. re-merge after fix, outside a skill run) → move each merged ticket to `In Progress Prod` (fresh `get_issue`; skip IPP/Prod/Done). Enforced `deploy-push-status-remind.sh` (PostToolUse reminder).
+
 ## Daily Report
 
 Trigger "daily report" → load skill `daily-report` (Skill tool) FIRST and follow it exactly.

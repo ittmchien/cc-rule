@@ -63,6 +63,11 @@
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/bash-edit-guard.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/deploy-push-status-remind.sh",
+            "timeout": 5
           }
         ]
       },
