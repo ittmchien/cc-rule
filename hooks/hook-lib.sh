@@ -35,10 +35,37 @@ pretool_decision() {
 }
 
 # DRY: cheap Agent models (usage-limit-gate sonnet-only rule + review-snapshot
-# reviewer-model gate). $1 = tool_input.model; empty/opus/fork inherit → false.
+# reviewer-model gate). $1 = tool_input.model, $2 = tool_input.subagent_type (optional).
+# True for a cheap model name, or an EMPTY model with agent sonnet-high (frontmatter
+# sonnet, so the spawn carries no model param). Empty model + any other agent
+# (opus-medium, general-purpose, fork) inherits opus → false.
 is_cheap_model() {
   case "$1" in sonnet|haiku|claude-sonnet-*|claude-haiku-*) return 0 ;; esac
-  return 1
+  [ -z "${1:-}" ] && [ "${2:-}" = sonnet-high ]
+}
+
+# DRY: Usage Limit snapshot reader (usage-limit-gate + usage-resume-wait). $1 = snapshot, $2 = min %.
+# One line per window at >= $2 with reset in the future: "<label> <pct> <resets_at> <secs-left>",
+# e.g. "7d 92 1790000000 5400". Unreadable/bad JSON → non-zero, nothing printed.
+USAGE_SNAP_DEFAULT="$HOME/.claude/state/rate-limits.json"
+usage_windows() {
+  jq -r --argjson now "$(date +%s)" --argjson min "$2" '
+    [["5h", .five_hour], ["7d", .seven_day]][]
+    | select((.[1].used_percentage // 0) >= $min and (.[1].resets_at // 0) > $now)
+    | "\(.[0]) \(.[1].used_percentage | floor) \(.[1].resets_at | floor) \(.[1].resets_at - $now | floor)"' "$1" 2>/dev/null
+}
+
+# Usage Limit auto-resume: per-session checkpoint <sid>.md + loop pid <sid>.pid.
+RESUME_DIR="${USAGE_RESUME_DIR:-$HOME/.claude/state/resume}"
+# Prints the live resume-loop pid of session $1, else false. Cmdline must be OUR loop for that
+# sid — a recycled pid is never trusted or killed.
+resume_loop_pid() {
+  local pid cmd
+  pid=$(cat "$RESUME_DIR/$1.pid" 2>/dev/null) || return 1
+  case "$pid" in '' | *[!0-9]*) return 1 ;; esac
+  kill -0 "$pid" 2>/dev/null || return 1
+  cmd=$(ps -ww -o command= -p "$pid" 2>/dev/null)
+  case "$cmd" in *usage-resume-wait.sh*"$1"*) printf '%s' "$pid" ;; *) return 1 ;; esac
 }
 
 # DRY: main-loop guard for every hook. $1 = hook payload JSON. True when it

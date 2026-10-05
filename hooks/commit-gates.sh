@@ -67,10 +67,12 @@ SKIP_MERGE=0
 # subset check if later groups need it.
 SNAP="/tmp/claude-review-snap-$SID"
 REREVIEWOK="/tmp/claude-rereview-ok-$SID"
+# Code Review rule reviewer flow (Codex A, Claude B/fallback), shared by both denies.
+REVIEW_HOW="Codex: \`~/.claude/hooks/codex-review.sh review --wait --scope working-tree\` (Bash run_in_background); risky (logic/state/async/multi-file, >300 code lines, critical area) → \`adversarial-review --wait --scope working-tree <focus>\` + Claude review agent in parallel (risk-rule model); Codex exit 3 or failed → Claude reviewer only (/code-review or review agent, risk-rule model)"
 if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && [ ! -f "$REREVIEWOK" ]; then
   IFS=$'\t' read -r SNAP_ROOT SNAP_HASH < "$SNAP"
   if [ "$SNAP_ROOT" = "$REPO_ROOT" ] && [ "$(pending_code_hash "$REPO_ROOT")" != "$SNAP_HASH" ]; then
-    deny "Code changed after the last review (post-review fixes). Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-run /code-review now (new snapshot), fix, retry; non-risky (mechanical/rename/comment/format/test-only/i18n text) → \`touch $REREVIEWOK\` (own Bash call) and retry, stating in one line why it's non-risky."
+    deny "Code changed after the last review (post-review fixes). Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-review now (new snapshot): $REVIEW_HOW; Claude agent again only if the fix is risky; fix, retry; non-risky (mechanical/rename/comment/format/test-only/i18n text) → \`touch $REREVIEWOK\` (own Bash call) and retry, stating in one line why it's non-risky."
   fi
 fi
 
@@ -82,7 +84,7 @@ CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
 [ "${CODE_CHANGES:-0}" -eq 0 ] && exit 0
 
 if [ ! -f "$REVIEWED" ]; then
-  deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) invoke the /code-review skill on the pending diff (staged + unstaged + untracked) now — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix critical findings; style/nit → fix if worth it, else list + why; your fix risky/logic-changing → re-review automatically, else touch $REREVIEWOK yourself and continue (no ask); + sibling sweep (same pattern repo-wide, fix twins) + browser re-test UI fixes, old and new cases (Fix re-test rule); (3) run: touch $REVIEWED ; (4) retry the commit."
+  deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) review the pending diff (staged + unstaged + untracked) now — $REVIEW_HOW; verify each finding vs code, Claude fixes — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix critical findings; style/nit → fix if worth it, else list + why; your fix risky/logic-changing → re-review automatically, else touch $REREVIEWOK yourself and continue (no ask); + sibling sweep (same pattern repo-wide, fix twins) + browser re-test UI fixes, old and new cases (Fix re-test rule); (3) run: touch $REVIEWED ; (4) retry the commit."
 fi
 
 # docs-sync: only fires when no doc change rides along with the code change

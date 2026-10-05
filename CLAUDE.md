@@ -42,7 +42,9 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 - ≥90% → chat warning once/window + tools denied → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
 - ≥100% (extra usage, wins) → STOP, tell limit + reset. Continue → `touch /tmp/claude-usage-override-<sid>`.
 - Stop while ≥90% → session's markers deleted → decide again next prompt. Background work (subagents/shells) still running → markers kept till session idle, so OK'd agents aren't denied mid-task.
-- 5h window ≥70% (7d: only the ≥90%/100% rules above) → subagents `sonnet` (or `haiku`) only — overrides every "opus" in Task/Edit Routing, Code Review, Workflow models. Task judged heavy (Implement tier, adversarial review) → ASK user sonnet vs opus; opus chosen → `touch /tmp/claude-opus-ok-<sid>` (own call, ONE Agent spawn). Enforced `usage-limit-gate.sh` (Agent with model opus/unset/fork denied).
+- 5h OR 7d window ≥70% → subagents `sonnet` (or `haiku`) only — overrides every "opus" in Task/Edit Routing, Code Review (Claude agents; Codex unaffected), Workflow models. General agent → `sonnet-high` (effort high). Heavy task (Implement tier, adversarial review) → ASK user sonnet vs opus; sonnet → `sonnet-high`; opus → `touch /tmp/claude-opus-ok-<sid>` (own call) + `opus-medium` (effort medium, ONE spawn). Enforced `usage-limit-gate.sh` (opus/unset/fork denied, names window(s) + %; marker only lets `opus-medium` through).
+- Any window ≥95% → arm auto-resume (main loop): Write checkpoint `~/.claude/state/resume/<sid>.md` (task, done so far, next steps, repo/branch/files) → Bash `run_in_background: true`, no timeout, command alone: `~/.claude/hooks/usage-resume-wait.sh <sid>` (60s wall-clock ticks; wakes at latest ≥95% window reset + `RESUME_BUFFER_SEC`). Both steps pass every usage deny. Enforced `usage-limit-gate.sh` (no live loop → deny once per window period, exact paths).
+- Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line. Normal Stop, loop alive → `usage-limit-gate.sh stop` kills it (stored pid, cmdline-verified) + drops checkpoint; kept (no override) while a window ≥100% or ≥90% w/o its near-ok (user paused), or on API-error end (`StopFailure`, not Stop).
 
 Data: cc-statusline `~/.claude/state/rate-limits.json`.
 
@@ -69,7 +71,7 @@ Auto-route; no inline work where dedicated agent fits better.
 |---|---|
 | Explore / locate code | `Explore` / `cavecrew-investigator` |
 | Small edit (1-2 files) | per Edit Model Routing (Mid → `cavecrew-builder` / `sonnet` agent) |
-| Review diff / PR / file | `/code-review` / `cavecrew-reviewer` |
+| Review diff / PR / file | diff/branch → `codex-review.sh` (Code Review rule); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → `Plan` |
 | Big multi-file feature | `Plan` → `opus` agent (Edit Model Routing) |
 | Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing |
@@ -86,7 +88,7 @@ Shared/called code → impact check first (callers via `trace_path`/`search_grap
 - Mid (small feature, 1-2 file logic) → `sonnet` agent; scope grows → escalate `opus`.
 - Implement (multi-file, nontrivial-fix, architecture) → `opus` agent.
 - Ambiguous → `opus`.
-- 5h usage ≥70% → every `opus` above becomes `sonnet`; heavy task → ASK sonnet vs opus (Usage Limit rule).
+- 5h or 7d usage ≥70% → every `opus` above becomes `sonnet`; heavy task → ASK sonnet vs opus (Usage Limit rule).
 
 Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
 
@@ -129,10 +131,14 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review → fix → re-review → loop until pass → commit → push.
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
-- `/code-review` on pending diff (staged+unstaged+untracked). Critical → fix. Nit → worth it (MR Review Feedback 3) → fix; else list + why. Then: fix risky/logic → re-review AUTO; else self-touch rereview-ok marker + continue (no ask), one line why non-risky. User-sent review → MR Review Feedback.
+- Review pending diff (staged+unstaged+untracked) per Reviewer bullet; findings = third-party → verify each vs code; fixes stay Claude (Edit Model Routing). Critical → fix. Nit → worth it (MR Review Feedback 3) → fix; else list + why. Then: fix risky/logic → re-review AUTO; else self-touch rereview-ok marker + continue (no ask), one line why non-risky. User-sent review → MR Review Feedback.
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
 - Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
-- Reviewer model by risk, effort high, every iteration: small/mechanical diff (UI/text/i18n/style/config/rename) → `sonnet`; logic/state/async/multi-file, critical area (auth/payment/API contract/migration/security) → `opus`. 5h usage ≥70% → sonnet first pass; opus only for Critical-finding verify or critical area. Enforced `review-snapshot.sh` (sonnet on verify pass / >300 code lines / critical path → deny, msg has ASK flow).
+- Reviewer = Codex: `~/.claude/hooks/codex-review.sh <mode> --wait --scope working-tree [focus]`, Bash `run_in_background` (network-bound, NOT heavy queue; Codex quota), read output when notified. Model = newest `gpt-*codex` from provider `/models` (fail → config model); effort = config (`high`). Plugin Stop review gate OFF. Risky = logic/state/async/multi-file, >300 code lines, critical area (auth/payment/API contract/migration/security).
+  - (A) every diff → Codex: small/mechanical (UI/text/i18n/style/config/rename) → `review` only; risky → `adversarial-review` + focus (user's own changes + critical concerns); merge resolutions → `adversarial-review`, focus = resolved files.
+  - (B) risky → ALSO Claude reviewer in parallel, same message (`/code-review` / review agent, effort high, `opus`; 5h/7d ≥70% → sonnet first pass, opus only for Critical-finding verify or critical area). Main merges A+B: dedup, verify, fix. Re-review: Codex; B only if fix risky.
+  - Codex unavailable (`--check` / exit 3 → one line "Codex not installed → Claude reviewer") or failed (other non-zero → report) → Claude reviewer alone (small → `sonnet`, risky → `opus`).
+  - Enforced `review-snapshot.sh` (snapshot on codex-review.sh / Skill / review Agent; B/fallback agent: sonnet on verify pass / >300 code lines / critical path → deny, msg has ASK flow).
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
 - Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
@@ -250,4 +256,4 @@ Workflow scripts: model per stage, no session-model inherit. Effort ALWAYS `high
 |---|---|
 | Mechanical (extract/transform/dedup/label) | `haiku` |
 | Content (drafting, finding, single-dimension review) | `sonnet` |
-| Hard (adversarial verify, judge, synthesis; verify agents; review per Code Review risk rule) | `opus` |
+| Hard (adversarial verify, judge, synthesis; verify agents; Claude review agents per Code Review risk rule) | `opus` |
