@@ -11,10 +11,8 @@
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
 #   usage-limit-gate.sh prompt   UserPromptSubmit: inject additionalContext on HIT/NEAR,
 #                                systemMessage warning once per window at >=90%
-#   usage-limit-gate.sh stop     Stop (main loop only): kill a live resume loop unless the limit ended the
-#                                turn (no override AND a window >=100%, or in [90,100) w/o its near-ok
-#                                marker = user paused); while any window is still >=90%, delete THIS
-#                                session's near-ok/override markers so the user re-decides next prompt
+#   usage-limit-gate.sh stop     Stop (main loop only): kill a live resume loop unless limit_ended_turn;
+#                                while any window >=90%, delete THIS session's near-ok/override markers
 # Fails OPEN on any error (missing/bad snapshot) so it never bricks a session.
 set -u
 MODE="${1:-pretool}"
@@ -56,11 +54,9 @@ is_resume_launch() {
   return 1
 }
 
-# Auto-resume cancel: Stop with the loop alive = task ended below limit → kill by stored pid
-# (cmdline-verified, never pattern pkill), drop checkpoint/pid/asked flags (so >=95% re-arms).
-# Limit ended the turn (see limit_ended_turn: >=100% w/o override, or >=90% with no near-ok = user
-# paused) → keep. API-error ends fire StopFailure, not Stop. Before the snapshot check: a missing
-# snapshot must not strand a loop.
+# Auto-resume cancel: normal finish → kill loop by stored pid (cmdline-verified), drop checkpoint/
+# pid/asked flags; limit_ended_turn → keep (API-error ends fire StopFailure, never reach here).
+# Before the snapshot check: a missing snapshot must not strand a loop.
 if [ "$MODE" = stop ] && ! is_subagent "$IN" && LOOP_PID=$(resume_loop_pid "$SID"); then
   if limit_ended_turn; then
     jq -cn --arg p "$LOOP_PID" '{systemMessage:"Usage auto-resume: limit hit — resume loop pid \($p) kept; it wakes this chat after the reset."}'
@@ -78,18 +74,15 @@ fi
 if [ "$MODE" = pretool ]; then
   CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty' 2>/dev/null)
   printf '%s' "$CMD" | grep -qE "^[[:space:]]*touch[[:space:]]+[^;&|]*claude-usage-(override|near-ok)-[^;&|]*$" && exit 0
-  is_resume_launch "$CMD" && exit 0 # real hook path only; /tmp/usage-resume-wait.sh etc. stay gated
+  is_resume_launch "$CMD" && exit 0
   case "$TOOL" in
     Write | Edit) [ "$(printf '%s' "$IN" | jq -r '.tool_input.file_path // empty' 2>/dev/null)" = "$CKPT" ] && exit 0 ;;
   esac
 fi
 
-# Usage Limit sonnet-only rule: 5h OR 7d window (reset in future) >= 70% → an Agent spawn needs
-# sonnet/haiku: model param, or agent sonnet-high (frontmatter sonnet, effort high) with no model.
-# Opus / empty model (inherits main = opus, or opus-medium frontmatter) / fork (parent model) is
-# denied; the one-shot opus-ok marker lets ONE opus-medium spawn (effort medium) through, any other
-# opus spawn is denied with the marker kept. Decided in pass(), so HIT/NEAR denies still win and a
-# spawn they block never consumes the marker. pretool mode only.
+# Usage Limit sonnet-only rule (5h OR 7d >= 70%): Agent spawn must be cheap (is_cheap_model, incl.
+# sonnet-high); opus/empty/fork denied, opus-ok marker admits ONE opus-medium (kept for any other).
+# Decided in pass(), so HIT/NEAR denies win and never consume the marker. pretool only.
 OPUS_MARK="$MARKER_DIR/claude-opus-ok-$SID"
 OPUS_REASON="" OPUS_USE=0
 if [ "$MODE" = pretool ] && [ "$TOOL" = Agent ]; then
@@ -97,7 +90,6 @@ if [ "$MODE" = pretool ] && [ "$TOOL" = Agent ]; then
   if [ -n "$OPUS_WIN" ]; then
     MODEL=$(printf '%s' "$IN" | jq -r '.tool_input.model // empty' 2>/dev/null)
     STYPE=$(printf '%s' "$IN" | jq -r '.tool_input.subagent_type // empty' 2>/dev/null)
-    # DRY: sonnet-high (empty model) counts as cheap via the shared is_cheap_model (hook-lib).
     if [ "$STYPE" != fork ] && is_cheap_model "$MODEL" "$STYPE"; then
       : # cheap spawn
     elif [ ! -e "$OPUS_MARK" ]; then
