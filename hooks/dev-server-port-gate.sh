@@ -88,6 +88,18 @@ fi
 GIVEN=$(printf '%s' "$CMD" | port_of)
 HINT="next: \`-p N\`, vite: \`--port N\`, CRA/craco: \`PORT=N\`"
 
+# diaflow admin-portal host rule: Vite binds [::1] only here → unreachable at
+# 127.0.0.1, the only host the browser may use (localhost cookies collide with Next
+# admin; see browser-domain-gate.sh). Vite start in an apps/admin-portal dir must
+# pass --host 127.0.0.1. Runs before the port exits so every path is covered.
+case "$TARGET/" in */apps/admin-portal/*)
+  if ls "$DIR"/vite.config.* >/dev/null 2>&1 \
+    && ! printf '%s' "$CMD" | grep -qE '(^|[[:space:]])--host[[:space:]=]+127\.0\.0\.1($|[[:space:];&|)])'; then
+    pretool_decision deny "Dev-server rule: admin-portal must bind IPv4 (Vite default is [::1] only; the browser uses http://127.0.0.1:<port> so its cookies stay apart from Next admin). Add --host 127.0.0.1: \`cd apps/admin-portal && yarn dev --port ${GIVEN:-${DECL:-<port>}} --host 127.0.0.1\`."
+    exit 0
+  fi ;;
+esac
+
 # Port override marker: explicit free port wins over declared/fallback port
 if [ -n "$GIVEN" ] && [ -f "$PORT_MARK" ] && [ -n "$(free_from "$GIVEN" "$GIVEN")" ]; then
   rm -f "$PORT_MARK"
