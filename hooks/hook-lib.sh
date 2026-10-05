@@ -77,6 +77,13 @@ is_subagent() {
   jq -e '((.agent_type // "") != "") or ((.agent_id // "") != "")' <<< "$1" >/dev/null 2>&1
 }
 
+# DRY: Stop payload ($1) lists a running subagent/workflow (background_tasks).
+# shell/monitor entries never count (dev servers would defer forever); missing
+# field or invalid JSON → false.
+has_running_agents() {
+  jq -e '[(.background_tasks // [])[]? | select((.type // "") == "subagent" or (.type // "") == "workflow")] | length > 0' <<< "$1" >/dev/null 2>&1
+}
+
 # DRY: merge in progress (MERGE_HEAD) in the repo at $1. --absolute-git-dir so
 # a linked worktree (.git is a file) works; no repo → false.
 is_merging() {
@@ -105,6 +112,8 @@ MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
+# marker-guard: bare marker name too — `cd /tmp && touch claude-reviewed-x` / `find -name` skip the /tmp/ prefix.
+MARKER_CMD_RE="claude-($MARKER_NAMES)-|$MARKER_STATE_RE"
 
 # Subagent denies never reach the main loop: log them for subagent-blocked-gate.sh
 # (Stop hook). One TSV line per block: ts, agent_type, tag, cmd (one line, ≤200).

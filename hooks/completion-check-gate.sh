@@ -4,6 +4,7 @@
 # Blocks once with the re-check instruction; the loop verifies, touches the
 # verified marker, and stops again -> allowed. Both markers cleared on
 # UserPromptSubmit (edit-routing-clear.sh) so each task re-checks fresh.
+# Defers while subagent/workflow tasks run (Stop background_tasks); fires on the Stop after they finish.
 set -u
 IN=$(cat)
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
@@ -14,6 +15,9 @@ VERIFIED="/tmp/claude-verified-$SID"
 [ -f "$DIRTY" ] || exit 0
 # Already re-checked -> allow the stop.
 [ -f "$VERIFIED" ] && exit 0
+
+. "$(dirname "$0")/hook-lib.sh" || exit 0
+has_running_agents "$IN" && exit 0
 
 cat <<EOF
 {"decision":"block","reason":"Completion Check (global CLAUDE.md): code was edited this turn — re-verify the WHOLE task before finishing. Grep every call site / sibling case, confirm no spot was fixed while others were left. Fix any misses. When the task is fully done, run: touch $VERIFIED ; then stop."}

@@ -1,0 +1,57 @@
+#!/bin/bash
+# Stop hook (main loop only, CLAUDE.md "Browser MCP"): close THIS session's chrome-devtools
+# Chrome at turn end — SIGTERM by pid, never pkill; chrome-devtools-mcp relaunches it on the
+# next call. Chrome main = descendant of this session's claude, --remote-debugging-pipe, no
+# --type=. Deferred while a subagent/workflow runs. Never blocks. BROWSER_CLOSE_DRY_RUN=1 → print.
+# ponytail: claude pid = nearest `claude` ancestor of $PPID (12 hops); none → no-op.
+set -u
+. "$(dirname "$0")/hook-lib.sh" || exit 0
+
+# Reads a `ps -axo pid=,ppid=,command=` snapshot on stdin; $1 = root pid.
+# Prints pids of Chrome main processes anywhere below root (one pass, ancestor walk per match).
+chrome_mains_under() {
+  awk -v root="$1" '
+    { pid=$1; par[pid]=$2; sub(/^ *[0-9]+ +[0-9]+ +/, "", $0); cmd[pid]=$0 }
+    END {
+      for (p in cmd) {
+        c = cmd[p]
+        if (c !~ /\/(Google Chrome|Chromium)( |$)/ || c !~ /--remote-debugging-pipe/ || c ~ /--type=/) continue
+        a = par[p]; d = 0
+        while (a > 1 && d++ < 64) { if (a == root) { print p; break } a = par[a] }
+      }
+    }'
+}
+
+# Nearest ancestor of $1 whose command name is `claude`; empty when none.
+find_claude_pid() {
+  local pid="$1" i=0 comm
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ] && [ "$i" -lt 12 ]; do
+    comm=$(ps -o comm= -p "$pid" 2>/dev/null)
+    [ "${comm##*/}" = claude ] && { echo "$pid"; return; }
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    i=$((i+1))
+  done
+}
+
+main() {
+  local in claude_pid pids pid killed=""
+  in=$(cat)
+  is_subagent "$in" && return 0
+  has_running_agents "$in" && return 0
+  claude_pid=$(find_claude_pid "$PPID")
+  [ -n "$claude_pid" ] || return 0
+  pids=$(ps -axo pid=,ppid=,command= | chrome_mains_under "$claude_pid")
+  [ -n "$pids" ] || return 0
+  for pid in $pids; do
+    if [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ]; then killed="$killed $pid"
+    else kill -TERM "$pid" 2>/dev/null && killed="$killed $pid"; fi
+  done
+  [ -n "$killed" ] || return 0
+  [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ] && { echo "dry-run: would kill${killed}"; return 0; }
+  jq -nc --arg m "Browser MCP: closed this session's Chrome (pid${killed# }) — reopens on next devtools call." '{systemMessage:$m}'
+}
+
+# Test seam: sourced with BROWSER_CLOSE_LIB=1 → functions only.
+[ "${BROWSER_CLOSE_LIB:-}" = 1 ] && return 0 2>/dev/null
+main || true
+exit 0

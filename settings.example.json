@@ -289,6 +289,11 @@
             "type": "command"
           },
           {
+            "command": "/Users/comchientrung/.claude/hooks/browser-close-stop.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
             "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh stop",
             "timeout": 5,
             "type": "command"
