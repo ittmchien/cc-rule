@@ -53,35 +53,16 @@ dialog_notify() {
 # ("" = none; gets Return), $5.. option buttons; "Answer in chat" is always appended last.
 # Prints the clicked option, `chat` for the appended button, or `timeout` when it gave up;
 # osascript failure (no GUI) → non-zero, nothing printed. Text goes via argv: no escaping.
-# Timeout = abortModal scheduled in common run-loop modes (default mode never fires during a modal).
+# Optional popup (effort): set env DIALOG_POPUP=<default>:<item,item,…> → prints "<label>\t<choice>" instead
+# (timeout/chat unchanged). The alert itself lives in nsalert.js (shared with checkbox-dialog.sh).
 mac_button_dialog() {
-  local title=$1 text=$2 timeout=$3 default=$4 js
+  local title=$1 text=$2 timeout=$3 default=$4 chat="Answer in chat" l opts=()
   shift 4
+  # Chat button is appended once: drop a caller-passed copy (avoids a duplicate button).
+  for l in "$@"; do [ "$l" = "$chat" ] || opts+=("$l"); done
   dialog_notify "$title" "$text"
-  read -r -d '' js <<'EOF'
-ObjC.import('AppKit');
-function run(argv) {
-  var labels = argv.slice(4), def = argv[3];
-  $.NSApplication.sharedApplication;
-  $.NSApp.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
-  $.NSApp.activateIgnoringOtherApps(true);
-  var alert = $.NSAlert.alloc.init;
-  alert.setMessageText($(argv[1]));
-  alert.setInformativeText($(argv[0]));
-  labels.forEach(function (l) { alert.addButtonWithTitle($(l)); });
-  // Return key = the default option only (NSAlert gives it to the first button otherwise).
-  labels.forEach(function (l, i) {
-    alert.buttons.objectAtIndex(i).setKeyEquivalent($(l === def && i < labels.length - 1 ? '\r' : ''));
-  });
-  alert.window.setLevel($.NSFloatingWindowLevel);
-  $.NSApp.performSelectorWithObjectAfterDelayInModes('abortModal', $(), parseInt(argv[2], 10),
-    $([$.NSRunLoopCommonModes]));
-  var i = alert.runModal - 1000;
-  if (i < 0 || i >= labels.length) return 'timeout';
-  return i === labels.length - 1 ? 'chat' : labels[i];
-}
-EOF
-  osascript -l JavaScript -e "$js" -- "$text" "$title" "$timeout" "$default" "$@" "Answer in chat" 2>/dev/null
+  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" buttons "$text" "$title" "$timeout" "$default" \
+    ${opts[@]+"${opts[@]}"} "$chat" 2>/dev/null
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason

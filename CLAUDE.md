@@ -85,7 +85,7 @@ User model override → obey. Never swap own main-loop model mid-session — del
 
 ## Subagent Model
 
-Every main-loop Agent spawn → `agent-model-ask.sh` dialog Opus (effort medium) / Sonnet (effort high), 30 s → Sonnet; "Answer in chat" → deny: ask the model in plain text (not AskUserQuestion), re-spawn with `model` + description prefix `[model:user] ` (dialog skipped); general agents → `opus-medium`/`sonnet-high`, other types → `model` param. Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus, no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
+Every main-loop Agent spawn → `agent-model-ask.sh` dialog: Opus/Sonnet buttons + effort popup (low|medium|high|xhigh|max, default high), 30 s → `sonnet-high`; general agents → grid agent `<model>-<effort>` (`agents/`, frontmatter `effort`); specialized types (Explore, cavecrew-*…) → no popup, `model` param only. "Answer in chat" → deny: ask model + effort in plain text (not AskUserQuestion), re-spawn with `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (dialog skipped). Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus (`opus-high` / `model: opus`), no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
 
 ## Edit Model Routing
 

@@ -1,6 +1,6 @@
 ---
 name: sonnet-high
-description: General-purpose agent on sonnet at high effort. Picked by agent-model-ask.sh (user dialog, also the 30 s no-answer default); not for manual use.
+description: General-purpose agent on sonnet at high effort. Picked by agent-model-ask.sh (user dialog); not for manual use.
 model: sonnet
 effort: high
 ---

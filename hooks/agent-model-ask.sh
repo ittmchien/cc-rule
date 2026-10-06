@@ -1,8 +1,8 @@
 #!/bin/bash
-# PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Risky review → opus;
-# else dialog (AGENT_MODEL_ASK_TIMEOUT, default 30 s → Sonnet) → updatedInput + allow; "Answer in chat" → deny
-# with re-spawn instructions. Fails open.
-# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|chat|timeout> skips the dialog (tests).
+# PreToolUse (Agent, main loop): model + effort per spawn — CLAUDE.md "Subagent Model". Risky review → opus;
+# else dialog (model buttons + effort popup for general types; AGENT_MODEL_ASK_TIMEOUT, default 30 s →
+# sonnet-high) → updatedInput + allow; "Answer in chat" → deny with re-spawn instructions. Fails open.
+# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|Opus:xhigh|chat|timeout> skips the dialog (tests; effort default high).
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -22,11 +22,18 @@ emit() {
   exit 0
 }
 
+# General types get the model+effort grid agent (agents/<model>-<effort>.md); specialized types only get `model`
+# (their effort is fixed by their own agent file, so no popup).
+case "$STYPE" in '' | general-purpose | opus-* | sonnet-*) IS_GENERAL=1 ;; *) IS_GENERAL=0 ;; esac
+EFFORTS=low,medium,high,xhigh,max
+DEFAULT_EFFORT=high
+
 # Code Review rule: risky review/verify → opus, no dialog. The user's one-shot sonnet-ok marker skips the force.
 SID=$(jq -r '.session_id // empty' <<< "$IN")
 SONNET_OK="${REVIEW_SONNET_MARK_DIR:-/tmp}/claude-review-sonnet-ok-$SID"
 if REASON=$(review_needs_opus "$IN"); then
   if [ -e "$SONNET_OK" ]; then rm -f "$SONNET_OK"
+  elif [ "$IS_GENERAL" = 1 ]; then emit "del(.model) | .subagent_type = \"opus-$DEFAULT_EFFORT\"" "risky review → opus-$DEFAULT_EFFORT ($REASON)"
   else emit '.model = "opus"' "risky review → opus ($REASON)"; fi
 fi
 
@@ -34,20 +41,26 @@ TIMEOUT="${AGENT_MODEL_ASK_TIMEOUT:-30}"
 case "$TIMEOUT" in '' | *[!0-9]*) TIMEOUT=30 ;; esac
 TEXT="${STYPE:-general-purpose}: $(jq -r '.description // empty' <<< "$TOOL_IN" | tr '\n' ' ' | cut -c1-200)"
 if [ -n "${AGENT_MODEL_ASK_DRY:-}" ]; then
-  ANSWER="$AGENT_MODEL_ASK_DRY"
+  ANSWER=$(tr ':' '\t' <<< "$AGENT_MODEL_ASK_DRY")
 else
-  ANSWER=$(mac_button_dialog "Subagent model" "$TEXT" "$TIMEOUT" Sonnet Opus Sonnet) || ANSWER=timeout # no GUI / Esc → Sonnet
+  # Popup answer = "<model><TAB><effort>"; no GUI / Esc → timeout → Sonnet.
+  if [ "$IS_GENERAL" = 1 ]; then export DIALOG_POPUP="$DEFAULT_EFFORT:$EFFORTS"; else unset DIALOG_POPUP; fi
+  ANSWER=$(mac_button_dialog "Subagent model" "$TEXT" "$TIMEOUT" Sonnet Opus Sonnet) || ANSWER=timeout
 fi
 
-case "$ANSWER" in
+# "<model>[<TAB><effort>]" → choice + effort (missing/unknown effort → default).
+CHOICE=${ANSWER%%$'\t'*}
+EFFORT=${ANSWER#*$'\t'}
+case ",$EFFORTS," in *",$EFFORT,"*) ;; *) EFFORT=$DEFAULT_EFFORT ;; esac
+case "$CHOICE" in
   chat)
-    pretool_decision deny 'User wants to pick the model in chat: ask in plain text (NOT AskUserQuestion), then re-spawn the same Agent with `model` set and `description` prefixed `[model:user] `.'
+    pretool_decision deny 'User wants to pick model + effort in chat: ask in plain text (NOT AskUserQuestion), then re-spawn the same Agent with subagent_type `<model>-<effort>` (e.g. `opus-xhigh`; efforts low|medium|high|xhigh|max) — or `model` for specialized types — and `description` prefixed `[model:user] `.'
     exit 0 ;;
-  Opus) MODEL=opus; GP_TYPE=opus-medium; CTX="user picked Opus" ;;
-  Sonnet) MODEL=sonnet; GP_TYPE=sonnet-high; CTX="user picked Sonnet" ;;
-  *) MODEL=sonnet; GP_TYPE=sonnet-high; CTX="no answer in ${TIMEOUT}s → sonnet" ;;
+  Opus) MODEL=opus; CTX="user picked Opus" ;;
+  Sonnet) MODEL=sonnet; CTX="user picked Sonnet" ;;
+  *) MODEL=sonnet; EFFORT=$DEFAULT_EFFORT; CTX="no answer in ${TIMEOUT}s → sonnet" ;;
 esac
-case "$STYPE" in
-  '' | general-purpose | sonnet-high | opus-medium) emit "del(.model) | .subagent_type = \"$GP_TYPE\"" "$CTX ($GP_TYPE)" ;;
-  *) emit ".model = \"$MODEL\"" "$CTX (model $MODEL)" ;;
-esac
+if [ "$IS_GENERAL" = 1 ]; then
+  emit "del(.model) | .subagent_type = \"$MODEL-$EFFORT\"" "$CTX, effort $EFFORT ($MODEL-$EFFORT)"
+fi
+emit ".model = \"$MODEL\"" "$CTX (model $MODEL)"
