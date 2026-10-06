@@ -462,7 +462,6 @@
     }
   },
   "effortLevel": "high",
-  "askUserQuestionTimeout": "60s",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
   "agentPushNotifEnabled": true

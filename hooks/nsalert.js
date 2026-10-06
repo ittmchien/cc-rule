@@ -9,18 +9,24 @@
 //   tabs     <title> <json>  json = [{header, question, multi, default, options:[{label, description}]}]
 //            ONE dialog, a tab per question (tab label = header): single → radio rows (default label pre-selected),
 //            multi → checkboxes. Buttons "Submit" (Return) + "Answer in chat". → one answer line per question
-//            (multi joined ", "); Submit with an unanswered tab (single: none picked, multi: none checked) beeps, selects
-//            that tab and re-shows the same dialog (selections kept); exit 3 only on "Answer in chat".
+//            (multi joined ", "); Submit is DISABLED until every tab is answered (single: a radio picked, multi: one
+//            checked; re-evaluated live on every click). Safety net: if Submit still fires with an unanswered tab it beeps,
+//            selects that tab and re-shows the same dialog (selections kept); exit 3 only on "Answer in chat".
 ObjC.import('AppKit');
 ObjC.import('stdlib');
 
 var CONTENT_W = 520, MAX_H = 420, GAP = 6, FIRST_BUTTON = 1000, PICK_BASE = 2000;
 
-// Action target for option buttons: ends the modal with PICK_BASE + button tag.
+// Set by tabs(): re-evaluates the Submit button whenever a radio/checkbox changes.
+var onChoiceChange = function () {};
+
+// Action target: `pick:` (option buttons) ends the modal with PICK_BASE + button tag;
+// `choiceChanged:` (tab radios/checkboxes) runs onChoiceChange.
 ObjC.registerSubclass({
   name: 'NsAlertPick',
   methods: {
     'pick:': { types: ['void', ['id']], implementation: function (sender) { $.NSApp.stopModalWithCode(PICK_BASE + Number(sender.tag)); } },
+    'choiceChanged:': { types: ['void', ['id']], implementation: function () { onChoiceChange(); } },
   },
 });
 
@@ -28,7 +34,8 @@ ObjC.registerSubclass({
 // (FIRST_BUTTON = chat, or whatever an accessory control passed to stopModalWithCode). `noReturnDefault` drops Return from
 // the chat button so an accessory button can own it. `shouldReshow` (optional): called when the first button is
 // pressed; true → the SAME alert (same accessory views, so selections persist) is shown again.
-function runAlert(title, text, accessory, noReturnDefault, labels, shouldReshow) {
+// `onAlert` (optional): called with the built NSAlert before it is shown (e.g. to disable its first button).
+function runAlert(title, text, accessory, noReturnDefault, labels, shouldReshow, onAlert) {
   $.NSApplication.sharedApplication;
   $.NSApp.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   $.NSApp.activateIgnoringOtherApps(true);
@@ -38,6 +45,7 @@ function runAlert(title, text, accessory, noReturnDefault, labels, shouldReshow)
   (labels || ['Answer in chat']).forEach(function (l) { alert.addButtonWithTitle($(l)); });
   if (noReturnDefault) alert.buttons.objectAtIndex(0).setKeyEquivalent($(''));
   if (accessory) alert.setAccessoryView(accessory);
+  if (onAlert) onAlert(alert);
   alert.window.setLevel($.NSFloatingWindowLevel);
   alert.layout; // size to the accessory first, then center (a tall NSTabView accessory otherwise lands off-screen)
   alert.window.center;
@@ -119,11 +127,11 @@ function optionButton(label, desc, tag, target) {
   return { view: b, h: t.h + 2 * padY };
 }
 
-// Radio/checkbox row with the same rich title (tab mode, where a click must not end the modal).
-// Radios sharing a superview form one group. Returns {view, h}.
-function choiceRow(isRadio, label, desc) {
-  var b = isRadio ? $.NSButton.radioButtonWithTitleTargetAction($(label), $(), $())
-    : $.NSButton.checkboxWithTitleTargetAction($(label), $(), $());
+// Radio/checkbox row with the same rich title (tab mode, where a click must not end the modal; it only notifies
+// `target`'s `choiceChanged:`). Radios sharing a superview form one group. Returns {view, h}.
+function choiceRow(isRadio, label, desc, target) {
+  var b = isRadio ? $.NSButton.radioButtonWithTitleTargetAction($(label), target, 'choiceChanged:')
+    : $.NSButton.checkboxWithTitleTargetAction($(label), target, 'choiceChanged:');
   var t = richTitle(label, desc, CONTENT_W - 28); // 28 = indicator + padding
   b.setAttributedTitle(t.attr);
   b.cell.setWraps(true);
@@ -163,9 +171,9 @@ function checkbox(title, prompt, items) {
 }
 
 // One tab per question → {item (NSTabViewItem), read() → answer string | ''}. `h` = common content height.
-function questionTab(q, index, h) {
+function questionTab(q, index, h, target) {
   var isRadio = !q.multi;
-  var rows = q.options.map(function (o) { return choiceRow(isRadio, o.label, o.description); });
+  var rows = q.options.map(function (o) { return choiceRow(isRadio, o.label, o.description, target); });
   var label = $.NSTextField.wrappingLabelWithString($(q.question));
   var qH = Math.ceil(label.cell.cellSizeForBounds($.NSMakeRect(0, 0, CONTENT_W, 100000)).height);
   var opts = stack(rows, MAX_H - qH - GAP);
@@ -195,19 +203,26 @@ function questionTab(q, index, h) {
 function tabs(title, json) {
   var questions = JSON.parse(json);
   // First pass measures; second pass builds with the tallest content height so every tab fits.
-  var h = Math.max.apply(null, questions.map(function (q, i) { return questionTab(q, i, 1000).height(); }));
-  var built = questions.map(function (q, i) { return questionTab(q, i, h); });
+  var target = $.NsAlertPick.alloc.init; // NSButton targets are weak: keep this reference alive for the dialog
+  var h = Math.max.apply(null, questions.map(function (q, i) { return questionTab(q, i, 1000, target).height(); }));
+  var built = questions.map(function (q, i) { return questionTab(q, i, h, target); });
   var tv = $.NSTabView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W + 40, h + 50));
   built.forEach(function (b) { tv.addTabViewItem(b.item); });
-  // Submit with an unanswered tab: beep, jump to the first unanswered tab and show the dialog again.
+  var firstUnanswered = function () { return built.findIndex(function (b) { return b.read() === ''; }); };
+  // Submit stays disabled until every tab is answered; re-evaluated on each radio/checkbox click.
+  var submit = null;
+  var refreshSubmit = function () { submit.setEnabled(firstUnanswered() < 0); };
+  onChoiceChange = refreshSubmit;
+  // Safety net (Submit fired with an unanswered tab): beep, jump to the first unanswered tab, show the dialog again.
   var reshow = function () {
-    var i = built.findIndex(function (b) { return b.read() === ''; });
+    var i = firstUnanswered();
     if (i < 0) return false;
     $.NSBeep();
     tv.selectTabViewItemAtIndex(i);
     return true;
   };
-  if (runAlert(title, '', tv, false, ['Submit', 'Answer in chat'], reshow) !== FIRST_BUTTON) $.exit(3);
+  var onAlert = function (alert) { submit = alert.buttons.objectAtIndex(0); refreshSubmit(); };
+  if (runAlert(title, '', tv, false, ['Submit', 'Answer in chat'], reshow, onAlert) !== FIRST_BUTTON) $.exit(3);
   return built.map(function (b) { return b.read(); }).join('\n');
 }
 

@@ -40,5 +40,5 @@ MATCH=$(printf '%s' "$CMD" | tr ' ' '\n' | grep -E "$MARKER_CMD_RE" | tr '\n' ',
 log_subagent_block "$SID" "$AGENT_TYPE" "$MATCH" "$CMD"
 
 # DRY: shared decision JSON (hook-lib)
-pretool_decision deny 'Gate markers are main-loop authority — do NOT retry or work around. Stop this step, finish what you can, and make the FIRST line of your final report: `BLOCKED: <marker> needed — <why/what you were doing>`. Main loop is notified automatically.'
+pretool_decision deny 'Gate markers are main-loop authority. Only EDITING file text that merely mentions a marker name (python/sed/heredoc rewrite)? Redo it with the Edit/Write tool — allowed, not a workaround — and carry on. Otherwise do NOT retry or work around: stop this step, finish what you can, and make the FIRST line of your final report: `BLOCKED: <marker> needed — <why/what you were doing>`. Main loop is notified automatically.'
 exit 0
