@@ -1,6 +1,10 @@
 #!/bin/bash
 # Shared helpers for CLAUDE.md gate hooks (sourced, not executed).
 
+# Agent display name (dialog titles, banner sender app); written by bin/setup-agent.sh, "Claude" when absent.
+AGENT_NAME=$(head -n1 "${AGENT_NAME_FILE:-$HOME/.claude/agent-name}" 2>/dev/null || true)
+AGENT_NAME=${AGENT_NAME:-Claude}
+
 # Heavy-run process pattern + git-commit matcher, shared by the queue wrapper
 # and the gates so all three agree on what counts as heavy.
 # 2026-08-11: widened past typecheck/lint — builds and test suites hog the same
@@ -47,11 +51,11 @@ dialog_notify() {
   local img="${DIALOG_ICON:-$HOME/.claude/dialog-icon.png}"
   # Not installed / not allowed in System Settings → Notifications (exit ≠ 0) → osascript banner.
   # Click → bring the waiting dialog (osascript process) to front (first click: macOS asks Automation access).
-  local args=(-title "$1" -message "${2:0:150}" -group karina-dialog
+  local args=(-title "$1" -message "${2:0:150}" -group agent-dialog
     -execute "osascript -e 'tell application \"System Events\" to set frontmost of every process whose name is \"osascript\" to true'")
   [ -f "$img" ] && args+=(-contentImage "$img")
-  # ~/Applications/Karina.app = terminal-notifier clone with the avatar icon + "Karina" name (banner icon/name).
-  local tn="$HOME/Applications/Karina.app/Contents/MacOS/terminal-notifier"
+  # ~/Applications/<AGENT_NAME>.app = terminal-notifier clone with the avatar icon + agent name (banner icon/name).
+  local tn="$HOME/Applications/$AGENT_NAME.app/Contents/MacOS/terminal-notifier"
   [ -x "$tn" ] || tn=terminal-notifier
   ( "$tn" "${args[@]}" || osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
       -e 'end run' -- "$1" "${2:0:150}" ) >/dev/null 2>&1 </dev/null &
@@ -101,8 +105,8 @@ mac_tabs_dialog() {
   spec=$(jq -c '[.questions[] | {header: (.header // ""), question: .question, multi: (.multiSelect // false),
     default: ([.options[].label | select(contains("(Recommended)"))][0] // ""),
     options: [.options[] | {label: .label, description: ((.description // "") | gsub("\\s+"; " "))}]}]' <<< "$1") || return 1
-  dialog_notify Karina "$(jq -r '.questions[0].question' <<< "$1")"
-  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" tabs Karina "$spec" 2>/dev/null
+  dialog_notify "$AGENT_NAME" "$(jq -r '.questions[0].question' <<< "$1")"
+  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" tabs "$AGENT_NAME" "$spec" 2>/dev/null
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason

@@ -151,7 +151,7 @@ NEAR_DIALOG_FLAG="$RESUME_DIR/$SID.dialog-$NEAR_KEY"
 # Marker paths have no spaces (<dir>/claude-usage-near-ok-<sid>-<label>-<ts>): word-split is safe.
 near_dialog() {
   local choice
-  choice=$(DIALOG_TOUCH_ON=Continue DIALOG_TOUCH_FILES="$NEAR_MARKERS" mac_button_dialog "Karina usage $NEAR_TITLE" \
+  choice=$(DIALOG_TOUCH_ON=Continue DIALOG_TOUCH_FILES="$NEAR_MARKERS" mac_button_dialog "$AGENT_NAME usage $NEAR_TITLE" \
     "Resets in $NEAR_RESETS. Continue working (quota kept for hotfixes)?" "" \
     "Continue" "Unlock tools until the window resets" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
   # shellcheck disable=SC2086
@@ -191,11 +191,11 @@ if [ "$MODE" = "prompt" ]; then
   fi
   # Near-limit gate: make the model ask up front instead of discovering it via a denied tool.
   NEAR_CTX=""
-  [ -n "$NEAR_REASON" ] && NEAR_CTX="Usage near-limit gate ACTIVE: every tool is denied until the user OKs. FIRST show the user this warning at the very top of your reply, in Vietnamese: ⚠️ Karina usage $NEAR_SUMMARY — then, before any work: $NEAR_REASON"
+  [ -n "$NEAR_REASON" ] && NEAR_CTX="Usage near-limit gate ACTIVE: every tool is denied until the user OKs. FIRST show the user this warning at the very top of your reply, in Vietnamese: ⚠️ $AGENT_NAME usage $NEAR_SUMMARY — then, before any work: $NEAR_REASON"
   CTX="$REASON${REASON:+${NEAR_CTX:+ }}$NEAR_CTX"
   [ -z "$WARN" ] && [ -z "$CTX" ] && [ -z "$DIALOG_MSG" ] && exit 0
   if [ -n "$WARN" ]; then
-    WARN="⚠️ Karina usage ${WARN%, } — save remaining quota for hotfixes; extra usage starts at 100%."
+    WARN="⚠️ $AGENT_NAME usage ${WARN%, } — save remaining quota for hotfixes; extra usage starts at 100%."
   fi
   WARN="$WARN${WARN:+${DIALOG_MSG:+ }}$DIALOG_MSG"
   jq -cn --arg c "$CTX" --arg m "$WARN" '

@@ -25,7 +25,7 @@ while [ "$i" -lt "$COUNT" ]; do
   Q=$(jq -c ".questions[$i]" <<< "$TOOL_IN") || exit 0
   QUESTION=$(jq -r '.question // empty' <<< "$Q")
   [ -n "$QUESTION" ] || exit 0
-  TITLE=$(jq -r '.header // empty | if . == "" then "Karina" else . end' <<< "$Q")
+  TITLE=$(jq -r --arg d "$AGENT_NAME" '.header // empty | if . == "" then $d else . end' <<< "$Q")
   IS_MULTI=$(jq -r '.multiSelect // false' <<< "$Q")
   RECOMMENDED=$(jq -r '[.options[].label | select(contains("(Recommended)"))][0] // empty' <<< "$Q")
   # Option pairs for the dialogs: label, description (newlines flattened), one per line.
