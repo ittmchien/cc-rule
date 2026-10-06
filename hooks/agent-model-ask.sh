@@ -46,6 +46,9 @@ SUMMARY=$(jq -r '[(.prompt // "") | split("\n")[] | gsub("\\s+"; " ") | sub("^ "
 TEXT="${STYPE:-general-purpose}"$'\n'"$SUMMARY"
 if [ -n "${AGENT_MODEL_ASK_DRY:-}" ]; then
   ANSWER=$(tr ':' '\t' <<< "$AGENT_MODEL_ASK_DRY")
+elif ! user_at_mac; then
+  # Remote/away user: no invisible dialog — same chat path as "Answer in chat".
+  ANSWER=chat AWAY_NOTE='User away from Mac (idle/locked) — no dialog. '
 else
   # Popup answer = "<model><TAB><effort>"; osascript failure / no GUI → no-gui → Sonnet.
   if [ "$IS_GENERAL" = 1 ]; then export DIALOG_POPUP="$DEFAULT_EFFORT:$EFFORTS"; else unset DIALOG_POPUP; fi
@@ -58,7 +61,7 @@ EFFORT=${ANSWER#*$'\t'}
 case ",$EFFORTS," in *",$EFFORT,"*) ;; *) EFFORT=$DEFAULT_EFFORT ;; esac
 case "$CHOICE" in
   chat)
-    pretool_decision deny 'User wants to pick model + effort in chat: ask in plain text (NOT AskUserQuestion), then re-spawn the same Agent with subagent_type `<model>-<effort>` (e.g. `opus-xhigh`; efforts low|medium|high|xhigh|max) — or `model` for specialized types — and `description` prefixed `[model:user] `.'
+    pretool_decision deny "${AWAY_NOTE:-}"'User wants to pick model + effort in chat: ask in plain text (NOT AskUserQuestion), then re-spawn the same Agent with subagent_type `<model>-<effort>` (e.g. `opus-xhigh`; efforts low|medium|high|xhigh|max) — or `model` for specialized types — and `description` prefixed `[model:user] `.'
     exit 0 ;;
   Opus) MODEL=opus; CTX="user picked Opus" ;;
   Sonnet) MODEL=sonnet; CTX="user picked Sonnet" ;;

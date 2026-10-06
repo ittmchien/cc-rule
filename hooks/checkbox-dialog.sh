@@ -14,8 +14,11 @@ if [ -n "${CHECKBOX_DIALOG_DRY:-}" ]; then
   exit 0
 fi
 
-# Alert the user (sound + banner) before the live dialog; the DRY paths above never reach here.
-. "$(dirname "$0")/hook-lib.sh" 2>/dev/null && dialog_notify "$TITLE" "$PROMPT"
+# Away from the Mac (idle/locked) → chat (exit 3). Else alert (sound + banner) before the live dialog;
+# the DRY paths above never reach here.
+. "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 1
+user_at_mac || exit 3
+dialog_notify "$TITLE" "$PROMPT"
 # nsalert.js run() output goes to stdout; failure or no GUI → exit 1.
 OUT=$(osascript -l JavaScript "$(dirname "$0")/nsalert.js" checkbox "$TITLE" "$PROMPT" "$@" 2>/dev/null)
 RC=$?

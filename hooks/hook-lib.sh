@@ -48,6 +48,21 @@ dialog_notify() {
   return 0
 }
 
+# Remote-friendly gate for EVERY dialog: true only when the user is at the Mac = HID idle time
+# < DIALOG_IDLE_MAX s (default 120) AND screen not locked. Away (phone/claude.ai session) → callers take
+# their chat path instead of hanging on an invisible dialog. DIALOG_FORCE=1 bypasses (tests);
+# DIALOG_IDLE_OVERRIDE=<secs> replaces the idle reading (test seam). Idle unreadable → treated as present.
+# ponytail: lock key checked as `CGSSessionScreenIsLocked` + `<true/>` (key absent while unlocked, verified;
+# locked-state output not verified on this Mac) — idle alone already covers a locked, untouched screen.
+user_at_mac() {
+  [ "${DIALOG_FORCE:-0}" = 1 ] && return 0
+  local idle=${DIALOG_IDLE_OVERRIDE:-}
+  [ -n "$idle" ] || idle=$(ioreg -c IOHIDSystem 2>/dev/null | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}')
+  case "$idle" in '' | *[!0-9]*) ;; *) [ "$idle" -lt "${DIALOG_IDLE_MAX:-120}" ] || return 1 ;; esac
+  ioreg -n Root -d1 -a 2>/dev/null | grep -A1 CGSSessionScreenIsLocked | grep -q '<true/>' && return 1
+  return 0
+}
+
 # DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh) as a JXA NSAlert: one full-width button per
 # option, stacked vertically (bold label + wrapped description; nothing truncated). $1 title, $2 text,
 # $3 default option label ("" = none; gets Return), $4.. option pairs `<label> <description>` (description may
@@ -57,6 +72,7 @@ dialog_notify() {
 # "<label>\t<choice>" instead (chat unchanged). The alert itself lives in nsalert.js (shared with checkbox-dialog.sh).
 mac_button_dialog() {
   local title=$1 text=$2 default=$3 chat="Answer in chat" opts=()
+  user_at_mac || return 1 # away → no dialog (callers treat non-zero as chat)
   shift 3
   # Chat is the alert's own button: drop a caller-passed option pair for it (avoids a duplicate).
   while [ "$#" -ge 2 ]; do
@@ -74,6 +90,7 @@ mac_button_dialog() {
 # or no GUI. Always waits for the user.
 mac_tabs_dialog() {
   local spec
+  user_at_mac || return 1 # away → no dialog (chat)
   spec=$(jq -c '[.questions[] | {header: (.header // ""), question: .question, multi: (.multiSelect // false),
     default: ([.options[].label | select(contains("(Recommended)"))][0] // ""),
     options: [.options[] | {label: .label, description: ((.description // "") | gsub("\\s+"; " "))}]}]' <<< "$1") || return 1

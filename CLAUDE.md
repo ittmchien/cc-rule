@@ -12,7 +12,7 @@ User question (incl. mid-task) → answer right away, then repeat the answer at 
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); single question: single-select = one full-width stacked button per option (bold label + wrapped description), multiSelect = wrapped checkboxes (`checkbox-dialog.sh`; none checked → chat); 2+ questions = ONE tabbed dialog (tab = `header`; radio / checkbox rows; "Submit"; Submit with an unanswered tab → beep + jump to that tab, dialog stays open; only "Answer in chat" → chat); no GUI → normal chat UI. "(Recommended)" only sets the Return-key default.
+Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); single question: single-select = one full-width stacked button per option (bold label + wrapped description), multiSelect = wrapped checkboxes (`checkbox-dialog.sh`; none checked → chat); 2+ questions = ONE tabbed dialog (tab = `header`; radio / checkbox rows; "Submit"; Submit with an unanswered tab → beep + jump to that tab, dialog stays open; only "Answer in chat" → chat); no GUI → normal chat UI. User away from Mac (HID idle > `DIALOG_IDLE_MAX` s, default 120, or screen locked; `user_at_mac` in `hook-lib.sh`) → NO dialogs anywhere (this, Subagent Model, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
 
 ## No Fabrication (everything)
 
@@ -43,7 +43,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 ## Usage Limit
 
 `usage-limit-gate.sh` (5h/7d, not reset):
-- ≥90% → chat warning once/window + tools denied → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
+- ≥90% → chat warning once/window + tools denied. Dialog at prompt submit (Continue/Pause; Continue → hook touches near-ok markers, gate lifts). Pause/chat/no GUI/user away from Mac → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
 - ≥100% (extra usage, wins) → STOP, tell limit + reset. Continue → `touch /tmp/claude-usage-override-<sid>`.
 - Stop while ≥90% → session's markers deleted → decide again next prompt. Background work (subagents/shells) still running → markers kept till session idle, so OK'd agents aren't denied mid-task.
 - Any window ≥95% → arm auto-resume (main loop): Write checkpoint `~/.claude/state/resume/<sid>.md` (task, done so far, next steps, repo/branch/files) → Bash `run_in_background: true`, no timeout, command alone: `~/.claude/hooks/usage-resume-wait.sh <sid>` (60s wall-clock ticks; wakes at latest ≥95% window reset + `RESUME_BUFFER_SEC`). Both steps pass every usage deny. Enforced `usage-limit-gate.sh` (no live loop → deny once per window period, exact paths).
@@ -85,7 +85,7 @@ User model override → obey. Never swap own main-loop model mid-session — del
 
 ## Subagent Model
 
-Every main-loop Agent spawn → `agent-model-ask.sh` dialog: Opus/Sonnet buttons + effort popup (low|medium|high|xhigh|max, default high), always waits (no GUI → `sonnet-high`); general agents → grid agent `<model>-<effort>` (`agents/`, frontmatter `effort`); specialized types (Explore, cavecrew-*…) → no popup, `model` param only. "Answer in chat" → deny: ask model + effort in plain text (not AskUserQuestion), re-spawn with `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (dialog skipped). Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus (`opus-high` / `model: opus`), no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`. Agent `prompt` first line = one-sentence work summary (shown in the dialog text; `description` = dialog title).
+Every main-loop Agent spawn → `agent-model-ask.sh` dialog: Opus/Sonnet buttons + effort popup (low|medium|high|xhigh|max, default high), always waits (no GUI → `sonnet-high`; user away from Mac → chat path, see AskUserQuestion Dialog); general agents → grid agent `<model>-<effort>` (`agents/`, frontmatter `effort`); specialized types (Explore, cavecrew-*…) → no popup, `model` param only. "Answer in chat" → deny: ask model + effort in plain text (not AskUserQuestion), re-spawn with `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (dialog skipped). Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus (`opus-high` / `model: opus`), no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`. Agent `prompt` first line = one-sentence work summary (shown in the dialog text; `description` = dialog title).
 
 ## Edit Model Routing
 

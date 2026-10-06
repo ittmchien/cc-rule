@@ -4,6 +4,7 @@
 # Hooks don't receive rate_limits, so read the snapshot cc-statusline writes.
 # Near limit (90 <= pct < 100) also blocks until the user OKs that window period
 # (marker claude-usage-near-ok-<sid>-<label>-<resets_at>), to keep quota for hotfixes.
+# Prompt mode shows a Continue/Pause macOS dialog for NEAR (never HIT); Continue touches the markers.
 # Any window >= 95%: deny ONCE per window period with the auto-resume arm steps; both steps
 # (checkpoint <RESUME_DIR>/<sid>.md, bare usage-resume-wait.sh <sid>) always pass.
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
@@ -130,7 +131,7 @@ fi
 
 # HIT = used >= 100. NEAR = 90 <= used < 100 without an OK marker for that window period
 # (keyed per label+resets_at so an OK never carries over to the next window or the other one).
-SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS=""
+SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS="" NEAR_TITLE="" NEAR_RESETS="" NEAR_LABELS="" NEAR_MARKER_LIST=()
 while read -r label pct reset secs; do
   if [ "$pct" -ge 100 ]; then
     SUMMARY+="$label 100%, resets in $(fmt_reset "$secs"); "
@@ -140,8 +141,13 @@ while read -r label pct reset secs; do
   [ -e "$near_marker" ] && continue
   NEAR_SUMMARY+="$label $pct%, resets in $(fmt_reset "$secs"); "
   NEAR_MARKERS+="$near_marker "
+  NEAR_MARKER_LIST+=("$near_marker")
+  NEAR_TITLE+="$label $pct%, "
+  NEAR_RESETS+="$label: $(fmt_reset "$secs"), "
+  NEAR_LABELS+="$label/"
 done <<< "$WINDOWS"
 SUMMARY="${SUMMARY%; }" NEAR_SUMMARY="${NEAR_SUMMARY%; }" NEAR_MARKERS="${NEAR_MARKERS% }"
+NEAR_TITLE="${NEAR_TITLE%, }" NEAR_RESETS="${NEAR_RESETS%, }" NEAR_LABELS="${NEAR_LABELS%/}"
 REASON=""
 [ -n "$SUMMARY" ] && REASON="Usage limit hit ($SUMMARY) — likely billing extra usage. STOP all work now: tell the user in Vietnamese which limit is hit and when it resets; do NOT continue or downgrade models. Continue only if the user explicitly says so → main loop runs: touch $MARKER"
 NEAR_REASON=""
@@ -162,14 +168,31 @@ if [ "$MODE" = "prompt" ]; then
       printf '%s at %d%% (resets in %s), ' "$label" "$pct" "$(fmt_reset "$secs")"
     done)
   fi
+  # NEAR dialog (main loop, no HIT): Continue touches the near-ok markers itself, so the gate lifts
+  # without a model round-trip (every tool incl. AskUserQuestion is denied while NEAR). Pause / chat /
+  # no GUI / error → fall through to the chat-ask context below.
+  DIALOG_MSG=""
+  if [ -n "$NEAR_SUMMARY" ] && [ -z "$SUMMARY" ] && ! is_subagent "$IN"; then
+    # One window → bare duration; several → "<label>: <duration>" pairs.
+    resets_text="$NEAR_RESETS"
+    [ "${#NEAR_MARKER_LIST[@]}" -eq 1 ] && resets_text="${NEAR_RESETS#*: }"
+    choice=$(mac_button_dialog "Claude usage $NEAR_TITLE" \
+      "Resets in $resets_text. Continue working (quota kept for hotfixes)?" "" \
+      "Continue" "Unlock tools for this $NEAR_LABELS window" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
+    if [ "$choice" = Continue ] && touch "${NEAR_MARKER_LIST[@]}" 2>/dev/null; then
+      DIALOG_MSG="Usage $NEAR_TITLE: continued via dialog."
+      NEAR_SUMMARY="" NEAR_REASON=""
+    fi
+  fi
   # Near-limit gate: make the model ask up front instead of discovering it via a denied tool.
   NEAR_CTX=""
   [ -n "$NEAR_REASON" ] && NEAR_CTX="Usage near-limit gate ACTIVE: every tool is denied until the user OKs. FIRST show the user this warning at the very top of your reply, in Vietnamese: ⚠️ Claude usage $NEAR_SUMMARY — then, before any work: $NEAR_REASON"
   CTX="$REASON${REASON:+${NEAR_CTX:+ }}$NEAR_CTX"
-  [ -z "$WARN" ] && [ -z "$CTX" ] && exit 0
+  [ -z "$WARN" ] && [ -z "$CTX" ] && [ -z "$DIALOG_MSG" ] && exit 0
   if [ -n "$WARN" ]; then
     WARN="⚠️ Claude usage ${WARN%, } — save remaining quota for hotfixes; extra usage starts at 100%."
   fi
+  WARN="$WARN${WARN:+${DIALOG_MSG:+ }}$DIALOG_MSG"
   jq -cn --arg c "$CTX" --arg m "$WARN" '
     (if $c != "" then {hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:$c}} else {} end)
     + (if $m != "" then {systemMessage:$m} else {} end)'
