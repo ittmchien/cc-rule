@@ -1,13 +1,8 @@
 #!/bin/bash
-# PreToolUse hook (Skill|Agent|Bash): when a code review starts, snapshot the pending code diff to
-# /tmp/claude-review-snap-$SID so commit-gates.sh can deny a commit whose code changed after the
-# review (post-review fixes). PreToolUse timing = snapshot is the state BEFORE the reviewer runs, so
-# a background/forked review still snapshots what it reviews. Never denies. Review starts: Bash
-# `codex-review.sh review|adversarial-review`, Skill code-review, review Agent (parallel A+B launch
-# snapshots twice — same pre-review state). Reviewer MODEL rule lives in agent-model-ask.sh.
-# ponytail: snapshot match = /review/i on subagent_type or description — a
-# non-review agent described "...review..." also moves the snapshot (pre-spawn
-# state, so its own edits are still caught); tighten if that gets abused.
+# PreToolUse (Skill|Agent|Bash): review start (codex-review.sh, Skill code-review, review Agent) →
+# snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
+# post-review-change check. Never denies.
+# ponytail: /review/i on agent type/description — a non-review "…review…" agent also moves it.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"

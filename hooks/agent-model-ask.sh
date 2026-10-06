@@ -1,10 +1,7 @@
 #!/bin/bash
-# PreToolUse hook (Agent, main loop only): every subagent spawn picks its model.
-# Risky review/verify agent (hook-lib review_needs_opus) → forced opus, no dialog. Else a macOS
-# dialog (Opus effort medium / Sonnet effort high), AGENT_MODEL_ASK_TIMEOUT s (default 30), no answer → Sonnet.
-# Result = updatedInput (whole tool input, unchanged fields kept) + allow; fork untouched (parent model).
-# General-purpose agent → opus-medium / sonnet-high (effort lives in agent frontmatter); other types → model param.
-# Fails OPEN: any error → exit 0, no output. AGENT_MODEL_ASK_DRY=<Opus|Sonnet|timeout> skips the dialog (tests).
+# PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Risky review → opus;
+# else dialog (AGENT_MODEL_ASK_TIMEOUT, default 30 s → Sonnet) → updatedInput + allow. Fails open.
+# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|timeout> skips the dialog (tests).
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0

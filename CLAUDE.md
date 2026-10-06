@@ -85,7 +85,7 @@ User model override → obey. Never swap own main-loop model mid-session — del
 
 ## Subagent Model
 
-Every main-loop Agent spawn → `agent-model-ask.sh` macOS dialog: Opus (effort medium) / Sonnet (effort high); 30 s no answer → Sonnet. Applies to all agent types; `general-purpose`/unset → `opus-medium`/`sonnet-high` (effort lives in agent frontmatter), other types → `model` param. Risky review/verify agent (verify agent, >300 code lines, critical path; `~/company/` only) → forced opus, no dialog (one-shot `claude-review-sonnet-ok-<sid>` marker skips the force). `fork` untouched (parent model); Workflow agents keep the Workflow table. Name the tier I recommend in the Agent `description`; the user picks.
+Every main-loop Agent spawn → `agent-model-ask.sh` dialog Opus (effort medium) / Sonnet (effort high), 30 s → Sonnet; general agents → `opus-medium`/`sonnet-high`, other types → `model` param. Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus, no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
 
 ## Edit Model Routing
 

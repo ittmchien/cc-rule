@@ -63,7 +63,7 @@ mac_button_dialog() {
 review_needs_opus() {
   local text sid CWD CMD="" reason lines critical
   local big_diff_lines=300
-  # Segment start + name + segment end/separator (see ponytail above), or any .sql file.
+  # Whole path-segment names (`auth/`, `auth.ts`, not `author.ts`), or any .sql file.
   local critical_re='(^|/)(auth|payments?|billing|checkout|stripe|migrations?|permissions?|rbac|security|api|schema)(/|\.|-|_|$)|\.sql$'
   text=$(jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"' <<< "$1" 2>/dev/null) || return 1
   grep -qiE 'review|verif' <<< "$text" || return 1
