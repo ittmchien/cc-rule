@@ -43,8 +43,18 @@ dialog_notify() {
   local sound="${DIALOG_SOUND:-Glass}"
   # `if`, not `a || b &`: that form backgrounds the whole list, whose subshell keeps the caller's pipe open.
   if [ "$sound" != none ]; then ( afplay "/System/Library/Sounds/$sound.aiff" ) >/dev/null 2>&1 </dev/null & fi
-  ( osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
-    -e 'end run' -- "$1" "${2:0:150}" ) >/dev/null 2>&1 </dev/null &
+  # terminal-notifier → dialog icon image as the banner thumbnail (macOS can't override the app icon itself).
+  local img="${DIALOG_ICON:-$HOME/.claude/dialog-icon.png}"
+  # Not installed / not allowed in System Settings → Notifications (exit ≠ 0) → osascript banner.
+  # Click → bring the waiting dialog (osascript process) to front (first click: macOS asks Automation access).
+  local args=(-title "$1" -message "${2:0:150}" -group karina-dialog
+    -execute "osascript -e 'tell application \"System Events\" to set frontmost of every process whose name is \"osascript\" to true'")
+  [ -f "$img" ] && args+=(-contentImage "$img")
+  # ~/Applications/Karina.app = terminal-notifier clone with the avatar icon + "Karina" name (banner icon/name).
+  local tn="$HOME/Applications/Karina.app/Contents/MacOS/terminal-notifier"
+  [ -x "$tn" ] || tn=terminal-notifier
+  ( "$tn" "${args[@]}" || osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
+      -e 'end run' -- "$1" "${2:0:150}" ) >/dev/null 2>&1 </dev/null &
   return 0
 }
 

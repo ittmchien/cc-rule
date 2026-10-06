@@ -50,7 +50,18 @@ function runAlert(title, text, accessory, noReturnDefault, labels, onAlert) {
   if (onAlert) onAlert(alert);
   alert.window.setLevel($.NSFloatingWindowLevel);
   alert.layout; // size to the accessory first, then center (a tall NSTabView accessory otherwise lands off-screen)
-  alert.window.center;
+  // Visible on every Space (incl. over full-screen apps), centered on the built-in Retina screen.
+  var win = alert.window;
+  win.setCollectionBehavior($.NSWindowCollectionBehaviorCanJoinAllSpaces | $.NSWindowCollectionBehaviorFullScreenAuxiliary);
+  var scr = null, all = $.NSScreen.screens;
+  for (var s = 0; s < all.count; s++) {
+    if (/Built-in/i.test(ObjC.unwrap(all.objectAtIndex(s).localizedName))) scr = all.objectAtIndex(s);
+  }
+  if (scr) {
+    var vf = scr.visibleFrame, wf = win.frame;
+    win.setFrameOrigin($.NSMakePoint(vf.origin.x + (vf.size.width - wf.size.width) / 2,
+      vf.origin.y + (vf.size.height - wf.size.height) / 2));
+  } else win.center;
   return Number(alert.runModal); // JXA hands back a bridged NSInteger: coerce so === comparisons work
 }
 
