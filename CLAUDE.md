@@ -12,7 +12,7 @@ User question (incl. mid-task) → answer right away, then repeat the answer at 
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: single-select ≤3 options = buttons, 30 s (`ASK_DIALOG_TIMEOUT`), timeout → the "(Recommended)" option, none → chat; >3 options/multiSelect = list, no timeout; any unanswered/no GUI → normal chat UI. Mark "(Recommended)" ONLY on safe/reversible defaults — NEVER on critical/irreversible choices (conflict logic, destructive git, Linear/desc writes, OT type, merge/deploy decisions) so a timeout there falls back to chat.
+Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI); single-select (≤4 options) = buttons, 30 s (`ASK_DIALOG_TIMEOUT`), timeout → the "(Recommended)" option, none → chat; multiSelect = checkbox dialog (`checkbox-dialog.sh`, same timeout, none checked/timeout → chat); any unanswered/no GUI → normal chat UI. Mark "(Recommended)" ONLY on safe/reversible defaults — NEVER on critical/irreversible choices (conflict logic, destructive git, Linear/desc writes, OT type, merge/deploy decisions) so a timeout there falls back to chat.
 
 ## No Fabrication (everything)
 
@@ -85,7 +85,7 @@ User model override → obey. Never swap own main-loop model mid-session — del
 
 ## Subagent Model
 
-Every main-loop Agent spawn → `agent-model-ask.sh` dialog Opus (effort medium) / Sonnet (effort high), 30 s → Sonnet; general agents → `opus-medium`/`sonnet-high`, other types → `model` param. Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus, no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
+Every main-loop Agent spawn → `agent-model-ask.sh` dialog Opus (effort medium) / Sonnet (effort high), 30 s → Sonnet; "Answer in chat" → deny: ask the model in plain text (not AskUserQuestion), re-spawn with `model` + description prefix `[model:user] ` (dialog skipped); general agents → `opus-medium`/`sonnet-high`, other types → `model` param. Risky review/verify (verify, >300 code lines, critical path; `~/company/`) → forced opus, no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
 
 ## Edit Model Routing
 

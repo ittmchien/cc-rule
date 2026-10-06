@@ -1,7 +1,8 @@
 #!/bin/bash
 # PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Risky review → opus;
-# else dialog (AGENT_MODEL_ASK_TIMEOUT, default 30 s → Sonnet) → updatedInput + allow. Fails open.
-# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|timeout> skips the dialog (tests).
+# else dialog (AGENT_MODEL_ASK_TIMEOUT, default 30 s → Sonnet) → updatedInput + allow; "Answer in chat" → deny
+# with re-spawn instructions. Fails open.
+# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|chat|timeout> skips the dialog (tests).
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -11,6 +12,8 @@ is_subagent "$IN" && exit 0
 TOOL_IN=$(jq -c '.tool_input // empty' <<< "$IN") && [ -n "$TOOL_IN" ] || exit 0
 STYPE=$(jq -r '.subagent_type // empty' <<< "$TOOL_IN")
 [ "$STYPE" = fork ] && exit 0
+# The user already chose the model in chat (re-spawn after the "Answer in chat" deny): skip everything.
+case "$(jq -r '.description // empty' <<< "$TOOL_IN")" in "[model:user]"*) exit 0 ;; esac
 
 # updatedInput replaces the ENTIRE input → $1 = jq filter applied to the original, $2 = context.
 emit() {
@@ -37,6 +40,9 @@ else
 fi
 
 case "$ANSWER" in
+  chat)
+    pretool_decision deny 'User wants to pick the model in chat: ask in plain text (NOT AskUserQuestion), then re-spawn the same Agent with `model` set and `description` prefixed `[model:user] `.'
+    exit 0 ;;
   Opus) MODEL=opus; GP_TYPE=opus-medium; CTX="user picked Opus" ;;
   Sonnet) MODEL=sonnet; GP_TYPE=sonnet-high; CTX="user picked Sonnet" ;;
   *) MODEL=sonnet; GP_TYPE=sonnet-high; CTX="no answer in ${TIMEOUT}s → sonnet" ;;

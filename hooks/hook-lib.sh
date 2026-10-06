@@ -34,24 +34,54 @@ pretool_decision() {
     '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}}'
 }
 
-# DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh). $1 title, $2 text, $3 timeout s,
-# $4 default button ("" = none), $5.. buttons (macOS allows max 3). Prints the clicked button, or
-# `timeout` when it gave up; osascript failure (no GUI) → non-zero, nothing printed.
-# All text goes via argv: no AppleScript string escaping.
+# Alert the user before a live macOS dialog: sound (DIALOG_SOUND=<name in /System/Library/Sounds>,
+# default Glass, `none` = off) + Notification Center banner (text cut to 150 chars). DIALOG_NOTIFY=0
+# disables both. Both run fully detached (`( … ) >/dev/null 2>&1 &`) so the caller's captured stdout
+# pipe is never held open. Callers skip this on DRY paths.
+dialog_notify() {
+  [ "${DIALOG_NOTIFY:-1}" = 0 ] && return 0
+  local sound="${DIALOG_SOUND:-Glass}"
+  # `if`, not `a || b &`: that form backgrounds the whole list, whose subshell keeps the caller's pipe open.
+  if [ "$sound" != none ]; then ( afplay "/System/Library/Sounds/$sound.aiff" ) >/dev/null 2>&1 </dev/null & fi
+  ( osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
+    -e 'end run' -- "$1" "${2:0:150}" ) >/dev/null 2>&1 </dev/null &
+  return 0
+}
+
+# DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh) as a JXA NSAlert, so any number of
+# buttons works (display dialog caps at 3). $1 title, $2 text, $3 timeout s, $4 default button
+# ("" = none; gets Return), $5.. option buttons; "Answer in chat" is always appended last.
+# Prints the clicked option, `chat` for the appended button, or `timeout` when it gave up;
+# osascript failure (no GUI) → non-zero, nothing printed. Text goes via argv: no escaping.
+# Timeout = abortModal scheduled in common run-loop modes (default mode never fires during a modal).
 mac_button_dialog() {
-  local title=$1 text=$2 timeout=$3 default=$4
+  local title=$1 text=$2 timeout=$3 default=$4 js
   shift 4
-  osascript \
-    -e 'on run argv' \
-    -e 'set btns to items 5 thru -1 of argv' \
-    -e 'if (item 4 of argv) is "" then' \
-    -e 'set r to display dialog (item 1 of argv) with title (item 2 of argv) buttons btns giving up after (item 3 of argv as integer)' \
-    -e 'else' \
-    -e 'set r to display dialog (item 1 of argv) with title (item 2 of argv) buttons btns default button (item 4 of argv) giving up after (item 3 of argv as integer)' \
-    -e 'end if' \
-    -e 'if gave up of r then return "timeout"' \
-    -e 'return button returned of r' \
-    -e 'end run' -- "$text" "$title" "$timeout" "$default" "$@" 2>/dev/null
+  dialog_notify "$title" "$text"
+  read -r -d '' js <<'EOF'
+ObjC.import('AppKit');
+function run(argv) {
+  var labels = argv.slice(4), def = argv[3];
+  $.NSApplication.sharedApplication;
+  $.NSApp.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+  $.NSApp.activateIgnoringOtherApps(true);
+  var alert = $.NSAlert.alloc.init;
+  alert.setMessageText($(argv[1]));
+  alert.setInformativeText($(argv[0]));
+  labels.forEach(function (l) { alert.addButtonWithTitle($(l)); });
+  // Return key = the default option only (NSAlert gives it to the first button otherwise).
+  labels.forEach(function (l, i) {
+    alert.buttons.objectAtIndex(i).setKeyEquivalent($(l === def && i < labels.length - 1 ? '\r' : ''));
+  });
+  alert.window.setLevel($.NSFloatingWindowLevel);
+  $.NSApp.performSelectorWithObjectAfterDelayInModes('abortModal', $(), parseInt(argv[2], 10),
+    $([$.NSRunLoopCommonModes]));
+  var i = alert.runModal - 1000;
+  if (i < 0 || i >= labels.length) return 'timeout';
+  return i === labels.length - 1 ? 'chat' : labels[i];
+}
+EOF
+  osascript -l JavaScript -e "$js" -- "$text" "$title" "$timeout" "$default" "$@" "Answer in chat" 2>/dev/null
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
