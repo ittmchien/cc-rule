@@ -11,7 +11,9 @@ is_subagent "$IN" && exit 0
 [ "$(jq -r '.tool_name // empty' <<< "$IN")" = Agent ] || exit 0
 TOOL_IN=$(jq -c '.tool_input // empty' <<< "$IN") && [ -n "$TOOL_IN" ] || exit 0
 STYPE=$(jq -r '.subagent_type // empty' <<< "$TOOL_IN")
-[ "$STYPE" = fork ] && exit 0
+# Fixed model, no dialog: fork = parent model; browser-tester / tdd-tester = sonnet frontmatter.
+# tdd-coder: normal slice spawned with model sonnet (skipped below); hard slice → dialog.
+case "$STYPE" in fork | browser-tester | tdd-tester) exit 0 ;; esac
 # The user already chose the model in chat (re-spawn after the "Answer in chat" deny): skip everything.
 case "$(jq -r '.description // empty' <<< "$TOOL_IN")" in "[model:user]"*) exit 0 ;; esac
 
@@ -36,6 +38,10 @@ if REASON=$(review_needs_opus "$IN"); then
   elif [ "$IS_GENERAL" = 1 ]; then emit "del(.model) | .subagent_type = \"opus-$DEFAULT_EFFORT\"" "risky review → opus-$DEFAULT_EFFORT ($REASON)"
   else emit '.model = "opus"' "risky review → opus ($REASON)"; fi
 fi
+
+# Sonnet-default routes (Mid tier, small/mechanical review) spawned as sonnet → no dialog (after the risky-review force).
+[ "$(jq -r '.model // empty' <<< "$TOOL_IN")" = sonnet ] && exit 0
+case "$STYPE" in sonnet-*) exit 0 ;; esac
 
 # Dialog title = task summary (Agent description); text = agent type + first non-empty prompt line (the work summary).
 # jq slices by codepoint (locale-safe for non-ASCII prompts); whitespace collapsed, ends trimmed.

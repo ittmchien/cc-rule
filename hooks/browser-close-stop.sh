@@ -38,6 +38,13 @@ main() {
   in=$(cat)
   is_subagent "$in" && return 0
   has_running_agents "$in" && return 0
+  # User must log in (browser-tester reported LOGIN NEEDED): one-shot keep marker → skip this close.
+  local keep="/tmp/claude-browser-keep-$(jq -r '.session_id // "nosession"' <<< "$in")"
+  if [ -e "$keep" ]; then
+    rm -f "$keep"
+    jq -nc '{systemMessage:"Browser MCP: Chrome kept open for your login (closes at the next turn end)."}'
+    return 0
+  fi
   claude_pid=$(find_claude_pid "$PPID")
   [ -n "$claude_pid" ] || return 0
   pids=$(ps -axo pid=,ppid=,command= | chrome_mains_under "$claude_pid")

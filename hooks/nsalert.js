@@ -130,6 +130,17 @@ function choiceRow(isRadio, label, desc, target) {
   return { view: b, h: t.h + 8 };
 }
 
+// env DIALOG_TOUCH_ON=<label> + DIALOG_TOUCH_FILES=<paths>: picking that label creates the files here, so the click
+// counts even if the calling hook was killed while this orphaned dialog stayed open (usage-gate markers).
+function touchFilesOnPick(label) {
+  var env = $.NSProcessInfo.processInfo.environment;
+  var files = ObjC.unwrap(env.objectForKey('DIALOG_TOUCH_FILES'));
+  if (!files || ObjC.unwrap(env.objectForKey('DIALOG_TOUCH_ON')) !== label) return;
+  files.split(' ').filter(Boolean).forEach(function (p) {
+    $.NSFileManager.defaultManager.createFileAtPathContentsAttributes($(p), $(), $());
+  });
+}
+
 // pairs = [label, desc, label, desc, …]
 function buttons(text, title, def, pairs) {
   var extra = popupFromEnv();
@@ -144,6 +155,7 @@ function buttons(text, title, def, pairs) {
   var rc = runAlert(title, text, stack(rows), true);
   var i = rc - PICK_BASE;
   if (rc === FIRST_BUTTON || i < 0 || i >= labels.length) return 'chat';
+  touchFilesOnPick(labels[i]);
   return extra ? labels[i] + '\t' + ObjC.unwrap(extra.popup.titleOfSelectedItem) : labels[i];
 }
 

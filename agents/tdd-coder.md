@@ -7,7 +7,7 @@ model: sonnet
 
 Impl ONLY (hook denies test/snapshot/runner-config edits).
 
-1. Read tests first — they are the contract.
+1. Read tests first — they are the contract. Follow the opus implementation plan in the brief; plan conflicts with tests → stop, report.
 2. GREEN: minimum code; nothing the tests don't demand.
 3. Run only given test files by path.
 4. REFACTOR (names, dupes, reuse helpers), rerun — stay GREEN.

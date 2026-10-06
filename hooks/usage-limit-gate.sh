@@ -171,7 +171,8 @@ if [ "$MODE" = "prompt" ]; then
   # no GUI / error → fall through to the chat-ask context below.
   DIALOG_MSG=""
   if [ -n "$NEAR_SUMMARY" ] && [ -z "$SUMMARY" ] && ! is_subagent "$IN"; then
-    choice=$(mac_button_dialog "Claude usage $NEAR_TITLE" \
+    # Dialog writes the markers itself on Continue (survives this hook being killed); bash touch = fallback.
+    choice=$(DIALOG_TOUCH_ON=Continue DIALOG_TOUCH_FILES="$NEAR_MARKERS" mac_button_dialog "Claude usage $NEAR_TITLE" \
       "Resets in $NEAR_RESETS. Continue working (quota kept for hotfixes)?" "" \
       "Continue" "Unlock tools until the window resets" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
     # Marker paths have no spaces (/tmp/claude-usage-near-ok-<sid>-<label>-<ts>): word-split is safe.
