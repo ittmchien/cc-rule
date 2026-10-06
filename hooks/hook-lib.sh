@@ -48,12 +48,9 @@ dialog_notify() {
   return 0
 }
 
-# Remote-friendly gate for EVERY dialog: true only when the user is at the Mac = HID idle time
-# < DIALOG_IDLE_MAX s (default 120) AND screen not locked. Away (phone/claude.ai session) → callers take
-# their chat path instead of hanging on an invisible dialog. DIALOG_FORCE=1 bypasses (tests);
-# DIALOG_IDLE_OVERRIDE=<secs> replaces the idle reading (test seam). Idle unreadable → treated as present.
-# ponytail: lock key checked as `CGSSessionScreenIsLocked` + `<true/>` (key absent while unlocked, verified;
-# locked-state output not verified on this Mac) — idle alone already covers a locked, untouched screen.
+# Every dialog: user at the Mac = HID idle < DIALOG_IDLE_MAX s (120) and screen unlocked; away (remote) → chat.
+# Test seams: DIALOG_FORCE=1, DIALOG_IDLE_OVERRIDE=<secs>. Idle unreadable → present.
+# ponytail: locked-state output of CGSSessionScreenIsLocked unverified; idle alone covers an untouched locked screen.
 user_at_mac() {
   [ "${DIALOG_FORCE:-0}" = 1 ] && return 0
   local idle=${DIALOG_IDLE_OVERRIDE:-}

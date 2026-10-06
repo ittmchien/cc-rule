@@ -131,7 +131,7 @@ fi
 
 # HIT = used >= 100. NEAR = 90 <= used < 100 without an OK marker for that window period
 # (keyed per label+resets_at so an OK never carries over to the next window or the other one).
-SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS="" NEAR_TITLE="" NEAR_RESETS="" NEAR_LABELS="" NEAR_MARKER_LIST=()
+SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS="" NEAR_TITLE="" NEAR_RESETS=""
 while read -r label pct reset secs; do
   if [ "$pct" -ge 100 ]; then
     SUMMARY+="$label 100%, resets in $(fmt_reset "$secs"); "
@@ -141,13 +141,11 @@ while read -r label pct reset secs; do
   [ -e "$near_marker" ] && continue
   NEAR_SUMMARY+="$label $pct%, resets in $(fmt_reset "$secs"); "
   NEAR_MARKERS+="$near_marker "
-  NEAR_MARKER_LIST+=("$near_marker")
   NEAR_TITLE+="$label $pct%, "
   NEAR_RESETS+="$label: $(fmt_reset "$secs"), "
-  NEAR_LABELS+="$label/"
 done <<< "$WINDOWS"
 SUMMARY="${SUMMARY%; }" NEAR_SUMMARY="${NEAR_SUMMARY%; }" NEAR_MARKERS="${NEAR_MARKERS% }"
-NEAR_TITLE="${NEAR_TITLE%, }" NEAR_RESETS="${NEAR_RESETS%, }" NEAR_LABELS="${NEAR_LABELS%/}"
+NEAR_TITLE="${NEAR_TITLE%, }" NEAR_RESETS="${NEAR_RESETS%, }"
 REASON=""
 [ -n "$SUMMARY" ] && REASON="Usage limit hit ($SUMMARY) — likely billing extra usage. STOP all work now: tell the user in Vietnamese which limit is hit and when it resets; do NOT continue or downgrade models. Continue only if the user explicitly says so → main loop runs: touch $MARKER"
 NEAR_REASON=""
@@ -173,13 +171,12 @@ if [ "$MODE" = "prompt" ]; then
   # no GUI / error → fall through to the chat-ask context below.
   DIALOG_MSG=""
   if [ -n "$NEAR_SUMMARY" ] && [ -z "$SUMMARY" ] && ! is_subagent "$IN"; then
-    # One window → bare duration; several → "<label>: <duration>" pairs.
-    resets_text="$NEAR_RESETS"
-    [ "${#NEAR_MARKER_LIST[@]}" -eq 1 ] && resets_text="${NEAR_RESETS#*: }"
     choice=$(mac_button_dialog "Claude usage $NEAR_TITLE" \
-      "Resets in $resets_text. Continue working (quota kept for hotfixes)?" "" \
-      "Continue" "Unlock tools for this $NEAR_LABELS window" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
-    if [ "$choice" = Continue ] && touch "${NEAR_MARKER_LIST[@]}" 2>/dev/null; then
+      "Resets in $NEAR_RESETS. Continue working (quota kept for hotfixes)?" "" \
+      "Continue" "Unlock tools until the window resets" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
+    # Marker paths have no spaces (/tmp/claude-usage-near-ok-<sid>-<label>-<ts>): word-split is safe.
+    # shellcheck disable=SC2086
+    if [ "$choice" = Continue ] && touch $NEAR_MARKERS 2>/dev/null; then
       DIALOG_MSG="Usage $NEAR_TITLE: continued via dialog."
       NEAR_SUMMARY="" NEAR_REASON=""
     fi
