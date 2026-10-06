@@ -91,8 +91,8 @@ mac_tabs_dialog() {
   spec=$(jq -c '[.questions[] | {header: (.header // ""), question: .question, multi: (.multiSelect // false),
     default: ([.options[].label | select(contains("(Recommended)"))][0] // ""),
     options: [.options[] | {label: .label, description: ((.description // "") | gsub("\\s+"; " "))}]}]' <<< "$1") || return 1
-  dialog_notify Claude "$(jq -r '.questions[0].question' <<< "$1")"
-  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" tabs Claude "$spec" 2>/dev/null
+  dialog_notify Karina "$(jq -r '.questions[0].question' <<< "$1")"
+  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" tabs Karina "$spec" 2>/dev/null
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
