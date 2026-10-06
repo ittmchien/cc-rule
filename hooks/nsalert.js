@@ -9,7 +9,8 @@
 //   tabs     <title> <json>  json = [{header, question, multi, default, options:[{label, description}]}]
 //            ONE dialog, a tab per question (tab label = header): single → radio rows (default label pre-selected),
 //            multi → checkboxes. Buttons "Submit" (Return) + "Answer in chat". → one answer line per question
-//            (multi joined ", "); exit 3 on chat OR when any question is left unanswered.
+//            (multi joined ", "); Submit with an unanswered tab (single: none picked, multi: none checked) beeps, selects
+//            that tab and re-shows the same dialog (selections kept); exit 3 only on "Answer in chat".
 ObjC.import('AppKit');
 ObjC.import('stdlib');
 
@@ -25,8 +26,9 @@ ObjC.registerSubclass({
 
 // Show a floating alert with one "Answer in chat" button (1000) + optional accessory; returns the modal code
 // (FIRST_BUTTON = chat, or whatever an accessory control passed to stopModalWithCode). `noReturnDefault` drops Return from
-// the chat button so an accessory button can own it.
-function runAlert(title, text, accessory, noReturnDefault, labels) {
+// the chat button so an accessory button can own it. `shouldReshow` (optional): called when the first button is
+// pressed; true → the SAME alert (same accessory views, so selections persist) is shown again.
+function runAlert(title, text, accessory, noReturnDefault, labels, shouldReshow) {
   $.NSApplication.sharedApplication;
   $.NSApp.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   $.NSApp.activateIgnoringOtherApps(true);
@@ -39,7 +41,11 @@ function runAlert(title, text, accessory, noReturnDefault, labels) {
   alert.window.setLevel($.NSFloatingWindowLevel);
   alert.layout; // size to the accessory first, then center (a tall NSTabView accessory otherwise lands off-screen)
   alert.window.center;
-  return Number(alert.runModal); // JXA hands back a bridged NSInteger: coerce so === comparisons work
+  var rc;
+  do {
+    rc = Number(alert.runModal); // JXA hands back a bridged NSInteger: coerce so === comparisons work
+  } while (rc === FIRST_BUTTON && shouldReshow && shouldReshow());
+  return rc;
 }
 
 // Stack views top-down in one CONTENT_W-wide container; rows = [{view, h}] (frames set here).
@@ -193,10 +199,16 @@ function tabs(title, json) {
   var built = questions.map(function (q, i) { return questionTab(q, i, h); });
   var tv = $.NSTabView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W + 40, h + 50));
   built.forEach(function (b) { tv.addTabViewItem(b.item); });
-  if (runAlert(title, '', tv, false, ['Submit', 'Answer in chat']) !== FIRST_BUTTON) $.exit(3);
-  var answers = built.map(function (b) { return b.read(); });
-  if (answers.some(function (a) { return a === ''; })) $.exit(3); // unanswered question → chat
-  return answers.join('\n');
+  // Submit with an unanswered tab: beep, jump to the first unanswered tab and show the dialog again.
+  var reshow = function () {
+    var i = built.findIndex(function (b) { return b.read() === ''; });
+    if (i < 0) return false;
+    $.NSBeep();
+    tv.selectTabViewItemAtIndex(i);
+    return true;
+  };
+  if (runAlert(title, '', tv, false, ['Submit', 'Answer in chat'], reshow) !== FIRST_BUTTON) $.exit(3);
+  return built.map(function (b) { return b.read(); }).join('\n');
 }
 
 function run(argv) {
