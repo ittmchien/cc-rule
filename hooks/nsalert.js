@@ -17,12 +17,15 @@ var CONTENT_W = 520, MAX_H = 420, GAP = 6, FIRST_BUTTON = 1000, PICK_BASE = 2000
 
 // Set by tabs(): re-evaluates the Submit button whenever a radio/checkbox changes.
 var onChoiceChange = function () {};
+// Set by runAlert: centers the alert on the built-in screen.
+var placeWindow = function () {};
 
 // Action target: `pick:` (option buttons) ends the modal with PICK_BASE + button tag;
-// `choiceChanged:` (tab radios/checkboxes) runs onChoiceChange.
+// `choiceChanged:` (tab radios/checkboxes) runs onChoiceChange; `place:` (timer) runs placeWindow.
 ObjC.registerSubclass({
   name: 'NsAlertPick',
   methods: {
+    'place:': { types: ['void', ['id']], implementation: function () { placeWindow(); } },
     'pick:': { types: ['void', ['id']], implementation: function (sender) { $.NSApp.stopModalWithCode(PICK_BASE + Number(sender.tag)); } },
     'choiceChanged:': { types: ['void', ['id']], implementation: function () { onChoiceChange(); } },
   },
@@ -57,11 +60,16 @@ function runAlert(title, text, accessory, noReturnDefault, labels, onAlert) {
   for (var s = 0; s < all.count; s++) {
     if (/Built-in/i.test(ObjC.unwrap(all.objectAtIndex(s).localizedName))) scr = all.objectAtIndex(s);
   }
-  if (scr) {
+  placeWindow = function () {
+    if (!scr) return win.center;
     var vf = scr.visibleFrame, wf = win.frame;
     win.setFrameOrigin($.NSMakePoint(vf.origin.x + (vf.size.width - wf.size.width) / 2,
       vf.origin.y + (vf.size.height - wf.size.height) / 2));
-  } else win.center;
+  };
+  placeWindow();
+  // runModal re-centers on the mouse/key screen (e.g. a secondary monitor) → re-place once the modal loop runs.
+  $.NSRunLoop.currentRunLoop.addTimerForMode($.NSTimer.timerWithTimeIntervalTargetSelectorUserInfoRepeats(
+    0.05, $.NsAlertPick.alloc.init, 'place:', null, false), $.NSRunLoopCommonModes);
   return Number(alert.runModal); // JXA hands back a bridged NSInteger: coerce so === comparisons work
 }
 
