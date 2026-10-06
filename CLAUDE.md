@@ -26,6 +26,8 @@ FRESH DATA ALWAYS: git/Linear reads fetched at use time (`fetch --prune`/`pull`,
 
 Git rules apply ONLY when MAIN checkout under `~/company/` (linked worktrees count wherever live). Elsewhere: default git conventions — no commit gate/auto-merge/auto-review.
 
+Exception (not `~/company/`-scoped): rule repo (cc-rule = `CLAUDE.md` + `hooks/hook-lib.sh` at root) → trim pending diff before EVERY commit (checklist in deny msg); enforced `rule-trim-gate.sh` (one-shot `rule-trim-ok` marker per commit, merge exempt).
+
 ## Merge Never Rebase (all repos)
 
 Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside merge (Merge Branch rule), never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, force-push after rewrite. User asks rebase explicitly THIS message → touch marker from deny msg, run, no re-ask; `rebase --abort|--quit|--continue|--skip` free. Force-push (`-f`/`--force*`/`+refspec`) same gate + marker. Enforced `git-rules-guard.sh` (machine-wide, before `~/company/` filter).

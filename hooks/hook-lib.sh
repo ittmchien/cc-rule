@@ -31,6 +31,12 @@ normalize_cmd() {
 # gate, never skips one.
 is_git_commit() { normalize_cmd "$1" | grep -qE "$GIT_COMMIT_RE"; }
 
+# Rule-repo trim marker path ($1 = sid), shared by rule-trim-gate.sh (checks) and
+# review-mark-clear.sh (clears after a successful commit). RULE_TRIM_MARKER_DIR = test seam.
+rule_trim_marker() {
+  printf '%s/claude-rule-trim-ok-%s' "${RULE_TRIM_MARKER_DIR:-/tmp}" "$1"
+}
+
 # DRY: the one PreToolUse decision JSON. $1 = deny|ask|allow, $2 = reason.
 # Prints only — callers decide whether to exit.
 pretool_decision() {
@@ -228,7 +234,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|dev-port-ok|i18n-ok|review-sonnet-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"

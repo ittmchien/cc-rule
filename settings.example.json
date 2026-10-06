@@ -123,6 +123,12 @@
             "type": "command"
           },
           {
+            "command": "/Users/comchientrung/.claude/hooks/rule-trim-gate.sh",
+            "statusMessage": "Checking rule-repo trim...",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
             "command": "/Users/comchientrung/.claude/hooks/git-rules-guard.sh",
             "statusMessage": "Checking git rules...",
             "timeout": 5,
