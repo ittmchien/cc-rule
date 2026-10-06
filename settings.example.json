@@ -248,6 +248,26 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/agent-model-ask.sh",
+            "timeout": 45
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/ask-dialog.sh",
+            "timeout": 600
+          }
+        ]
       }
     ],
     "SessionStart": [

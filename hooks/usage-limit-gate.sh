@@ -4,8 +4,6 @@
 # Hooks don't receive rate_limits, so read the snapshot cc-statusline writes.
 # Near limit (90 <= pct < 100) also blocks until the user OKs that window period
 # (marker claude-usage-near-ok-<sid>-<label>-<resets_at>), to keep quota for hotfixes.
-# 5h OR 7d >= 70%: Agent spawns must pick sonnet/haiku (opus/empty/fork denied) unless the
-# one-shot marker claude-opus-ok-<sid> is set; HIT/NEAR denies still win.
 # Any window >= 95%: deny ONCE per window period with the auto-resume arm steps; both steps
 # (checkpoint <RESUME_DIR>/<sid>.md, bare usage-resume-wait.sh <sid>) always pass.
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
@@ -80,28 +78,6 @@ if [ "$MODE" = pretool ]; then
   esac
 fi
 
-# Usage Limit sonnet-only rule (5h OR 7d >= 70%): Agent spawn must be cheap (is_cheap_model, incl.
-# sonnet-high); opus/empty/fork denied, opus-ok marker admits ONE opus-medium (kept for any other).
-# Decided in pass(), so HIT/NEAR denies win and never consume the marker. pretool only.
-OPUS_MARK="$MARKER_DIR/claude-opus-ok-$SID"
-OPUS_REASON="" OPUS_USE=0
-if [ "$MODE" = pretool ] && [ "$TOOL" = Agent ]; then
-  OPUS_WIN=$(usage_windows "$SNAP" 70 | awk '{printf "%s%s %s%%", (NR > 1 ? ", " : ""), $1, $2}') # "5h 72%, 7d 74%"
-  if [ -n "$OPUS_WIN" ]; then
-    MODEL=$(printf '%s' "$IN" | jq -r '.tool_input.model // empty' 2>/dev/null)
-    STYPE=$(printf '%s' "$IN" | jq -r '.tool_input.subagent_type // empty' 2>/dev/null)
-    if [ "$STYPE" != fork ] && is_cheap_model "$MODEL" "$STYPE"; then
-      : # cheap spawn
-    elif [ ! -e "$OPUS_MARK" ]; then
-      OPUS_REASON="Usage ≥70% ($OPUS_WIN): subagents sonnet only → re-spawn with subagent_type: \"sonnet-high\" (sonnet, effort high; or model: \"sonnet\"). Task heavy (Implement tier / adversarial review)? ASK the user sonnet vs opus; opus → touch $OPUS_MARK (own call, ONE spawn), then subagent_type: \"opus-medium\" (effort medium, no model param); sonnet → \"sonnet-high\"."
-    elif [ "$STYPE" = opus-medium ]; then
-      OPUS_USE=1
-    else
-      OPUS_REASON="Usage ≥70% ($OPUS_WIN): opus OK'd but only for subagent_type \"opus-medium\" (effort medium) → re-spawn with subagent_type: \"opus-medium\", no model param ($OPUS_MARK kept)."
-    fi
-  fi
-fi
-
 # Auto-resume arm: any window >= 95%, main loop (subagents can't arm and would burn the one deny),
 # no live loop → deny ONCE per window period (asked flag per label+resets_at). pretool only.
 ARM_REASON="" ARM_FLAGS=() ARM_SUMMARY=""
@@ -125,11 +101,9 @@ arm_gate() {
   exit 0
 }
 
-# Every pretool "allow" exit goes through here so the arm + sonnet-only rules still apply.
+# Every pretool "allow" exit goes through here so the auto-resume arm still applies.
 pass() {
   arm_gate
-  [ "$OPUS_USE" = 1 ] && rm -f "$OPUS_MARK"
-  [ -n "$OPUS_REASON" ] && deny "$OPUS_REASON"
   exit 0
 }
 
@@ -147,11 +121,11 @@ if [ "$MODE" = "stop" ]; then
   # session is truly idle — else the agents get denied the moment the main turn ends.
   # Resume loop excluded: it only idles until the reset.
   [ "$(printf '%s' "$IN" | jq -r '[.background_tasks // [] | .[] | select((.command // "") | contains("usage-resume-wait.sh") | not)] | length' 2>/dev/null)" -gt 0 ] 2>/dev/null && exit 0
-  rm -f -- "$MARKER_DIR"/claude-usage-near-ok-"$SID"-* "$MARKER" "$OPUS_MARK" # + sonnet-only rule's opus-ok
+  rm -f -- "$MARKER_DIR"/claude-usage-near-ok-"$SID"-* "$MARKER"
   exit 0
 fi
 
-# Override marker lifts the HIT/NEAR gate (pretool/prompt); arm + sonnet-only rules still apply (pass).
+# Override marker lifts the HIT/NEAR gate (pretool/prompt); the arm still applies (pass).
 [ -e "$MARKER" ] && pass
 
 # HIT = used >= 100. NEAR = 90 <= used < 100 without an OK marker for that window period
@@ -202,7 +176,7 @@ if [ "$MODE" = "prompt" ]; then
   exit 0
 fi
 
-[ -z "$REASON" ] && [ -z "$NEAR_REASON" ] && pass # arm + sonnet-only rules decide the rest
+[ -z "$REASON" ] && [ -z "$NEAR_REASON" ] && pass # the arm decides the rest
 
 # 100% wins: its override marker also lifts the near gate (early exit above). Arm steps first.
 arm_gate "${REASON:-$NEAR_REASON}"

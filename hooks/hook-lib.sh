@@ -34,14 +34,55 @@ pretool_decision() {
     '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:$d,permissionDecisionReason:$r}}'
 }
 
-# DRY: cheap Agent models (usage-limit-gate sonnet-only rule + review-snapshot
-# reviewer-model gate). $1 = tool_input.model, $2 = tool_input.subagent_type (optional).
-# True for a cheap model name, or an EMPTY model with agent sonnet-high (frontmatter
-# sonnet, so the spawn carries no model param). Empty model + any other agent
-# (opus-medium, general-purpose, fork) inherits opus → false.
-is_cheap_model() {
-  case "$1" in sonnet|haiku|claude-sonnet-*|claude-haiku-*) return 0 ;; esac
-  [ -z "${1:-}" ] && [ "${2:-}" = sonnet-high ]
+# DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh). $1 title, $2 text, $3 timeout s,
+# $4 default button ("" = none), $5.. buttons (macOS allows max 3). Prints the clicked button, or
+# `timeout` when it gave up; osascript failure (no GUI) → non-zero, nothing printed.
+# All text goes via argv: no AppleScript string escaping.
+mac_button_dialog() {
+  local title=$1 text=$2 timeout=$3 default=$4
+  shift 4
+  osascript \
+    -e 'on run argv' \
+    -e 'set btns to items 5 thru -1 of argv' \
+    -e 'if (item 4 of argv) is "" then' \
+    -e 'set r to display dialog (item 1 of argv) with title (item 2 of argv) buttons btns giving up after (item 3 of argv as integer)' \
+    -e 'else' \
+    -e 'set r to display dialog (item 1 of argv) with title (item 2 of argv) buttons btns default button (item 4 of argv) giving up after (item 3 of argv as integer)' \
+    -e 'end if' \
+    -e 'if gave up of r then return "timeout"' \
+    -e 'return button returned of r' \
+    -e 'end run' -- "$text" "$title" "$timeout" "$default" "$@" 2>/dev/null
+}
+
+# Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
+# (verify agent, >300 changed code lines, critical-area path), returns 0; else returns 1, prints nothing.
+# Used by agent-model-ask.sh to force opus. Only repos under ~/company (gate-lib IN_SCOPE).
+# ponytail: critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
+# `author.ts` no longer hits `auth`; `authorize`/`oauth` miss — add names when a real critical area slips.
+# ponytail: review/verify detection = /review|verif/i on subagent_type or description.
+review_needs_opus() {
+  local text sid CWD CMD="" reason lines critical
+  local big_diff_lines=300
+  # Segment start + name + segment end/separator (see ponytail above), or any .sql file.
+  local critical_re='(^|/)(auth|payments?|billing|checkout|stripe|migrations?|permissions?|rbac|security|api|schema)(/|\.|-|_|$)|\.sql$'
+  text=$(jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"' <<< "$1" 2>/dev/null) || return 1
+  grep -qiE 'review|verif' <<< "$text" || return 1
+  sid=$(jq -r '.session_id // empty' <<< "$1")
+  CWD=$(jq -r '.cwd // empty' <<< "$1")
+  [ -n "$sid" ] && [ -n "$CWD" ] || return 1
+  . "$(dirname "${BASH_SOURCE[0]}")/gate-lib.sh" # sets REPO_ROOT/IN_SCOPE + pending_code_* from CWD/CMD
+  [ "$IN_SCOPE" -eq 1 ] || return 1
+  if grep -qi verif <<< "$text"; then
+    reason="verify agent"
+  else
+    lines=$(pending_code_lines "$REPO_ROOT")
+    critical=$(pending_code_files "$REPO_ROOT" | grep -iEm1 "$critical_re")
+    if [ "$lines" -gt "$big_diff_lines" ]; then reason="$lines changed code lines"
+    elif [ -n "$critical" ]; then reason="critical path $critical"
+    fi
+  fi
+  [ -n "${reason:-}" ] || return 1
+  printf '%s' "$reason"
 }
 
 # DRY: Usage Limit snapshot reader (usage-limit-gate + usage-resume-wait). $1 = snapshot, $2 = min %.
@@ -108,7 +149,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|dev-port-ok|i18n-ok|opus-ok|review-sonnet-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|dev-port-ok|i18n-ok|review-sonnet-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
