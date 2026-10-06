@@ -36,6 +36,9 @@ function runAlert(title, text, accessory, noReturnDefault, labels, onAlert) {
   $.NSApp.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   $.NSApp.activateIgnoringOtherApps(true);
   var alert = $.NSAlert.alloc.init;
+  // Claude icon (app icon via Finder); missing app → default osascript icon. DIALOG_ICON_APP overrides.
+  var iconApp = ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('DIALOG_ICON_APP')) || '/Applications/Claude.app';
+  if ($.NSFileManager.defaultManager.fileExistsAtPath($(iconApp))) alert.setIcon($.NSWorkspace.sharedWorkspace.iconForFile($(iconApp)));
   alert.setMessageText($(title));
   alert.setInformativeText($(text));
   (labels || ['Answer in chat']).forEach(function (l) { alert.addButtonWithTitle($(l)); });
