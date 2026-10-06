@@ -9,7 +9,7 @@ Trigger: ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — br
 
 `MR_REVIEWER_ID` = `1654143` (@phamduylai; new id: `curl -s gitlab.com/api/v4/users?username=<name>`).
 
-1. `<base>` named → use. Not named → ASK "MR vào đâu?", never auto-default; `release` ONLY on explicit deploy/release ask, never inferred (hotfix included). Target dev → `-test` flow (Hotfix Flow (skill `hotfix-flow`)). Then sync with `<base>` per Merge Branch rule (CLAUDE.md).
+1. `<base>` named → use. Not named → ASK "MR vào đâu?", never auto-default; `release` ONLY on explicit deploy/release ask, never inferred (hotfix included). Target dev → `-test` flow (Hotfix Flow (skill `hotfix-flow`)); in `~/company/` + own changes touch `apps/admin-portal/` → ALSO the admin-portal/dev MR (same skill, auto, second title/desc/link). Then sync with `<base>` per Merge Branch rule (CLAUDE.md).
 2. Own commits only: `git log origin/<base>..HEAD --no-merges --author=chien.tm`; diff their files: `git diff origin/<base>...HEAD -- <files>`.
 2b. MR → dev >50 files → stacked MRs ≤50 each: `<x>-test-N` built on `-(N-1)`, MR `-N` → `-(N-1)` (`-1` → dev), title `(N/total)`; auto-split by related files, no ask. Enforced `mr-size-gate.sh` (push; user OK → one-shot marker).
 3. Review still-unreviewed changes (Code Review rule (CLAUDE.md)). List branch's new `compat:` notes (`git diff origin/<base>...HEAD | grep '^+.*compat:'`) → user decides keep/remove.

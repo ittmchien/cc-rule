@@ -167,6 +167,8 @@ if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push([[:space:]]|$)" &&
     HF_REL=origin/release
     case "$HF_ORIG" in
       hotfix/public-app/*) HF_ORIG="hotfix/${HF_ORIG#hotfix/public-app/}"; HF_REL=origin/public-app/release ;;
+      # admin-portal: only the -test MR targets admin-portal/dev; the orig hotfix still MRs into release
+      hotfix/admin-portal/*) HF_ORIG="hotfix/${HF_ORIG#hotfix/admin-portal/}" ;;
     esac
     printf '%s %s %s\n' "$HF_ORIG" "$HF_REL" "$REPO_ROOT" > "/tmp/claude-hotfix-sync-$SID"
   fi

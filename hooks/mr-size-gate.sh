@@ -48,9 +48,12 @@ fi
 [ "$REV" = HEAD ] || REV="${REV#refs/heads/}"
 [ -z "$NAME" ] && exit 0
 
-# Dev base per Hotfix Flow: public-app branches MR into public-app/dev
+# Dev base per Hotfix Flow: public-app / admin-portal branches MR into <app>/dev
 DEV_BASE=origin/dev
-case "$NAME" in */public-app/*) DEV_BASE=origin/public-app/dev ;; esac
+case "$NAME" in
+  */public-app/*) DEV_BASE=origin/public-app/dev ;;
+  */admin-portal/*) DEV_BASE=origin/admin-portal/dev ;;
+esac
 ref_ok() { g rev-parse --verify -q "$1^{commit}" >/dev/null; }
 
 # Stacked part N>1 compares against part N-1 (remote, else local, else dev);

@@ -118,8 +118,10 @@ review_needs_opus() {
   else
     lines=$(pending_code_lines "$REPO_ROOT")
     critical=$(pending_code_files "$REPO_ROOT" | grep -iEm1 "$critical_re")
-    if [ "$lines" -gt "$big_diff_lines" ]; then reason="$lines changed code lines"
-    elif [ -n "$critical" ]; then reason="critical path $critical"
+    if [ -n "$critical" ]; then reason="critical path $critical"
+    # Size alone forces opus only when Claude is the sole reviewer (Codex unavailable); with Codex → sonnet B.
+    elif [ "$lines" -gt "$big_diff_lines" ] && ! "$(dirname "${BASH_SOURCE[0]}")/codex-review.sh" --check >/dev/null 2>&1; then
+      reason="$lines changed code lines, no Codex"
     fi
   fi
   [ -n "${reason:-}" ] || return 1
