@@ -1,32 +1,66 @@
 // Shared JXA NSAlert for hook dialogs: osascript -l JavaScript nsalert.js <mode> <args...>
-//   buttons  <text> <title> <timeout_s> <default> <label>...  → prints label | chat (last label) | timeout
-//            env DIALOG_POPUP=<default>:<item,item,…> adds a popup (e.g. effort) → prints "<label>\t<popup choice>"
-//   checkbox <title> <prompt> <timeout_s> <item>...           → prints checked items, one per line; exit 3 chat, 4 timeout
+// Dialogs always wait for the user (no timeout). Content is CONTENT_W wide; long text wraps (never truncated).
+//   buttons  <text> <title> <default> <label> <desc> [<label> <desc>]...
+//            one full-width button per option, stacked vertically: bold label + wrapped description;
+//            <default> = label that gets Return ("" = none). The alert's own button is "Answer in chat".
+//            → prints label | chat. env DIALOG_POPUP=<default>:<item,item,…> adds a popup (e.g. effort)
+//            above the buttons → prints "<label>\t<popup choice>"
+//   checkbox <title> <prompt> <item>...           → prints checked items, one per line; exit 3 = chat
+//   tabs     <title> <json>  json = [{header, question, multi, default, options:[{label, description}]}]
+//            ONE dialog, a tab per question (tab label = header): single → radio rows (default label pre-selected),
+//            multi → checkboxes. Buttons "Submit" (Return) + "Answer in chat". → one answer line per question
+//            (multi joined ", "); exit 3 on chat OR when any question is left unanswered.
 ObjC.import('AppKit');
 ObjC.import('stdlib');
 
-// Show a floating alert; returns the NSModalResponse (1000 + button index, other = timed out).
-// Timeout = abortModal scheduled in common run-loop modes (default mode never fires during a modal).
-// `def` (buttons mode only): label that gets Return (NSAlert gives it to the first button otherwise).
-function runAlert(title, text, timeout, labels, accessory, def) {
+var CONTENT_W = 520, MAX_H = 420, GAP = 6, FIRST_BUTTON = 1000, PICK_BASE = 2000;
+
+// Action target for option buttons: ends the modal with PICK_BASE + button tag.
+ObjC.registerSubclass({
+  name: 'NsAlertPick',
+  methods: {
+    'pick:': { types: ['void', ['id']], implementation: function (sender) { $.NSApp.stopModalWithCode(PICK_BASE + Number(sender.tag)); } },
+  },
+});
+
+// Show a floating alert with one "Answer in chat" button (1000) + optional accessory; returns the modal code
+// (FIRST_BUTTON = chat, or whatever an accessory control passed to stopModalWithCode). `noReturnDefault` drops Return from
+// the chat button so an accessory button can own it.
+function runAlert(title, text, accessory, noReturnDefault, labels) {
   $.NSApplication.sharedApplication;
   $.NSApp.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   $.NSApp.activateIgnoringOtherApps(true);
   var alert = $.NSAlert.alloc.init;
   alert.setMessageText($(title));
   alert.setInformativeText($(text));
-  labels.forEach(function (l) { alert.addButtonWithTitle($(l)); });
-  if (def !== undefined) {
-    labels.forEach(function (l, i) {
-      alert.buttons.objectAtIndex(i).setKeyEquivalent($(l === def && i < labels.length - 1 ? '\r' : ''));
-    });
-  }
+  (labels || ['Answer in chat']).forEach(function (l) { alert.addButtonWithTitle($(l)); });
+  if (noReturnDefault) alert.buttons.objectAtIndex(0).setKeyEquivalent($(''));
   if (accessory) alert.setAccessoryView(accessory);
   alert.window.setLevel($.NSFloatingWindowLevel);
-  // timeout 0 = wait for the user (no abort scheduled)
-  if (parseInt(timeout, 10) > 0) $.NSApp.performSelectorWithObjectAfterDelayInModes('abortModal', $(),
-    parseInt(timeout, 10), $([$.NSRunLoopCommonModes]));
-  return alert.runModal;
+  alert.layout; // size to the accessory first, then center (a tall NSTabView accessory otherwise lands off-screen)
+  alert.window.center;
+  return Number(alert.runModal); // JXA hands back a bridged NSInteger: coerce so === comparisons work
+}
+
+// Stack views top-down in one CONTENT_W-wide container; rows = [{view, h}] (frames set here).
+// Scrolls (NSScrollView) when taller than maxH (default MAX_H).
+function stack(rows, maxH) {
+  maxH = maxH || MAX_H;
+  var fullH = rows.reduce(function (sum, r) { return sum + r.h + GAP; }, -GAP);
+  var doc = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W, fullH));
+  var y = fullH; // document view is unflipped: y runs bottom-up
+  rows.forEach(function (r) {
+    y -= r.h;
+    r.view.setFrame($.NSMakeRect(0, y, CONTENT_W, r.h));
+    doc.addSubview(r.view);
+    y -= GAP;
+  });
+  if (fullH <= maxH) return doc;
+  var scroll = $.NSScrollView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W + 20, maxH));
+  scroll.setHasVerticalScroller(true);
+  scroll.setDocumentView(doc);
+  doc.scrollPoint($.NSMakePoint(0, fullH)); // start at the top
+  return scroll;
 }
 
 // Popup accessory ("Effort: [high v]") from DIALOG_POPUP=<default>:<item,item,…>; null when unset/malformed.
@@ -40,46 +74,134 @@ function popupFromEnv() {
   if (items.indexOf(m[1]) >= 0) popup.selectItemWithTitle($(m[1]));
   var label = $.NSTextField.labelWithString($('Effort'));
   label.setFrame($.NSMakeRect(0, 3, 65, 20));
-  var view = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, 200, 28));
+  var view = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W, 28));
   view.addSubview(label);
   view.addSubview(popup);
   return { view: view, popup: popup };
 }
 
-function buttons(text, title, timeout, def, labels) {
+// Bold label + (optional) small wrapped description as one attributed string, left aligned, and the height it
+// needs at width w. Returns {attr, h}.
+function richTitle(label, desc, w) {
+  var para = $.NSMutableParagraphStyle.alloc.init;
+  para.setAlignment($.NSTextAlignmentLeft);
+  para.setLineBreakMode($.NSLineBreakByWordWrapping);
+  // Class-cluster quirk: alloc.initWithString is undefined in JXA, so build via mutableString + attribute ranges.
+  var attr = $.NSMutableAttributedString.alloc.init;
+  var text = desc ? label + '\n' + desc : label;
+  attr.mutableString.appendString($(text));
+  var whole = $.NSMakeRange(0, text.length);
+  attr.addAttributeValueRange($.NSParagraphStyleAttributeName, para, whole);
+  attr.addAttributeValueRange($.NSFontAttributeName, $.NSFont.systemFontOfSize(11), whole);
+  attr.addAttributeValueRange($.NSFontAttributeName, $.NSFont.boldSystemFontOfSize(13), $.NSMakeRange(0, label.length));
+  var h = attr.boundingRectWithSizeOptions($.NSMakeSize(w, 100000), 1).size.height;
+  return { attr: attr, h: Math.ceil(h) };
+}
+
+// Full-width option button (click ends the modal via target `pick:`). Returns {view, h}.
+function optionButton(label, desc, tag, target) {
+  var padX = 14, padY = 12;
+  var t = richTitle(label, desc, CONTENT_W - 2 * padX);
+  var b = $.NSButton.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W, t.h + 2 * padY));
+  b.setBezelStyle($.NSBezelStyleRegularSquare);
+  b.setAlignment($.NSTextAlignmentLeft);
+  b.cell.setWraps(true);
+  b.setAttributedTitle(t.attr);
+  b.setTag(tag);
+  b.setTarget(target);
+  b.setAction('pick:');
+  return { view: b, h: t.h + 2 * padY };
+}
+
+// Radio/checkbox row with the same rich title (tab mode, where a click must not end the modal).
+// Radios sharing a superview form one group. Returns {view, h}.
+function choiceRow(isRadio, label, desc) {
+  var b = isRadio ? $.NSButton.radioButtonWithTitleTargetAction($(label), $(), $())
+    : $.NSButton.checkboxWithTitleTargetAction($(label), $(), $());
+  var t = richTitle(label, desc, CONTENT_W - 28); // 28 = indicator + padding
+  b.setAttributedTitle(t.attr);
+  b.cell.setWraps(true);
+  return { view: b, h: t.h + 8 };
+}
+
+// pairs = [label, desc, label, desc, …]
+function buttons(text, title, def, pairs) {
   var extra = popupFromEnv();
-  var i = runAlert(title, text, timeout, labels, extra && extra.view, def) - 1000;
-  if (i < 0 || i >= labels.length) return 'timeout';
-  if (i === labels.length - 1) return 'chat';
+  var target = $.NsAlertPick.alloc.init;
+  var labels = [], rows = extra ? [{ view: extra.view, h: 28 }] : [];
+  for (var n = 0; n < pairs.length; n += 2) {
+    var row = optionButton(pairs[n], pairs[n + 1], labels.length, target);
+    if (pairs[n] === def) row.view.setKeyEquivalent($('\r'));
+    labels.push(pairs[n]);
+    rows.push(row);
+  }
+  var rc = runAlert(title, text, stack(rows), true);
+  var i = rc - PICK_BASE;
+  if (rc === FIRST_BUTTON || i < 0 || i >= labels.length) return 'chat';
   return extra ? labels[i] + '\t' + ObjC.unwrap(extra.popup.titleOfSelectedItem) : labels[i];
 }
 
-function checkbox(title, prompt, timeout, items) {
-  var rowH = 24, width = 560, maxH = 400;
-  var fullH = items.length * rowH, viewH = Math.min(fullH, maxH);
-  var doc = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, width, fullH));
-  var boxes = items.map(function (item, i) {
+function checkbox(title, prompt, items) {
+  var boxes = items.map(function (item) {
     var b = $.NSButton.checkboxWithTitleTargetAction($(item), $(), $());
-    b.setFrame($.NSMakeRect(0, fullH - (i + 1) * rowH, width, rowH));
-    b.cell.setLineBreakMode($.NSLineBreakByTruncatingTail);
-    doc.addSubview(b);
+    b.cell.setLineBreakMode($.NSLineBreakByWordWrapping); // wrap long items, no truncation
     return b;
   });
-  var accessory = doc;
-  if (fullH > maxH) {
-    accessory = $.NSScrollView.alloc.initWithFrame($.NSMakeRect(0, 0, width + 20, viewH));
-    accessory.setHasVerticalScroller(true);
-    accessory.setDocumentView(doc);
-    doc.scrollPoint($.NSMakePoint(0, fullH)); // document view is unflipped: start at the top
-  }
-  var rc = runAlert(title, prompt, timeout, ['OK', 'Answer in chat'], accessory);
-  if (rc !== 1000) $.exit(rc === 1001 ? 3 : 4);
+  var rows = boxes.map(function (b) {
+    return { view: b, h: Math.ceil(b.cell.cellSizeForBounds($.NSMakeRect(0, 0, CONTENT_W, 100000)).height) + 4 };
+  });
+  var rc = runAlert(title, prompt, stack(rows), false, ['OK', 'Answer in chat']);
+  if (rc !== 1000) $.exit(3);
   return boxes.filter(function (b) { return b.state == 1; })
     .map(function (b) { return ObjC.unwrap(b.title); }).join('\n');
 }
 
+// One tab per question → {item (NSTabViewItem), read() → answer string | ''}. `h` = common content height.
+function questionTab(q, index, h) {
+  var isRadio = !q.multi;
+  var rows = q.options.map(function (o) { return choiceRow(isRadio, o.label, o.description); });
+  var label = $.NSTextField.wrappingLabelWithString($(q.question));
+  var qH = Math.ceil(label.cell.cellSizeForBounds($.NSMakeRect(0, 0, CONTENT_W, 100000)).height);
+  var opts = stack(rows, MAX_H - qH - GAP);
+  var optsH = opts.frame.size.height;
+  var view = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W, h));
+  label.setFrame($.NSMakeRect(0, h - qH, CONTENT_W, qH));
+  opts.setFrame($.NSMakeRect(0, h - qH - GAP - optsH, opts.frame.size.width, optsH));
+  view.addSubview(label);
+  view.addSubview(opts);
+  if (isRadio) {
+    var pre = q.options.findIndex(function (o) { return o.label === q.default; });
+    if (pre >= 0) rows[pre].view.setState(1);
+  }
+  var item = $.NSTabViewItem.alloc.initWithIdentifier($(String(index)));
+  item.setLabel($(q.header || 'Q' + (index + 1)));
+  item.setView(view);
+  return {
+    item: item,
+    height: function () { return qH + GAP + optsH; },
+    read: function () {
+      return q.options.filter(function (o, n) { return rows[n].view.state == 1; })
+        .map(function (o) { return o.label; }).join(', ');
+    },
+  };
+}
+
+function tabs(title, json) {
+  var questions = JSON.parse(json);
+  // First pass measures; second pass builds with the tallest content height so every tab fits.
+  var h = Math.max.apply(null, questions.map(function (q, i) { return questionTab(q, i, 1000).height(); }));
+  var built = questions.map(function (q, i) { return questionTab(q, i, h); });
+  var tv = $.NSTabView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W + 40, h + 50));
+  built.forEach(function (b) { tv.addTabViewItem(b.item); });
+  if (runAlert(title, '', tv, false, ['Submit', 'Answer in chat']) !== FIRST_BUTTON) $.exit(3);
+  var answers = built.map(function (b) { return b.read(); });
+  if (answers.some(function (a) { return a === ''; })) $.exit(3); // unanswered question → chat
+  return answers.join('\n');
+}
+
 function run(argv) {
-  if (argv[0] === 'buttons') return buttons(argv[1], argv[2], argv[3], argv[4], argv.slice(5));
-  if (argv[0] === 'checkbox') return checkbox(argv[1], argv[2], argv[3], argv.slice(4));
+  if (argv[0] === 'buttons') return buttons(argv[1], argv[2], argv[3], argv.slice(4));
+  if (argv[0] === 'tabs') return tabs(argv[1], argv[2]);
+  if (argv[0] === 'checkbox') return checkbox(argv[1], argv[2], argv.slice(3));
   $.exit(1);
 }

@@ -48,21 +48,37 @@ dialog_notify() {
   return 0
 }
 
-# DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh) as a JXA NSAlert, so any number of
-# buttons works (display dialog caps at 3). $1 title, $2 text, $3 timeout s, $4 default button
-# ("" = none; gets Return), $5.. option buttons; "Answer in chat" is always appended last.
-# Prints the clicked option, `chat` for the appended button, or `timeout` when it gave up;
-# osascript failure (no GUI) → non-zero, nothing printed. Text goes via argv: no escaping.
-# Optional popup (effort): set env DIALOG_POPUP=<default>:<item,item,…> → prints "<label>\t<choice>" instead
-# (timeout/chat unchanged). The alert itself lives in nsalert.js (shared with checkbox-dialog.sh).
+# DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh) as a JXA NSAlert: one full-width button per
+# option, stacked vertically (bold label + wrapped description; nothing truncated). $1 title, $2 text,
+# $3 default option label ("" = none; gets Return), $4.. option pairs `<label> <description>` (description may
+# be ""); the alert's own "Answer in chat" button is always added. Always waits for the user.
+# Prints the clicked option label or `chat`; osascript failure (no GUI) → non-zero, nothing printed.
+# Text goes via argv: no escaping. Optional popup (effort): env DIALOG_POPUP=<default>:<item,item,…> → prints
+# "<label>\t<choice>" instead (chat unchanged). The alert itself lives in nsalert.js (shared with checkbox-dialog.sh).
 mac_button_dialog() {
-  local title=$1 text=$2 timeout=$3 default=$4 chat="Answer in chat" l opts=()
-  shift 4
-  # Chat button is appended once: drop a caller-passed copy (avoids a duplicate button).
-  for l in "$@"; do [ "$l" = "$chat" ] || opts+=("$l"); done
+  local title=$1 text=$2 default=$3 chat="Answer in chat" opts=()
+  shift 3
+  # Chat is the alert's own button: drop a caller-passed option pair for it (avoids a duplicate).
+  while [ "$#" -ge 2 ]; do
+    [ "$1" = "$chat" ] || opts+=("$1" "$2")
+    shift 2
+  done
   dialog_notify "$title" "$text"
-  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" buttons "$text" "$title" "$timeout" "$default" \
-    ${opts[@]+"${opts[@]}"} "$chat" 2>/dev/null
+  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" buttons "$text" "$title" "$default" \
+    ${opts[@]+"${opts[@]}"} 2>/dev/null
+}
+
+# DRY: ONE macOS dialog with a tab per AskUserQuestion question (ask-dialog.sh, 2+ questions) via nsalert.js
+# `tabs`. $1 = AskUserQuestion tool_input JSON. Buttons "Submit" + "Answer in chat". Prints one answer line per
+# question, in order (multi-select joined ", "). Non-zero (nothing printed) = chat, a question left unanswered,
+# or no GUI. Always waits for the user.
+mac_tabs_dialog() {
+  local spec
+  spec=$(jq -c '[.questions[] | {header: (.header // ""), question: .question, multi: (.multiSelect // false),
+    default: ([.options[].label | select(contains("(Recommended)"))][0] // ""),
+    options: [.options[] | {label: .label, description: ((.description // "") | gsub("\\s+"; " "))}]}]' <<< "$1") || return 1
+  dialog_notify Claude "$(jq -r '.questions[0].question' <<< "$1")"
+  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" tabs Claude "$spec" 2>/dev/null
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason

@@ -1,8 +1,8 @@
 #!/bin/bash
 # PreToolUse (Agent, main loop): model + effort per spawn — CLAUDE.md "Subagent Model". Risky review → opus;
-# else dialog (model buttons + effort popup for general types; AGENT_MODEL_ASK_TIMEOUT, default 30 s →
+# else dialog (model buttons + effort popup for general types; always waits; osascript failure/no GUI →
 # sonnet-high) → updatedInput + allow; "Answer in chat" → deny with re-spawn instructions. Fails open.
-# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|Opus:xhigh|chat|timeout> skips the dialog (tests; effort default high).
+# AGENT_MODEL_ASK_DRY=<Opus|Sonnet|Opus:xhigh|chat> skips the dialog (tests; effort default high).
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -37,15 +37,19 @@ if REASON=$(review_needs_opus "$IN"); then
   else emit '.model = "opus"' "risky review → opus ($REASON)"; fi
 fi
 
-TIMEOUT="${AGENT_MODEL_ASK_TIMEOUT:-30}"
-case "$TIMEOUT" in '' | *[!0-9]*) TIMEOUT=30 ;; esac
-TEXT="${STYPE:-general-purpose}: $(jq -r '.description // empty' <<< "$TOOL_IN" | tr '\n' ' ' | cut -c1-200)"
+# Dialog title = task summary (Agent description); text = agent type + first non-empty prompt line (the work summary).
+# jq slices by codepoint (locale-safe for non-ASCII prompts); whitespace collapsed, ends trimmed.
+TITLE=$(jq -r '(.description // "") | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "")' <<< "$TOOL_IN")
+[ -n "$TITLE" ] || TITLE="Subagent model"
+SUMMARY=$(jq -r '[(.prompt // "") | split("\n")[] | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "") | select(. != "")][0] // ""
+  | if length > 300 then .[0:300] + "…" else . end' <<< "$TOOL_IN")
+TEXT="${STYPE:-general-purpose}"$'\n'"$SUMMARY"
 if [ -n "${AGENT_MODEL_ASK_DRY:-}" ]; then
   ANSWER=$(tr ':' '\t' <<< "$AGENT_MODEL_ASK_DRY")
 else
-  # Popup answer = "<model><TAB><effort>"; no GUI / Esc → timeout → Sonnet.
+  # Popup answer = "<model><TAB><effort>"; osascript failure / no GUI → no-gui → Sonnet.
   if [ "$IS_GENERAL" = 1 ]; then export DIALOG_POPUP="$DEFAULT_EFFORT:$EFFORTS"; else unset DIALOG_POPUP; fi
-  ANSWER=$(mac_button_dialog "Subagent model" "$TEXT" "$TIMEOUT" Sonnet Opus Sonnet) || ANSWER=timeout
+  ANSWER=$(mac_button_dialog "$TITLE" "$TEXT" Sonnet Opus "" Sonnet "") || ANSWER=no-gui
 fi
 
 # "<model>[<TAB><effort>]" → choice + effort (missing/unknown effort → default).
@@ -58,7 +62,7 @@ case "$CHOICE" in
     exit 0 ;;
   Opus) MODEL=opus; CTX="user picked Opus" ;;
   Sonnet) MODEL=sonnet; CTX="user picked Sonnet" ;;
-  *) MODEL=sonnet; EFFORT=$DEFAULT_EFFORT; CTX="no answer in ${TIMEOUT}s → sonnet" ;;
+  *) MODEL=sonnet; EFFORT=$DEFAULT_EFFORT; CTX="no GUI → sonnet-high" ;;
 esac
 if [ "$IS_GENERAL" = 1 ]; then
   emit "del(.model) | .subagent_type = \"$MODEL-$EFFORT\"" "$CTX, effort $EFFORT ($MODEL-$EFFORT)"

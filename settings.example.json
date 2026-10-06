@@ -255,7 +255,7 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/agent-model-ask.sh",
-            "timeout": 45
+            "timeout": 600
           }
         ]
       },

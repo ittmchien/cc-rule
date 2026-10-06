@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse (AskUserQuestion, main loop): answer via macOS dialogs — CLAUDE.md "AskUserQuestion Dialog".
 # All answered → allow + updatedInput(+answers); any unanswered/error/no GUI → no output = chat UI (never partial).
-# ASK_DIALOG_DRY=<ans1|ans2…> (each timeout|fallback|label[,label]) skips dialogs (tests).
+# Dialogs always wait for the user; 2+ questions = one tabbed dialog. ASK_DIALOG_DRY=<ans1|ans2…> (each fallback|chat|label[,label]) skips dialogs (tests).
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -12,9 +12,11 @@ TOOL_IN=$(jq -c '.tool_input // empty' <<< "$IN") && [ -n "$TOOL_IN" ] || exit 0
 COUNT=$(jq -r '.questions | length' <<< "$TOOL_IN") || exit 0
 case "$COUNT" in '' | 0 | *[!0-9]*) exit 0 ;; esac
 
-TIMEOUT="${ASK_DIALOG_TIMEOUT:-30}"
-case "$TIMEOUT" in '' | *[!0-9]*) TIMEOUT=30 ;; esac
-DRY=$(printf '%s' "${ASK_DIALOG_DRY:-}" | tr '|' '\n')
+# PRESET = one answer line per question when answers are known up front: DRY seam, or ONE tabbed dialog for 2+ questions.
+PRESET=$(printf '%s' "${ASK_DIALOG_DRY:-}" | tr '|' '\n')
+if [ -z "${ASK_DIALOG_DRY:-}" ] && [ "$COUNT" -ge 2 ]; then
+  PRESET=$(mac_tabs_dialog "$TOOL_IN") || exit 0
+fi
 ANSWERS='{}'
 SUMMARY=''
 
@@ -26,35 +28,30 @@ while [ "$i" -lt "$COUNT" ]; do
   TITLE=$(jq -r '.header // empty | if . == "" then "Claude" else . end' <<< "$Q")
   IS_MULTI=$(jq -r '.multiSelect // false' <<< "$Q")
   RECOMMENDED=$(jq -r '[.options[].label | select(contains("(Recommended)"))][0] // empty' <<< "$Q")
+  # Option pairs for the dialogs: label, description (newlines flattened), one per line.
+  PAIRS=()
+  while IFS= read -r LABEL && IFS= read -r DESC; do PAIRS+=("$LABEL" "$DESC"); done \
+    < <(jq -r '.options[] | .label, ((.description // "") | gsub("\\s+"; " "))' <<< "$Q")
+  [ "${#PAIRS[@]}" -gt 0 ] || exit 0
   LABELS=()
-  while IFS= read -r LABEL; do LABELS+=("$LABEL"); done < <(jq -r '.options[].label' <<< "$Q")
-  [ "${#LABELS[@]}" -gt 0 ] || exit 0
+  for ((n = 0; n < ${#PAIRS[@]}; n += 2)); do LABELS+=("${PAIRS[n]}"); done
 
-  if [ -n "${ASK_DIALOG_DRY:-}" ]; then
-    ANSWER=$(printf '%s\n' "$DRY" | sed -n "$((i + 1))p" | sed 's/ *, */, /g')
+  if [ -n "$PRESET" ]; then
+    ANSWER=$(printf '%s\n' "$PRESET" | sed -n "$((i + 1))p" | sed 's/ *, */, /g')
   elif [ "$IS_MULTI" != true ]; then
-    # Single-select (≤4 options + "Answer in chat" button); chat → fallback below.
-    BODY=$(jq -r '.question + "\n\n" + ([.options[] | .label + (if (.description // "") != "" then " — " + .description else "" end)] | join("\n"))' <<< "$Q")
-    # Timeout only when a "(Recommended)" default exists; else 0 = wait for the user.
-    ANSWER=$(mac_button_dialog "$TITLE" "$BODY" "$([ -n "$RECOMMENDED" ] && echo "$TIMEOUT" || echo 0)" "$RECOMMENDED" "${LABELS[@]}") || exit 0
+    # Single-select: one stacked button per option (label + description); "(Recommended)" only sets the Return-key default.
+    ANSWER=$(mac_button_dialog "$TITLE" "$QUESTION" "$RECOMMENDED" "${PAIRS[@]}") || exit 0
   else
-    # Checkbox dialog; docs: multi-select answers join labels with commas. Chat/timeout/error → rc≠0 → chat;
+    # Checkbox dialog; docs: multi-select answers join labels with commas. Chat/error → rc≠0 → chat;
     # none checked → empty multi answer is ambiguous → chat.
-    PICKED=$("$(dirname "$0")/checkbox-dialog.sh" "$TITLE" "$QUESTION" 0 "${LABELS[@]}") || exit 0 # no default → wait
+    PICKED=$("$(dirname "$0")/checkbox-dialog.sh" "$TITLE" "$QUESTION" "${LABELS[@]}") || exit 0
     ANSWER=$(printf '%s\n' "$PICKED" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')
   fi
 
-  NOTE=''
-  if [ "$ANSWER" = timeout ]; then
-    # Timeout is only valid for the button dialog, and only with a safe default.
-    { [ "$IS_MULTI" != true ] && [ -n "$RECOMMENDED" ]; } || exit 0
-    ANSWER=$RECOMMENDED
-    NOTE=' (timeout → Recommended)'
-  fi
   case "$ANSWER" in '' | fallback | chat) exit 0 ;; esac
 
   ANSWERS=$(jq -c --arg q "$QUESTION" --arg a "$ANSWER" '. + {($q): $a}' <<< "$ANSWERS") || exit 0
-  SUMMARY="${SUMMARY:+$SUMMARY; }$QUESTION → $ANSWER$NOTE"
+  SUMMARY="${SUMMARY:+$SUMMARY; }$QUESTION → $ANSWER"
   i=$((i + 1))
 done
 
