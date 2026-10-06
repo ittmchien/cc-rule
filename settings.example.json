@@ -87,7 +87,7 @@
         "hooks": [
           {
             "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh",
-            "timeout": 5,
+            "timeout": 600,
             "type": "command"
           }
         ],

@@ -139,6 +139,28 @@ usage_windows() {
     | "\(.[0]) \(.[1].used_percentage | floor) \(.[1].resets_at | floor) \(.[1].resets_at - $now | floor)"' "$1" 2>/dev/null
 }
 
+# DRY: near-ok marker path per window period (usage-limit-gate + usage_tools_blocked).
+# $1 = sid, $2 = label, $3 = resets_at. Marker dir: USAGE_LIMIT_MARKER_DIR (test seam), default /tmp.
+usage_near_ok_marker() {
+  printf '%s/claude-usage-near-ok-%s-%s-%s' "${USAGE_LIMIT_MARKER_DIR:-/tmp}" "$1" "$2" "$3"
+}
+
+# True when the usage gate currently denies every tool for session $1: no override marker AND a window
+# is >=100%, or in [90,100) without its near-ok marker. Used by usage-limit-gate (limit_ended_turn)
+# and hotfix-sync-gate (Stop yields while the model cannot act). No/bad snapshot → false (gate fails open).
+# Env seams: USAGE_LIMIT_SNAPSHOT, USAGE_LIMIT_MARKER_DIR.
+usage_tools_blocked() {
+  local sid=$1 snap="${USAGE_LIMIT_SNAPSHOT:-$USAGE_SNAP_DEFAULT}" label pct reset secs
+  [ -r "$snap" ] || return 1
+  [ -e "${USAGE_LIMIT_MARKER_DIR:-/tmp}/claude-usage-override-$sid" ] && return 1
+  while read -r label pct reset secs; do
+    [ -n "$label" ] || continue
+    [ "$pct" -ge 100 ] && return 0
+    [ -e "$(usage_near_ok_marker "$sid" "$label" "$reset")" ] || return 0
+  done <<< "$(usage_windows "$snap" 90)"
+  return 1
+}
+
 # Usage Limit auto-resume: per-session checkpoint <sid>.md + loop pid <sid>.pid.
 RESUME_DIR="${USAGE_RESUME_DIR:-$HOME/.claude/state/resume}"
 # Prints the live resume-loop pid of session $1, else false. Cmdline must be OUR loop for that

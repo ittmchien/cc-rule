@@ -43,7 +43,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 ## Usage Limit
 
 `usage-limit-gate.sh` (5h/7d, not reset):
-- ≥90% → chat warning once/window + tools denied. Dialog at prompt submit (Continue/Pause; Continue → hook touches near-ok markers, gate lifts; the dialog writes them itself, survives a killed hook). Pause/chat/no GUI/user away from Mac → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
+- ≥90% → chat warning once/window + tools denied. Dialog at prompt submit AND on the first denied tool mid-turn (once per window period per session; Continue/Pause; Continue → hook touches near-ok markers, gate lifts, that tool passes; the dialog writes them itself, survives a killed hook; pretool hook needs timeout 600). ≥100% stays chat-only. Pause/chat/no GUI/user away from Mac → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
 - ≥100% (extra usage, wins) → STOP, tell limit + reset. Continue → `touch /tmp/claude-usage-override-<sid>`.
 - Stop while ≥90% → session's markers deleted → decide again next prompt. Background work (subagents/shells) still running → markers kept till session idle, so OK'd agents aren't denied mid-task.
 - Any window ≥95% → arm auto-resume (main loop): Write checkpoint `~/.claude/state/resume/<sid>.md` (task, done so far, next steps, repo/branch/files) → Bash `run_in_background: true`, no timeout, command alone: `~/.claude/hooks/usage-resume-wait.sh <sid>` (60s wall-clock ticks; wakes at latest ≥95% window reset + `RESUME_BUFFER_SEC`). Both steps pass every usage deny. Enforced `usage-limit-gate.sh` (no live loop → deny once per window period, exact paths).
@@ -210,7 +210,7 @@ Before ANY git work sync: `fetch --prune`; behind → `pull`; unpushed → push 
 
 Trigger "tạo hotfix"/"hotfix <ticket>", "MR public-app dev", "MR admin-portal dev", or MR target dev (`-test` flow) → load skill `hotfix-flow` (Skill tool) FIRST and follow it exactly (auto-adds the admin-portal/dev MR when changes touch `apps/admin-portal/`).
 
-After `-test` flow, back on `hotfix/*` → AUTO merge release ref + push before finishing. Enforced `hotfix-sync-gate.sh` (Stop block names ref, steps, skip).
+After `-test` flow, back on `hotfix/*` → AUTO merge release ref + push before finishing. Enforced `hotfix-sync-gate.sh` (Stop block names ref, steps, skip; yields with a systemMessage, marker kept, while the usage gate blocks all tools — else Stop deadlocks).
 Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push, checkout back. `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt; `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold line.
 
 ## MR Title & Description (user creates MR manually)

@@ -5,6 +5,8 @@
 # Near limit (90 <= pct < 100) also blocks until the user OKs that window period
 # (marker claude-usage-near-ok-<sid>-<label>-<resets_at>), to keep quota for hotfixes.
 # Prompt mode shows a Continue/Pause macOS dialog for NEAR (never HIT); Continue touches the markers.
+# Pretool shows the same dialog once per window period on the first denied tool (NEAR crossed mid-turn);
+# Continue → markers written and that tool is allowed. Needs a long hook timeout (settings: 600, not 5).
 # Any window >= 95%: deny ONCE per window period with the auto-resume arm steps; both steps
 # (checkpoint <RESUME_DIR>/<sid>.md, bare usage-resume-wait.sh <sid>) always pass.
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
@@ -29,20 +31,11 @@ MARKER="$MARKER_DIR/claude-usage-override-$SID"
 CKPT="$RESUME_DIR/$SID.md"
 
 fmt_reset() { printf '%dh %dm' $(($1 / 3600)) $(($1 % 3600 / 60)); }
-# DRY: near-ok marker path per window period. $1 = label, $2 = resets_at (NEAR gate + Stop cancel).
-near_ok_marker() { printf '%s/claude-usage-near-ok-%s-%s-%s' "$MARKER_DIR" "$SID" "$1" "$2"; }
-# True when the limit (not a normal finish) ended the turn: no override marker AND a window is
-# >=100%, or in [90,100) without its near-ok marker (the NEAR gate blocked every tool → user paused).
-limit_ended_turn() {
-  [ -e "$MARKER" ] && return 1
-  local label pct reset secs
-  while read -r label pct reset secs; do
-    [ -n "$label" ] || continue
-    [ "$pct" -ge 100 ] && return 0
-    [ -e "$(near_ok_marker "$label" "$reset")" ] || return 0
-  done <<< "$(usage_windows "$SNAP" 90)"
-  return 1
-}
+# Near-ok marker path per window period. $1 = label, $2 = resets_at (NEAR gate + Stop cancel).
+near_ok_marker() { usage_near_ok_marker "$SID" "$1" "$2"; } # DRY: shared with hotfix-sync-gate via hook-lib
+# True when the limit (not a normal finish) ended the turn: the gate blocks every tool (>=100%, or
+# [90,100) without its near-ok marker → user paused). Same check hotfix-sync-gate yields on.
+limit_ended_turn() { usage_tools_blocked "$SID"; }
 # Exactly "<real hook path> <sid>" (~, $HOME or the expanded home); nothing chained, no other dir.
 is_resume_launch() {
   local c="${1#"${1%%[![:space:]]*}"}" p rest
@@ -131,7 +124,7 @@ fi
 
 # HIT = used >= 100. NEAR = 90 <= used < 100 without an OK marker for that window period
 # (keyed per label+resets_at so an OK never carries over to the next window or the other one).
-SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS="" NEAR_TITLE="" NEAR_RESETS=""
+SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS="" NEAR_TITLE="" NEAR_RESETS="" NEAR_KEY=""
 while read -r label pct reset secs; do
   if [ "$pct" -ge 100 ]; then
     SUMMARY+="$label 100%, resets in $(fmt_reset "$secs"); "
@@ -143,9 +136,26 @@ while read -r label pct reset secs; do
   NEAR_MARKERS+="$near_marker "
   NEAR_TITLE+="$label $pct%, "
   NEAR_RESETS+="$label: $(fmt_reset "$secs"), "
+  NEAR_KEY+="$label-${reset}_"
 done <<< "$WINDOWS"
 SUMMARY="${SUMMARY%; }" NEAR_SUMMARY="${NEAR_SUMMARY%; }" NEAR_MARKERS="${NEAR_MARKERS% }"
-NEAR_TITLE="${NEAR_TITLE%, }" NEAR_RESETS="${NEAR_RESETS%, }"
+NEAR_TITLE="${NEAR_TITLE%, }" NEAR_RESETS="${NEAR_RESETS%, }" NEAR_KEY="${NEAR_KEY%_}"
+# Once-per-window-period flag: the NEAR dialog already ran for this session (prompt or pretool), so a
+# Pause doesn't re-pop it on every denied tool call. Keyed by the NEAR windows (label + resets_at).
+NEAR_DIALOG_FLAG="$RESUME_DIR/$SID.dialog-$NEAR_KEY"
+
+# DRY: NEAR Continue/Pause dialog for prompt + pretool. The dialog writes the markers itself on Continue
+# (survives this hook being killed); the bash touch is the fallback. Returns 0 only when Continue was
+# chosen and the markers exist. Pause / chat / no GUI / user away / error → non-zero (caller keeps the deny).
+# Marker paths have no spaces (<dir>/claude-usage-near-ok-<sid>-<label>-<ts>): word-split is safe.
+near_dialog() {
+  local choice
+  choice=$(DIALOG_TOUCH_ON=Continue DIALOG_TOUCH_FILES="$NEAR_MARKERS" mac_button_dialog "Claude usage $NEAR_TITLE" \
+    "Resets in $NEAR_RESETS. Continue working (quota kept for hotfixes)?" "" \
+    "Continue" "Unlock tools until the window resets" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
+  # shellcheck disable=SC2086
+  [ "$choice" = Continue ] && touch $NEAR_MARKERS 2>/dev/null
+}
 REASON=""
 [ -n "$SUMMARY" ] && REASON="Usage limit hit ($SUMMARY) — likely billing extra usage. STOP all work now: tell the user in Vietnamese which limit is hit and when it resets; do NOT continue or downgrade models. Continue only if the user explicitly says so → main loop runs: touch $MARKER"
 NEAR_REASON=""
@@ -168,16 +178,12 @@ if [ "$MODE" = "prompt" ]; then
   fi
   # NEAR dialog (main loop, no HIT): Continue touches the near-ok markers itself, so the gate lifts
   # without a model round-trip (every tool incl. AskUserQuestion is denied while NEAR). Pause / chat /
-  # no GUI / error → fall through to the chat-ask context below.
+  # no GUI / error → fall through to the chat-ask context below. Always shown per prompt; the flag only
+  # stops the pretool path re-asking right after (same window period).
   DIALOG_MSG=""
   if [ -n "$NEAR_SUMMARY" ] && [ -z "$SUMMARY" ] && ! is_subagent "$IN"; then
-    # Dialog writes the markers itself on Continue (survives this hook being killed); bash touch = fallback.
-    choice=$(DIALOG_TOUCH_ON=Continue DIALOG_TOUCH_FILES="$NEAR_MARKERS" mac_button_dialog "Claude usage $NEAR_TITLE" \
-      "Resets in $NEAR_RESETS. Continue working (quota kept for hotfixes)?" "" \
-      "Continue" "Unlock tools until the window resets" "Pause" "Stay blocked; ask in chat" 2>/dev/null) || choice=""
-    # Marker paths have no spaces (/tmp/claude-usage-near-ok-<sid>-<label>-<ts>): word-split is safe.
-    # shellcheck disable=SC2086
-    if [ "$choice" = Continue ] && touch $NEAR_MARKERS 2>/dev/null; then
+    mkdir -p "$RESUME_DIR" 2>/dev/null && touch "$NEAR_DIALOG_FLAG" 2>/dev/null
+    if near_dialog; then
       DIALOG_MSG="Usage $NEAR_TITLE: continued via dialog."
       NEAR_SUMMARY="" NEAR_REASON=""
     fi
@@ -198,6 +204,15 @@ if [ "$MODE" = "prompt" ]; then
 fi
 
 [ -z "$REASON" ] && [ -z "$NEAR_REASON" ] && pass # the arm decides the rest
+
+# Mid-turn NEAR (crossed 90% during a turn, so no prompt dialog): same Continue/Pause dialog on the first
+# denied tool, main loop only, ONCE per window period per session (atomic noclobber flag → parallel tool
+# calls / a Pause don't re-pop it). Continue → markers written, tool allowed now. HIT stays chat-only.
+if [ -n "$NEAR_SUMMARY" ] && [ -z "$SUMMARY" ] && ! is_subagent "$IN" && mkdir -p "$RESUME_DIR" 2>/dev/null; then
+  find "$RESUME_DIR" -name '*.dialog-*' -mtime +8 -delete 2>/dev/null # old periods, like *.asked-*
+  # shellcheck disable=SC2015
+  ( set -C; : > "$NEAR_DIALOG_FLAG" ) 2>/dev/null && near_dialog && pass
+fi
 
 # 100% wins: its override marker also lifts the near gate (early exit above). Arm steps first.
 arm_gate "${REASON:-$NEAR_REASON}"
