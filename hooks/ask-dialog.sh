@@ -35,11 +35,12 @@ while [ "$i" -lt "$COUNT" ]; do
   elif [ "$IS_MULTI" != true ]; then
     # Single-select (≤4 options + "Answer in chat" button); chat → fallback below.
     BODY=$(jq -r '.question + "\n\n" + ([.options[] | .label + (if (.description // "") != "" then " — " + .description else "" end)] | join("\n"))' <<< "$Q")
-    ANSWER=$(mac_button_dialog "$TITLE" "$BODY" "$TIMEOUT" "$RECOMMENDED" "${LABELS[@]}") || exit 0
+    # Timeout only when a "(Recommended)" default exists; else 0 = wait for the user.
+    ANSWER=$(mac_button_dialog "$TITLE" "$BODY" "$([ -n "$RECOMMENDED" ] && echo "$TIMEOUT" || echo 0)" "$RECOMMENDED" "${LABELS[@]}") || exit 0
   else
     # Checkbox dialog; docs: multi-select answers join labels with commas. Chat/timeout/error → rc≠0 → chat;
     # none checked → empty multi answer is ambiguous → chat.
-    PICKED=$("$(dirname "$0")/checkbox-dialog.sh" "$TITLE" "$QUESTION" "$TIMEOUT" "${LABELS[@]}") || exit 0
+    PICKED=$("$(dirname "$0")/checkbox-dialog.sh" "$TITLE" "$QUESTION" 0 "${LABELS[@]}") || exit 0 # no default → wait
     ANSWER=$(printf '%s\n' "$PICKED" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')
   fi
 

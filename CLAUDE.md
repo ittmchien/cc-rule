@@ -12,7 +12,7 @@ User question (incl. mid-task) → answer right away, then repeat the answer at 
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI); single-select (≤4 options) = buttons, 30 s (`ASK_DIALOG_TIMEOUT`), timeout → the "(Recommended)" option, none → chat; multiSelect = checkbox dialog (`checkbox-dialog.sh`, same timeout, none checked/timeout → chat); any unanswered/no GUI → normal chat UI. Mark "(Recommended)" ONLY on safe/reversible defaults — NEVER on critical/irreversible choices (conflict logic, destructive git, Linear/desc writes, OT type, merge/deploy decisions) so a timeout there falls back to chat.
+Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI); single-select (≤4 options) = buttons; ONLY a dialog with a "(Recommended)" option times out (30 s, `ASK_DIALOG_TIMEOUT` → picks it), all others wait for the user; multiSelect = checkbox dialog (`checkbox-dialog.sh`, waits; none checked → chat); unanswered/no GUI → normal chat UI. Mark "(Recommended)" ONLY on safe/reversible defaults — NEVER on critical/irreversible choices (conflict logic, destructive git, Linear/desc writes, OT type, merge/deploy decisions), so those always wait for me.
 
 ## No Fabrication (everything)
 

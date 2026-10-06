@@ -23,8 +23,9 @@ function runAlert(title, text, timeout, labels, accessory, def) {
   }
   if (accessory) alert.setAccessoryView(accessory);
   alert.window.setLevel($.NSFloatingWindowLevel);
-  $.NSApp.performSelectorWithObjectAfterDelayInModes('abortModal', $(), parseInt(timeout, 10),
-    $([$.NSRunLoopCommonModes]));
+  // timeout 0 = wait for the user (no abort scheduled)
+  if (parseInt(timeout, 10) > 0) $.NSApp.performSelectorWithObjectAfterDelayInModes('abortModal', $(),
+    parseInt(timeout, 10), $([$.NSRunLoopCommonModes]));
   return alert.runModal;
 }
 
