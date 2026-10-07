@@ -196,13 +196,17 @@ if printf '%s' "$CMD" | grep -qE "${GIT_SUB}stash([[:space:]]|$)"; then
 fi
 
 # Deploy Prod ownership gate: merge into `deploy/*` only branches carrying >=1 of
-# MY non-merge commits outside origin/release (others' sub-issues are never mine
-# to ship). Syncing release itself is fine; unresolvable ref / no origin/release /
-# no git user.name -> fail open (git errors on its own). One-shot marker = user
-# confirmed the merge. Linear-activity half of the rule stays with the skill.
-# ponytail: quote-blanked match, so a merge wrapped in typecheck-queue.sh is not seen.
+# MY first-parent non-merge commits outside origin/release (others' sub-issues are
+# never mine to ship; --first-parent so a branch that merged someone's work plus my
+# commit on the second parent does not pass). Syncing release (or any ref with nothing
+# outside origin/release) is fine; unresolvable ref / no origin/release / no git
+# user.email -> fail open (git errors on its own). One-shot marker = user confirmed
+# the merge. Linear-activity half of the rule stays with the skill.
+# ponytail: guardrail for own mistakes, not a security boundary. Quote-blanked text
+# match, so known blind spots: merge wrapped in typecheck-queue.sh, `git pull <remote>
+# <branch>`, unexpanded $VAR refs, subshell `(git merge x)`, multi-line heredoc messages.
 DM_MARK="/tmp/claude-deploy-merge-ok-$SID"
-DM_USER=$(git -C "$REPO_ROOT" config user.name 2>/dev/null)
+DM_USER=$(git -C "$REPO_ROOT" config user.email 2>/dev/null)
 if [[ "$BRANCH" == deploy/* ]] && [ -n "$DM_USER" ] &&
    git -C "$REPO_ROOT" rev-parse --verify --quiet origin/release >/dev/null; then
   DM_BAD=""
@@ -215,11 +219,14 @@ if [[ "$BRANCH" == deploy/* ]] && [ -n "$DM_USER" ] &&
       [ -z "$DM_ARG" ] && continue
       if [ "$DM_SKIP_VALUE" -eq 1 ]; then DM_SKIP_VALUE=0; continue; fi
       case "$DM_ARG" in
-        -m|--message|-F|--file|-s|--strategy|-X|--strategy-option) DM_SKIP_VALUE=1 ;;
+        -m|--message|-F|--file|-s|--strategy|-X|--strategy-option|--into-name) DM_SKIP_VALUE=1 ;;
         -*|release|origin/release) ;;
         *)
           git -C "$REPO_ROOT" rev-parse --verify --quiet "$DM_ARG^{commit}" >/dev/null || continue
-          [ -n "$(git -C "$REPO_ROOT" log "origin/release..$DM_ARG" --no-merges --author="$DM_USER" -1 --format=%h 2>/dev/null)" ] ||
+          # Nothing outside origin/release (release sync via any spelling) -> allowed.
+          [ -z "$(git -C "$REPO_ROOT" log "origin/release..$DM_ARG" --no-merges -1 --format=%h 2>/dev/null)" ] && continue
+          # Exact author email match (--author is a regex).
+          [ -n "$(git -C "$REPO_ROOT" log "origin/release..$DM_ARG" --first-parent --no-merges --format=%ae 2>/dev/null | grep -Fx "$DM_USER")" ] ||
             DM_BAD="$DM_BAD $DM_ARG"
           ;;
       esac

@@ -40,9 +40,12 @@ case "$NAME" in deploy/*) ;; *) exit 0 ;; esac
 
 # Merged DP IDs, minus the deploy ticket's own ID(s) from the branch name.
 # Range origin/release..origin/<branch>: only merges not yet on prod — a fresh deploy
-# branch cut from release must not list the previous deploy's merges.
+# branch cut from release must not list the previous deploy's merges. No origin/release
+# in this repo -> plain origin/<branch> (old behavior).
 OWN=$(printf '%s' "$NAME" | grep -oiE 'dp-[0-9]+' | tr '[:lower:]' '[:upper:]')
-IDS=$(git -C "$TARGET_DIR" log "origin/release..origin/$NAME" --merges --author=chien.tm --since=24.hours --format=%s 2>/dev/null |
+RANGE="origin/$NAME"
+git -C "$TARGET_DIR" rev-parse --verify --quiet origin/release >/dev/null && RANGE="origin/release..origin/$NAME"
+IDS=$(git -C "$TARGET_DIR" log "$RANGE" --merges --author=chien.tm --since=24.hours --format=%s 2>/dev/null |
   grep -oiE 'dp-[0-9]+' | tr '[:lower:]' '[:upper:]' | sort -u | grep -vxF "${OWN:-__none__}")
 [ -z "$IDS" ] && exit 0
 
