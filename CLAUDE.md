@@ -213,7 +213,7 @@ Before ANY git work sync: `fetch --prune`; behind → `pull`; unpushed → push 
 
 ## Hotfix Flow
 
-Trigger "tạo hotfix"/"hotfix <ticket>", "MR public-app dev", "MR admin-portal dev", or MR target dev (`-test` flow) → load skill `hotfix-flow` (Skill tool) FIRST and follow it exactly (auto-adds the admin-portal/dev MR when changes touch `apps/admin-portal/`).
+Trigger "tạo hotfix"/"hotfix <ticket>", "MR public-app dev", "MR admin-portal dev", or MR target dev (`-test` flow) → load skill `hotfix-flow` (Skill tool) FIRST and follow it exactly (auto-adds the admin-portal/dev MR when changes affect admin-portal, incl. its workspace deps).
 
 After `-test` flow, back on `hotfix/*` → AUTO merge release ref + push before finishing. Enforced `hotfix-sync-gate.sh` (Stop block names ref, steps, skip; yields with a systemMessage, marker kept, while the usage gate blocks all tools — else Stop deadlocks).
 Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push, checkout back. `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt; `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold line.
