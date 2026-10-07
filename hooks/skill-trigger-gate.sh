@@ -13,7 +13,9 @@ export LC_ALL=en_US.UTF-8 # UTF-8 so -i folds Vietnamese capitals (CHUẨN BỊ)
 # every regex must match, a leading `!` = must NOT match.
 # ponytail: substring regexes — prose like "an MR dev" or "code review rule" is a false positive (skip marker);
 # NFD-typed Vietnamese (decomposed diacritics) misses the literals; add words per real miss.
-TRIGGERS='daily-report :: daily report
+TRIGGERS='commit-flow :: \b(commit|push)\b|(^|[[:space:]])đẩy([[:space:]]|$) :: !push notification
+merge-branch :: \bpull [a-z0-9]|\bfix conflict|\bconflict [a-z0-9] :: !pull request
+daily-report :: daily report
 deploy-prod :: \b(chuẩn bị|deploy) :: \b(prod|release) :: !chuẩn bị mr
 hotfix-flow :: tạo hotfix|\bhotfix dp-[0-9]+|\bmr (public-app|admin-portal) dev\b
 mr-prep :: chuẩn bị mr|viết mr|\bmr (dev|release|main|master|uat|staging|deploy/[^ ]+)([^a-z0-9]|$)|^[[:space:]]*mr [a-z0-9._]*[/_0-9.-][a-z0-9/_.-]* :: !\bmr (public-app|admin-portal) dev\b

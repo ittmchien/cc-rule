@@ -1,0 +1,21 @@
+---
+name: commit-flow
+description: Code Review Before Commit/Push procedure from global CLAUDE.md (yarn install ∥ cleanup pass, Codex review + Claude reviewer on risky diffs, fix → re-review loop, scope = own changes, trivial-diff skip, commit-gate / review-snapshot markers). Trigger - user asks commit/push ("commit", "push", "commit push", "đẩy"), or another rule/skill needs a pre-commit review (mr-prep step 3, hotfix-flow). Use before any commit/push the user asked for.
+---
+
+# Code Review Before Commit/Push
+
+Order: install ∥ cleanup → review → fix → re-review → loop until pass → commit → push.
+
+- `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
+- Cleanup PARALLEL with install: one message = install (queue wrapper, `run_in_background`) + Agent description `[cleanup] <summary>` (model per Subagent Model (CLAUDE.md)); disjoint writes. Pending diff ≤100 code lines → main does the sweep inline (no agent), `touch` done marker from deny msg. Review starts after BOTH finish. Sweep WHOLE pending diff (staged+unstaged+untracked, this task's files, no merged-in `<base>` hunks) for leftovers: dead/unreachable code, unused imports/vars/params/exports, abandoned-approach helpers, commented-out code, debug leftovers, duplicated logic vs existing helper, obsolete TODOs, redundant conditions/wrappers. Remove them, behavior kept (Code Quality backward-compat), report `file:line` each; risky/behavior-changing → list, never touch. Skipped where review is skipped. Enforced `review-snapshot.sh`: `[cleanup]` spawn records marker; review start with pending code, no marker → deny (one-shot skip marker in deny msg, user-OK only). Marker lives till commit (re-reviews need no 2nd cleanup), cleared by `review-mark-clear.sh`.
+- Review pending diff (staged+unstaged+untracked) per Reviewer bullet; findings = third-party → verify each vs code; fixes stay Claude (Edit Model Routing (CLAUDE.md)). Critical → fix. Nit → worth it (MR Review Feedback 3 (CLAUDE.md)) → fix; else list + why. Then: fix risky/logic → re-review AUTO; else self-touch rereview-ok marker + continue (no ask), one line why non-risky. User-sent review → skill `mr-review-feedback`.
+- Reviewer = Codex: `~/.claude/hooks/codex-review.sh <mode> --wait --scope working-tree [focus]`, Bash `run_in_background` (network-bound, NOT heavy queue; Codex quota), read output when notified. Model = newest `gpt-*codex` from provider `/models` (fail → config model); effort = config (`high`). Plugin Stop review gate OFF. Risky = logic/state/async/multi-file, >300 code lines, critical area (auth/payment/API contract/migration/security).
+  - (A) every diff → Codex: small/mechanical (UI/text/i18n/style/config/rename) → `review` only; risky → `adversarial-review` + focus (user's own changes + critical concerns); merge resolutions → `adversarial-review`, focus = resolved files.
+  - (B) risky → ALSO Claude reviewer in parallel, same message (`/code-review` / review agent: `model: "sonnet"`; critical path/verify → `opus` forced by `agent-model-ask.sh`; Codex unavailable → >300 code lines also forced `opus`). Main merges A+B: dedup, verify, fix. Re-review: Codex; B only if fix risky.
+  - Codex unavailable (`--check` / exit 3 → one line "Codex not installed → Claude reviewer") or failed (other non-zero → report) → Claude reviewer alone (small → `sonnet`, risky → `[opus] ` reviewer).
+  - Enforced `review-snapshot.sh` (snapshot on codex-review.sh / Skill / review Agent); reviewer model forced per Subagent Model.
+- Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (skill `merge-branch` 6).
+- Trivial diff (typo/comment/format/config) → say skipped + why, commit.
+- Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
+- Review start → hook snapshots pending code diff; commit with code changed after it denied until re-review (new snapshot) or `claude-rereview-ok` marker (non-risky fixes). Enforced `review-snapshot.sh` + `commit-gates.sh`.

@@ -30,7 +30,7 @@ Exception (not `~/company/`-scoped): rule repo (cc-rule = `CLAUDE.md` + `hooks/h
 
 ## Merge Never Rebase (all repos)
 
-Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside merge (Merge Branch rule), never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, force-push after rewrite. User asks rebase explicitly THIS message → touch marker from deny msg, run, no re-ask; `rebase --abort|--quit|--continue|--skip` free. Force-push (`-f`/`--force*`/`+refspec`) same gate + marker. Enforced `git-rules-guard.sh` (machine-wide, before `~/company/` filter).
+Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside merge (skill `merge-branch`), never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, force-push after rewrite. User asks rebase explicitly THIS message → touch marker from deny msg, run, no re-ask; `rebase --abort|--quit|--continue|--skip` free. Force-push (`-f`/`--force*`/`+refspec`) same gate + marker. Enforced `git-rules-guard.sh` (machine-wide, before `~/company/` filter).
 
 ## Old Project Reference (diaflow only)
 
@@ -46,12 +46,8 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 ## Usage Limit
 
-`usage-limit-gate.sh` (5h/7d, not reset):
-- ≥90% → chat warning once/window + tools denied. Dialog at prompt submit AND on the first denied tool mid-turn (Continue/Pause; Continue lifts the gate for that window). Pause/chat/no GUI/user away from Mac → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
-- ≥100% (extra usage, wins) → STOP, tell limit + reset. Continue → `touch /tmp/claude-usage-override-<sid>`.
-- Stop while ≥90% → session's markers deleted → decide again next prompt. Background work (subagents/shells) still running → markers kept till session idle, so OK'd agents aren't denied mid-task.
-- Any window ≥95% → arm auto-resume (main loop): Write checkpoint `~/.claude/state/resume/<sid>.md` (task, done so far, next steps, repo/branch/files) → Bash `run_in_background: true`, no timeout, command alone: `~/.claude/hooks/usage-resume-wait.sh <sid>` (60s wall-clock ticks; wakes at latest ≥95% window reset + `RESUME_BUFFER_SEC`). Both steps pass every usage deny. Enforced `usage-limit-gate.sh` (no live loop → deny once per window period, exact paths).
-- Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line. Normal Stop with the loop alive → hook kills it + drops checkpoint (nothing to do).
+`usage-limit-gate.sh` (5h/7d) owns it — every deny carries the exact step + marker path; follow it verbatim. ≥90% → ASK continue (VN) unless the dialog answered; ≥100% → STOP, tell limit + reset, continue only on explicit OK; any window ≥95% → arm auto-resume (checkpoint + background `usage-resume-wait.sh`; both pass every usage deny).
+Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line.
 
 ## Spawned Process Cleanup
 
@@ -62,7 +58,7 @@ Start mine: port = project's configured one (vite `port` / dev script `-p`|`--po
 
 ## Browser MCP
 
-ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, seeded from the logged-in profile (clones + cookie merge handled by `bin/browser-mcp.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). diaflow `apps/admin-portal` → browse `http://127.0.0.1:<port>`, never `localhost`/`*.localhost`/`[::1]` (host-only `diaflow_session`/`diaflow_ws` shared with Next admin on `localhost` → logs user out); enforced `browser-domain-gate.sh`. Close my tabs when done. Turn end (Stop, no subagent/workflow running) → `browser-close-stop.sh` closes this session's Chrome by pid (auto-relaunches on next call); agent reports `LOGIN NEEDED` → main `touch /tmp/claude-browser-keep-<sid>` (one-shot: that Stop keeps Chrome open) + ask me to log in. Browser repro/re-test/screenshot → `browser-tester` agent (sonnet high) (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop). Enforced `browser-delegate-gate.sh`.
+ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile handled by `bin/browser-mcp.sh`). Domains: localhost + `admin-dev|portal-dev.diaflow.io`, else ASK; diaflow `apps/admin-portal` → `http://127.0.0.1:<port>` only (host-only cookies shared with Next admin on `localhost` → logs user out) — both enforced `browser-domain-gate.sh`. Browser repro/re-test/screenshot → `browser-tester` agent (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop; enforced `browser-delegate-gate.sh`). Agent reports `LOGIN NEEDED` → `touch /tmp/claude-browser-keep-<sid>` (that Stop keeps Chrome open) + ask me to log in. Stop closes the session's Chrome (`browser-close-stop.sh`).
 
 ## Search/Check Tool Priority
 
@@ -74,29 +70,28 @@ Auto-route; no inline work where dedicated agent fits better.
 
 | Task | Route |
 |---|---|
-| Explore / locate code | `Explore` / `cavecrew-investigator` |
-| Small edit (1-2 files) | per Edit Model Routing (Mid → `cavecrew-builder` / `sonnet` agent) |
-| Review diff / PR / file | diff/branch → `codex-review.sh` (Code Review rule); file → `cavecrew-reviewer` |
-| Plan feature | `superpowers:brainstorming` → `Plan` |
-| Big multi-file feature | `Plan` → Implement agent (Edit Model Routing) |
-| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing |
+| Locate code | one symbol/caller → codegraph/CBM MCP direct, no agent; call chain / "how X works" → `Explore` (has MCP); plain text locate → `cavecrew-investigator` (no MCP, compressed output) |
+| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs test/lint → `sonnet-high`) |
+| Review diff / PR / file | diff/branch → `codex-review.sh` (skill `commit-flow`); file → `cavecrew-reviewer` |
+| Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
+| Big multi-file feature | plan (as above) → agent per Edit Model Routing |
+| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → fresh `[opus] ` agent, clean context |
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 
-User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`.
+User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`. Task needs much of this conversation → `fork` (shares main cache) over a long brief. Models: sonnet + opus only (no haiku).
 Skill triggers ("load skill X FIRST" sections) → enforced `skill-trigger-gate.sh`: matched user prompt (harness notifications ignored) → all tools denied except Skill(X)/ToolSearch/AskUserQuestion until loaded; words only mentioned → skip marker from deny msg (one-shot).
 
 ## Subagent Model
 
-No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent spawn to `sonnet-high` (general types; grid agent `<model>-<effort>` in `agents/`, effort low|medium|high|xhigh|max) or `model: sonnet` (specialized: Explore, cavecrew-*…); spawns already sonnet (Mid edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder`) untouched. User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-high` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[cleanup] ` (cleanup pass) / `[opus] ` (rule-named opus steps only), no skip. `fork`/`browser-tester` untouched; Workflow → Workflow table.
+No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent spawn to `sonnet-high` (general types; grid agent `<model>-<effort>` in `agents/`, effort low|medium|high|xhigh|max) or `model: sonnet` (specialized: Explore, cavecrew-*…); spawns already sonnet (small spec-only edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder`) untouched. Mechanical spawn (clear-spec text edit, run commands, gather data) → spawn `sonnet-medium` explicitly (hook passes `sonnet-*`). User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-high` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only), `Plan` agent or doc/spec/plan in description (doc/spec/plan work = opus), no skip; `[cleanup] ` → opus only when pending diff >300 code lines or critical path, else sonnet. `fork`/`browser-tester` untouched; Workflow → Workflow table.
 
 ## Edit Model Routing
 
-Before edit, assess tier at `opus`+ (main loop below opus → spawn `[opus] ` agent to classify). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
-Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references, then grep-confirm — graph can miss callers); breaks callers → widen scope, re-tier.
-- Light (typo/text/comment/format/config/rename/1-line) → inline; `touch` marker per edit (path in deny message).
-- Mid (small feature, 1-2 file logic) → `sonnet-high` agent; scope grows → Implement tier.
-- Implement (multi-file, nontrivial-fix, architecture) / Ambiguous → agent, model per Subagent Model.
+Before edit, main loop picks the path itself (no classify agent). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) and `.md` (doc/spec/plan = opus = main writes inline; Completion Check still re-verifies) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
+Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references, then grep-confirm — graph can miss callers); breaks callers → widen scope, re-assess.
+- Code known (exact change decided, no more reading to confirm; any size) → inline; `touch` marker per edit (path in deny message). Cheaper: delegating re-pays the same code in the prompt + agent context load.
+- Spec/plan only (still needs reading/exploring/drafting) → agent: small (1-2 file logic) → `sonnet-high`; multi-file/nontrivial/architecture/ambiguous → model per Subagent Model.
 
 Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
 
@@ -138,40 +133,17 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 
 ## Code Review Before Commit/Push
 
-Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install ∥ cleanup → review → fix → re-review → loop until pass → commit → push.
+Trigger ONLY user asks commit/push ("commit"/"push"/"đẩy"), or a rule/skill needs a pre-commit review → load skill `commit-flow` (Skill tool) FIRST and follow it exactly. Enforced `skill-trigger-gate.sh`.
 
-- `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
-- Cleanup PARALLEL with install: one message = install (queue wrapper, `run_in_background`) + Agent description `[cleanup] <summary>` (forced opus); disjoint writes. Review starts after BOTH finish. Agent sweeps WHOLE pending diff (staged+unstaged+untracked, this task's files, no merged-in `<base>` hunks) for leftovers: dead/unreachable code, unused imports/vars/params/exports, abandoned-approach helpers, commented-out code, debug leftovers, duplicated logic vs existing helper, obsolete TODOs, redundant conditions/wrappers. Removes them, behavior kept (Code Quality backward-compat), reports `file:line` each; risky/behavior-changing → lists, never touches. Skipped where review is skipped. Enforced `review-snapshot.sh`: `[cleanup]` spawn records marker; review start with pending code, no marker → deny (one-shot skip marker in deny msg, user-OK only). Marker lives till commit (re-reviews need no 2nd cleanup), cleared by `review-mark-clear.sh`.
-- Review pending diff (staged+unstaged+untracked) per Reviewer bullet; findings = third-party → verify each vs code; fixes stay Claude (Edit Model Routing). Critical → fix. Nit → worth it (MR Review Feedback 3) → fix; else list + why. Then: fix risky/logic → re-review AUTO; else self-touch rereview-ok marker + continue (no ask), one line why non-risky. User-sent review → MR Review Feedback.
+Always-on (not trigger-bound):
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
 - Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
-- Reviewer = Codex: `~/.claude/hooks/codex-review.sh <mode> --wait --scope working-tree [focus]`, Bash `run_in_background` (network-bound, NOT heavy queue; Codex quota), read output when notified. Model = newest `gpt-*codex` from provider `/models` (fail → config model); effort = config (`high`). Plugin Stop review gate OFF. Risky = logic/state/async/multi-file, >300 code lines, critical area (auth/payment/API contract/migration/security).
-  - (A) every diff → Codex: small/mechanical (UI/text/i18n/style/config/rename) → `review` only; risky → `adversarial-review` + focus (user's own changes + critical concerns); merge resolutions → `adversarial-review`, focus = resolved files.
-  - (B) risky → ALSO Claude reviewer in parallel, same message (`/code-review` / review agent: `model: "sonnet"`; critical path/verify → `opus` forced by `agent-model-ask.sh`; Codex unavailable → >300 code lines also forced `opus`). Main merges A+B: dedup, verify, fix. Re-review: Codex; B only if fix risky.
-  - Codex unavailable (`--check` / exit 3 → one line "Codex not installed → Claude reviewer") or failed (other non-zero → report) → Claude reviewer alone (small → `sonnet`, risky → `[opus] ` reviewer).
-  - Enforced `review-snapshot.sh` (snapshot on codex-review.sh / Skill / review Agent); reviewer model forced per Subagent Model.
-- Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
-- Trivial diff (typo/comment/format/config) → say skipped + why, commit.
-- Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
-- Review start → hook snapshots pending code diff; commit with code changed after it denied until re-review (new snapshot) or `claude-rereview-ok` marker (non-risky fixes). Enforced `review-snapshot.sh` + `commit-gates.sh`.
 - Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`) → subagent stops, first report line `BLOCKED: <marker> — <why>`; main Stop blocked till handled (`subagent-blocked-gate.sh`): legit → touch + resume, else ASK; Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks (hook denies whole compound).
 - NEVER chain `git add`+`git commit` nor `git commit`+`git push` (`&&`/`;`/heredoc) — else incomplete commit pushed; wrapped commit → `git add` own call BEFORE wrapper. Enforced `git-rules-guard.sh` (deny msg = separate-call order).
 
 ## Merge Branch into Current Branch
 
-Trigger: ONLY "pull <branch>" / "fix conflict" / "conflict <branch>" (e.g. "pull dev", "conflict feature-x"), MR-prep step 1, or another rule invoking it (Sync Release, Hotfix Flow, Deploy step 5). Never after ordinary commit+push.
-
-1. `<branch>` named → use. Not named → ASK, never guess.
-2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
-3. Direction ALWAYS `<branch>` → current. NEVER merge/push current into `<branch>`.
-4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies anyway. Sync trigger → Sync Release Into Branch.
-5. Clean merge → push, report. Merge brought `yarn.lock`/`package.json` changes → `yarn install` (queue) before next typecheck/review/commit.
-6. Conflicts: READ both sides, pick more correct logic or combine — never blind-"ours".
-   - Touches logic user just added → STOP, show both sides + recommendation, wait.
-   - Critical (auth/security/permissions, payment, API contracts/schemas, DB migrations, env/deploy config, deleting someone's logic, semantic conflicts) → STOP, ask.
-   - Else (format/imports, lockfiles, version bumps, i18n, comments, harmless overlaps) → resolve, commit, push.
-   - Kept-ours resolutions enter review scope; commit gate enforces review before merge commit.
-   - Merge changes `yarn.lock`/`package.json` → install + conflict commit in ONE queue slot. Enforced `heavy-queue-guard.sh`.
+Trigger ONLY "pull <branch>" / "fix conflict" / "conflict <branch>", or a rule/skill invoking it (mr-prep 1, sync-release, hotfix-flow, deploy-prod 5) → load skill `merge-branch` (Skill tool) FIRST and follow it exactly. Never after ordinary commit+push.
 
 ## Sync Release Into Branch
 
@@ -265,6 +237,6 @@ Workflow scripts: model per stage, no session-model inherit. Effort ALWAYS `high
 
 | Stage | model |
 |---|---|
-| Mechanical (extract/transform/dedup/label) | `haiku` |
+| Mechanical (extract/transform/dedup/label) | `sonnet` |
 | Content (drafting, finding, single-dimension review) | `sonnet` |
 | Hard (adversarial verify, judge, synthesis; verify agents; Claude review agents per Code Review risk rule) | `opus` |
