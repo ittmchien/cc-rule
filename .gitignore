@@ -1,3 +1,5 @@
 hooks/state/
 hooks/.typecheck-lock/
 *.bak
+# Third-party rule kept local only (not user-authored)
+rules/context7.md
