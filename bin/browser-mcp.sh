@@ -5,11 +5,8 @@
 # display. Master held by another chat on the same repo → throwaway APFS clone.
 set -euo pipefail
 SEED_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-devtools"
-PROFILE_ROOT="$HOME/.cache/browser-mcp"
-CLONE_ROOT="$HOME/.cache/browser-mcp-clones"
-
-# A Chrome is already running on this user-data-dir
-dir_busy() { pgrep -f -- "--user-data-dir=$1( |$)" >/dev/null; }
+# PROFILE_ROOT, CLONE_ROOT, dir_busy, clone_master, cookie_sync (shared with browser-close-stop.sh)
+. "$(dirname "$0")/../hooks/browser-cookie-sync.sh"
 
 # Repo name of $PWD: main checkout for linked worktrees, toplevel otherwise
 # (submodule layout), plain dir name outside git
@@ -43,16 +40,18 @@ clone_profile() {
   name_profile "$2" "$NAME"
 }
 
-# Prune clones whose owning claude process is gone
+# Prune clones whose owning claude process is gone; merge their cookies into master
+# first — master/clone Chrome still running → keep the clone for a later run
 mkdir -p "$PROFILE_ROOT" "$CLONE_ROOT"
 for d in "$CLONE_ROOT"/*-*; do
   [ -d "$d" ] || continue
-  kill -0 "${d##*-}" 2>/dev/null || rm -rf "$d"
+  kill -0 "${d##*-}" 2>/dev/null && continue
+  cookie_sync "$d" "$(clone_master "$d")" && rm -rf "$d"
 done
 
 # Pick PROFILE: repo master when free (logins persist), else clone at
 # $CLONE_ROOT/<repo>-<owning claude pid>.
-# ponytail: clones are throwaway — logins made in a clone don't persist to master.
+# ponytail: clone logins reach master only via cookie_sync (cookies, no deletions/localStorage).
 # Busy check runs at MCP startup, not first use → two chats on one repo starting
 # while master is free both pick it (second Chrome fails at first use).
 NAME=$(repo_name)
@@ -63,6 +62,10 @@ fi
 if dir_busy "$MASTER"; then
   PROFILE="$CLONE_ROOT/$NAME-$PPID"; clone_profile "$MASTER" "$PROFILE"
 else
+  # Master free: first pull in logins from this repo's idle clones (live chats' too)
+  for d in "$CLONE_ROOT/$NAME"-*; do
+    [ -d "$d" ] && [ "$(clone_master "$d")" = "$MASTER" ] && { cookie_sync "$d" "$MASTER" || true; }
+  done
   PROFILE="$MASTER"; name_profile "$MASTER" "$NAME"
 fi
 

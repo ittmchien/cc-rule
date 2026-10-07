@@ -6,6 +6,7 @@
 # ponytail: claude pid = nearest `claude` ancestor of $PPID (12 hops); none → no-op.
 set -u
 . "$(dirname "$0")/hook-lib.sh" || exit 0
+. "$(dirname "$0")/browser-cookie-sync.sh" || exit 0
 
 # Reads a `ps -axo pid=,ppid=,command=` snapshot on stdin; $1 = root pid.
 # Prints pids of Chrome main processes anywhere below root (one pass, ancestor walk per match).
@@ -33,8 +34,29 @@ find_claude_pid() {
   done
 }
 
+# Clone profile dir of Chrome pid $1 (its --user-data-dir under CLONE_ROOT); empty otherwise.
+# Read BEFORE the SIGTERM — the process may be gone right after.
+# ponytail: user-data-dir parsed up to the first space (profile paths have none).
+clone_dir_of() {
+  local dir
+  dir=$(ps -o command= -p "$1" 2>/dev/null | sed -n 's/.*--user-data-dir=\([^ ]*\).*/\1/p')
+  case "$dir" in "$CLONE_ROOT"/*) echo "$dir" ;; esac
+}
+
+# Clone logins → master: wait (≤3s; hook timeout is 5s) for each closed clone dir ($@) to lose
+# its Chrome so cookies are flushed, then merge into its master. Still running / master busy →
+# left pending; browser-mcp.sh retries at prune / next start.
+sync_closed_clones() {
+  local dir i
+  for dir in "$@"; do
+    if [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ]; then echo "dry-run: would sync $dir → $(clone_master "$dir")"; continue; fi
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do dir_busy "$dir" || break; sleep 0.2; done
+    cookie_sync "$dir" "$(clone_master "$dir")" || true
+  done
+}
+
 main() {
-  local in claude_pid pids pid killed=""
+  local in claude_pid pids pid killed="" clones=""
   in=$(cat)
   is_subagent "$in" && return 0
   has_running_agents "$in" && return 0
@@ -50,11 +72,14 @@ main() {
   pids=$(ps -axo pid=,ppid=,command= | chrome_mains_under "$claude_pid")
   [ -n "$pids" ] || return 0
   for pid in $pids; do
+    clones="$clones $(clone_dir_of "$pid")"
     if [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ]; then killed="$killed $pid"
     else kill -TERM "$pid" 2>/dev/null && killed="$killed $pid"; fi
   done
   [ -n "$killed" ] || return 0
-  [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ] && { echo "dry-run: would kill${killed}"; return 0; }
+  [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ] && echo "dry-run: would kill${killed}"
+  sync_closed_clones $clones
+  [ "${BROWSER_CLOSE_DRY_RUN:-}" = 1 ] && return 0
   jq -nc --arg m "Browser MCP: closed this session's Chrome (pid${killed# }) — reopens on next devtools call." '{systemMessage:$m}'
 }
 
