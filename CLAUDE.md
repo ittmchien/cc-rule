@@ -232,6 +232,8 @@ Trigger "chuẩn bị"/"deploy" + prod/release → load skill `deploy-prod` (Ski
 
 Always-on: ANY merge+push into `deploy/*` (incl. re-merge after fix, outside a skill run) → move each merged ticket to `In Progress Prod` (fresh `get_issue`; skip IPP/Prod/Done). Enforced `deploy-push-status-remind.sh` (PostToolUse reminder).
 
+Merge into `deploy/*` only own tickets (my Linear activity AND ≥1 own non-merge commit on the branch outside origin/release); others' sub-issues never merged/status-moved. Enforced `git-rules-guard.sh`.
+
 ## Daily Report
 
 Trigger "daily report" → load skill `daily-report` (Skill tool) FIRST and follow it exactly.

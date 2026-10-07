@@ -2,7 +2,7 @@
 # PostToolUse (Bash), main loop, Deploy Prod always-on rule: successful `git push` of
 # `deploy/*` in a ~/company repo → remind to move every ticket merged into it to
 # `In Progress Prod` (covers re-merges outside a deploy-prod run). Never blocks, fails open.
-# ponytail: tickets = my merge commits on origin/<branch> in last 24h; older merges missed —
+# ponytail: tickets = my merge commits in origin/release..origin/<branch> in last 24h; older merges missed —
 # upgrade: diff against a PreToolUse pre-push tip snapshot.
 set -u
 IN=$(cat)
@@ -39,8 +39,10 @@ fi
 case "$NAME" in deploy/*) ;; *) exit 0 ;; esac
 
 # Merged DP IDs, minus the deploy ticket's own ID(s) from the branch name.
+# Range origin/release..origin/<branch>: only merges not yet on prod — a fresh deploy
+# branch cut from release must not list the previous deploy's merges.
 OWN=$(printf '%s' "$NAME" | grep -oiE 'dp-[0-9]+' | tr '[:lower:]' '[:upper:]')
-IDS=$(git -C "$TARGET_DIR" log "origin/$NAME" --merges --author=chien.tm --since=24.hours --format=%s 2>/dev/null |
+IDS=$(git -C "$TARGET_DIR" log "origin/release..origin/$NAME" --merges --author=chien.tm --since=24.hours --format=%s 2>/dev/null |
   grep -oiE 'dp-[0-9]+' | tr '[:lower:]' '[:upper:]' | sort -u | grep -vxF "${OWN:-__none__}")
 [ -z "$IDS" ] && exit 0
 

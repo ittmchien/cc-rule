@@ -195,6 +195,45 @@ if printf '%s' "$CMD" | grep -qE "${GIT_SUB}stash([[:space:]]|$)"; then
   esac
 fi
 
+# Deploy Prod ownership gate: merge into `deploy/*` only branches carrying >=1 of
+# MY non-merge commits outside origin/release (others' sub-issues are never mine
+# to ship). Syncing release itself is fine; unresolvable ref / no origin/release /
+# no git user.name -> fail open (git errors on its own). One-shot marker = user
+# confirmed the merge. Linear-activity half of the rule stays with the skill.
+# ponytail: quote-blanked match, so a merge wrapped in typecheck-queue.sh is not seen.
+DM_MARK="/tmp/claude-deploy-merge-ok-$SID"
+DM_USER=$(git -C "$REPO_ROOT" config user.name 2>/dev/null)
+if [[ "$BRANCH" == deploy/* ]] && [ -n "$DM_USER" ] &&
+   git -C "$REPO_ROOT" rev-parse --verify --quiet origin/release >/dev/null; then
+  DM_BAD=""
+  while IFS= read -r DM_SEG; do
+    [ -z "$DM_SEG" ] && continue
+    DM_ARGS=$(printf '%s' "$DM_SEG" | sed -E "s/^${GIT_SUB}merge//")
+    printf ' %s ' "$DM_ARGS" | grep -qE '[[:space:]]--(abort|continue|quit|skip)[[:space:]]' && continue
+    DM_SKIP_VALUE=0
+    while IFS= read -r DM_ARG; do
+      [ -z "$DM_ARG" ] && continue
+      if [ "$DM_SKIP_VALUE" -eq 1 ]; then DM_SKIP_VALUE=0; continue; fi
+      case "$DM_ARG" in
+        -m|--message|-F|--file|-s|--strategy|-X|--strategy-option) DM_SKIP_VALUE=1 ;;
+        -*|release|origin/release) ;;
+        *)
+          git -C "$REPO_ROOT" rev-parse --verify --quiet "$DM_ARG^{commit}" >/dev/null || continue
+          [ -n "$(git -C "$REPO_ROOT" log "origin/release..$DM_ARG" --no-merges --author="$DM_USER" -1 --format=%h 2>/dev/null)" ] ||
+            DM_BAD="$DM_BAD $DM_ARG"
+          ;;
+      esac
+    done < <(printf '%s\n' "$DM_ARGS" | tr -s ' \t' '\n\n')
+  done < <(printf '%s' "$RB_CMD" | grep -oE "${GIT_SUB}merge([[:space:]][^;&|]*)?")
+  if [ -n "$DM_BAD" ]; then
+    if [ -f "$DM_MARK" ]; then
+      rm -f "$DM_MARK"
+    else
+      decide deny "CLAUDE.md Deploy Prod rule: merge into '$BRANCH' denied —${DM_BAD}: branch has no commit of yours outside origin/release → not your task, never merge into deploy (it must also have your Linear activity). User explicitly confirmed this merge -> touch $DM_MARK ; retry. Marker covers ONE command."
+    fi
+  fi
+fi
+
 # Hotfix Flow rule: never merge dev into a hotfix branch — dev commits would
 # ride the hotfix MR into release. Test-on-dev goes through a throwaway
 # <branch>-test branch instead (exempt below).
