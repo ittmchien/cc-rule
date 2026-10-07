@@ -42,4 +42,4 @@ MARK="/tmp/claude-edit-routing-$SID"
 [ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
 
 # DRY: shared decision JSON (hook-lib) — jq also escapes FP (old heredoc didn't)
-pretool_decision deny "EDIT ROUTING (main-loop$( [ "$TOOL" = Bash ] && printf ', Bash write to %s' "$FP")). Shared/called code → impact check FIRST (trace_path/search_graph callers, or LSP references). Assess tier. Light ONLY (typo/text/comment/format/config/rename/1-line) → 'touch $MARK' then retry; ack covers ONE edit. Mid (1-2 file logic)→sonnet agent. Implement (multi-file/nontrivial/architecture)→opus agent. Ambiguous→opus. Delegated subagent edits need no ack."
+pretool_decision deny "EDIT ROUTING (main-loop$( [ "$TOOL" = Bash ] && printf ', Bash write to %s' "$FP")). Shared/called code → impact check FIRST (trace_path/search_graph callers, or LSP references). Assess tier. Light ONLY (typo/text/comment/format/config/rename/1-line) → 'touch $MARK' then retry; ack covers ONE edit. Mid (1-2 file logic)→sonnet agent. Implement (multi-file/nontrivial/architecture) / Ambiguous→agent, default sonnet (user names opus → [model:user] prefix). Delegated subagent edits need no ack."

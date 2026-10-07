@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Forced opus: risky review / [sdd] /
-# [cleanup]; else default sonnet. Explicit sonnet and `[model:user] ` pass through. Fails open.
+# [cleanup] / [opus] (rule-named opus step); else default sonnet. Explicit sonnet and `[model:user] ` pass through. Fails open.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -33,8 +33,9 @@ route() {
   emit ".model = \"$1\"" "$2 → $1"
 }
 
-# SDD (tdd-split) `[sdd]` spec writer/reviewer + commit-flow `[cleanup]` pass → always opus.
-case "$DESC" in "[sdd]"* | "[cleanup]"*) route opus "SDD/cleanup" ;; esac
+# `[sdd]` (tdd-split spec writer/reviewer), `[cleanup]` (commit-flow pass), `[opus]` (any other rule-named opus
+# step) → always opus.
+case "$DESC" in "[sdd]"* | "[cleanup]"* | "[opus]"*) route opus "SDD/cleanup/opus" ;; esac
 
 # Code Review rule: risky review/verify → opus. The user's one-shot sonnet-ok marker skips the force.
 SID=$(jq -r '.session_id // empty' <<< "$IN")

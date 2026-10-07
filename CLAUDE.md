@@ -14,7 +14,7 @@ User question (incl. mid-task) → answer right away, then repeat the answer at 
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); single question: single-select = one full-width stacked button per option (bold label + wrapped description), multiSelect = wrapped checkboxes (`checkbox-dialog.sh`; none checked → chat); 2+ questions = ONE tabbed dialog (tab = `header`; radio / checkbox rows; "Submit" disabled until every tab is answered (live); only "Answer in chat" → chat); no GUI → normal chat UI. User away from Mac (HID idle > `DIALOG_IDLE_MAX` s, default 120, or screen locked; `user_at_mac` in `hook-lib.sh`) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). Same check re-polled every `DIALOG_POLL_SEC` s (default 5) while a dialog is open: user leaves → dialog killed by pid, falls back to chat (not a timeout; `run_nsalert` in `hook-lib.sh`). "(Recommended)" only sets the Return-key default.
+Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: every dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); 2+ questions = ONE tabbed dialog (tab = `header`); no GUI → normal chat UI. User away from Mac (idle or screen locked, also while a dialog is open) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
 
 ## No Fabrication (everything)
 
@@ -42,33 +42,31 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 - Heavy → `~/.claude/hooks/typecheck-queue.sh '<full command>'` run_in_background, no timeout param; compound → ONE quoted arg (install+commit = one slot); report queued, read task output. Wrapper's shell loop does ALL waiting — never poll/sleep-check from chat. Waits other sessions + unwrapped/external runs (prints `[queue] waiting on …`); exempt: tsserver/`--watch`/eslint server/dev servers by cmdline, editor language servers (VS Code/Cursor) by parent chain — integrated-terminal runs NOT exempt. Enforced `heavy-queue-guard.sh`.
 - Typecheck ONLY for type work, or commit-verify where pre-commit lacks it. Husky pre-commit typechecks → NEVER run own; real need (type debug/user asked) → prefix `TYPECHECK_FORCE=1`. `--no-verify` + scoped lint/build/tests normal.
-- `git checkout|switch <branch>` (not `-b`/`-c` create, `--`/path restore) or `git commit` (wrapped counts), SAME repo → `next-server-gate.sh` kills Next server in-hook (by pid, never pattern pkill), systemMessage, command proceeds — I do nothing (consented 2026-07-16, exception to Spawned Process Cleanup). Heavy run in that repo → NEVER killed; hook denies once → rerun same command via wrapper.
+- `git checkout|switch <branch>` (not `-b`/`-c` create, `--`/path restore) or `git commit` (wrapped counts), SAME repo → `next-server-gate.sh` kills Next server in-hook (by pid, never pattern pkill), systemMessage, command proceeds — I do nothing (user-consented exception to Spawned Process Cleanup). Heavy run in that repo → NEVER killed; hook denies once → rerun same command via wrapper.
 
 ## Usage Limit
 
 `usage-limit-gate.sh` (5h/7d, not reset):
-- ≥90% → chat warning once/window + tools denied. Dialog at prompt submit AND on the first denied tool mid-turn (once per window period per session; Continue/Pause; Continue → hook touches near-ok markers, gate lifts, that tool passes; the dialog writes them itself, survives a killed hook; pretool hook needs timeout 600). ≥100% stays chat-only. Pause/chat/no GUI/user away from Mac → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
+- ≥90% → chat warning once/window + tools denied. Dialog at prompt submit AND on the first denied tool mid-turn (Continue/Pause; Continue lifts the gate for that window). Pause/chat/no GUI/user away from Mac → show warning (VN) atop reply, ASK continue? Yes → `touch` near-ok marker (exact path in deny msg, per window); no → pause.
 - ≥100% (extra usage, wins) → STOP, tell limit + reset. Continue → `touch /tmp/claude-usage-override-<sid>`.
 - Stop while ≥90% → session's markers deleted → decide again next prompt. Background work (subagents/shells) still running → markers kept till session idle, so OK'd agents aren't denied mid-task.
 - Any window ≥95% → arm auto-resume (main loop): Write checkpoint `~/.claude/state/resume/<sid>.md` (task, done so far, next steps, repo/branch/files) → Bash `run_in_background: true`, no timeout, command alone: `~/.claude/hooks/usage-resume-wait.sh <sid>` (60s wall-clock ticks; wakes at latest ≥95% window reset + `RESUME_BUFFER_SEC`). Both steps pass every usage deny. Enforced `usage-limit-gate.sh` (no live loop → deny once per window period, exact paths).
-- Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line. Normal Stop, loop alive → `usage-limit-gate.sh stop` kills it (stored pid, cmdline-verified) + drops checkpoint; kept (no override) while a window ≥100% or ≥90% w/o its near-ok (user paused), or on API-error end (`StopFailure`, not Stop).
-
-Data: cc-statusline `~/.claude/state/rate-limits.json`.
+- Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line. Normal Stop with the loop alive → hook kills it + drops checkpoint (nothing to do).
 
 ## Spawned Process Cleanup
 
 Watcher/test tool I spawn → track PID, kill when testing done (before report). Only mine, never user's.
 
-Dev server ownership = APP DIR, not port (`pgrep -f "next dev"` + `ps`). Dir already served → user's: reuse, never kill, never start 2nd on another port (Next 16 refuses but grabs port + shares `.next/dev` → killing mine killed theirs, 2026-08-06). Dir free → mine: keep across turns, kill on "tắt server" or when browser work ends. Killed theirs by accident → say so + restart same turn. Served-dir reuse enforced `dev-server-port-gate.sh` (pgrep + lsof cwd → deny with pid/port).
+Dev server ownership = APP DIR, not port (`pgrep -f "next dev"` + `ps`). Dir already served → user's: reuse, never kill, never start 2nd on another port (Next 16 refuses but grabs port + shares `.next/dev` so killing mine kills theirs). Dir free → mine: keep across turns, kill on "tắt server" or when browser work ends. Killed theirs by accident → say so + restart same turn. Served-dir reuse enforced `dev-server-port-gate.sh` (pgrep + lsof cwd → deny with pid/port).
 Start mine: port = project's configured one (vite `port` / dev script `-p`|`--port` / `.env PORT`) if free; busy → next free above it; none → lowest free from 3000; fallbacks explicit (`-p`/`--port`/`PORT=`); Next → `rm -rf .next` same command (`cd <app> && rm -rf .next && yarn dev -p 3000`), never edit package.json. diaflow admin-portal (Vite binds `[::1]` only) → add `--host 127.0.0.1` (`cd apps/admin-portal && yarn dev --port 3004 --host 127.0.0.1`); user's portal bound `::1` only = unreachable at 127.0.0.1 → ASK (restart theirs with `--host 127.0.0.1` vs mine on next free port). Still slow → report + ASK. User names a port → `touch` marker from deny msg (one-shot), start on it if free. Enforced `dev-server-port-gate.sh`.
 
 ## Browser MCP
 
-ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, named after repo dir, seeded from logged-in profile; busy (other chat same repo) → throwaway clone; its new cookies merge back into master once both Chromes close (Stop / next MCP start). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). diaflow `apps/admin-portal` → browse `http://127.0.0.1:<port>`, never `localhost`/`*.localhost`/`[::1]` (host-only `diaflow_session`/`diaflow_ws` shared with Next admin on `localhost` → logs user out); enforced `browser-domain-gate.sh`. Close my tabs when done. Turn end (Stop, no subagent/workflow running) → `browser-close-stop.sh` closes this session's Chrome by pid (auto-relaunches on next call); agent reports `LOGIN NEEDED` → main `touch /tmp/claude-browser-keep-<sid>` (one-shot: that Stop keeps Chrome open) + ask me to log in. Browser repro/re-test/screenshot → `browser-tester` agent (sonnet high) (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop). Enforced `browser-delegate-gate.sh`.
+ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, seeded from the logged-in profile (clones + cookie merge handled by `bin/browser-mcp.sh`). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). diaflow `apps/admin-portal` → browse `http://127.0.0.1:<port>`, never `localhost`/`*.localhost`/`[::1]` (host-only `diaflow_session`/`diaflow_ws` shared with Next admin on `localhost` → logs user out); enforced `browser-domain-gate.sh`. Close my tabs when done. Turn end (Stop, no subagent/workflow running) → `browser-close-stop.sh` closes this session's Chrome by pid (auto-relaunches on next call); agent reports `LOGIN NEEDED` → main `touch /tmp/claude-browser-keep-<sid>` (one-shot: that Stop keeps Chrome open) + ask me to log in. Browser repro/re-test/screenshot → `browser-tester` agent (sonnet high) (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop). Enforced `browser-delegate-gate.sh`.
 
 ## Search/Check Tool Priority
 
-Code search/check: MCP tools FIRST; grep/glob only if no MCP tool fits. Non-code: normal tools.
+Code search/check: MCP tools (CBM/codegraph) FIRST for quick lookup; grep/glob only if no MCP tool fits. Non-code: normal tools.
 
 ## Task Routing
 
@@ -90,12 +88,12 @@ Skill triggers ("load skill X FIRST" sections) → enforced `skill-trigger-gate.
 
 ## Subagent Model
 
-No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent spawn to `sonnet-high` (general types; grid agent `<model>-<effort>` in `agents/`, effort low|medium|high|xhigh|max) or `model: sonnet` (specialized: Explore, cavecrew-*…); spawns already sonnet (Mid edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder`) untouched. User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-high` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[cleanup] ` (cleanup pass), no skip. `fork`/`browser-tester` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
+No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent spawn to `sonnet-high` (general types; grid agent `<model>-<effort>` in `agents/`, effort low|medium|high|xhigh|max) or `model: sonnet` (specialized: Explore, cavecrew-*…); spawns already sonnet (Mid edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder`) untouched. User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-high` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[cleanup] ` (cleanup pass) / `[opus] ` (rule-named opus steps only), no skip. `fork`/`browser-tester` untouched; Workflow → Workflow table.
 
 ## Edit Model Routing
 
-Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Tier named in the Agent `description`. Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
-Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references); breaks callers → widen scope, re-tier.
+Before edit, assess tier at `opus`+ (main loop below opus → spawn `[opus] ` agent to classify). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
+Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references, then grep-confirm — graph can miss callers); breaks callers → widen scope, re-tier.
 - Light (typo/text/comment/format/config/rename/1-line) → inline; `touch` marker per edit (path in deny message).
 - Mid (small feature, 1-2 file logic) → `sonnet-high` agent; scope grows → Implement tier.
 - Implement (multi-file, nontrivial-fix, architecture) / Ambiguous → agent, model per Subagent Model.
@@ -150,7 +148,7 @@ Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install ∥ cleanu
 - Reviewer = Codex: `~/.claude/hooks/codex-review.sh <mode> --wait --scope working-tree [focus]`, Bash `run_in_background` (network-bound, NOT heavy queue; Codex quota), read output when notified. Model = newest `gpt-*codex` from provider `/models` (fail → config model); effort = config (`high`). Plugin Stop review gate OFF. Risky = logic/state/async/multi-file, >300 code lines, critical area (auth/payment/API contract/migration/security).
   - (A) every diff → Codex: small/mechanical (UI/text/i18n/style/config/rename) → `review` only; risky → `adversarial-review` + focus (user's own changes + critical concerns); merge resolutions → `adversarial-review`, focus = resolved files.
   - (B) risky → ALSO Claude reviewer in parallel, same message (`/code-review` / review agent: `model: "sonnet"`; critical path/verify → `opus` forced by `agent-model-ask.sh`; Codex unavailable → >300 code lines also forced `opus`). Main merges A+B: dedup, verify, fix. Re-review: Codex; B only if fix risky.
-  - Codex unavailable (`--check` / exit 3 → one line "Codex not installed → Claude reviewer") or failed (other non-zero → report) → Claude reviewer alone (small → `sonnet`, risky → `opus`).
+  - Codex unavailable (`--check` / exit 3 → one line "Codex not installed → Claude reviewer") or failed (other non-zero → report) → Claude reviewer alone (small → `sonnet`, risky → `[opus] ` reviewer).
   - Enforced `review-snapshot.sh` (snapshot on codex-review.sh / Skill / review Agent); reviewer model forced per Subagent Model.
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
@@ -240,7 +238,7 @@ Trigger "daily report" → load skill `daily-report` (Skill tool) FIRST and foll
 
 ## OT Auto-Log
 
-Hook `ot-auto-log.sh` (UserPromptSubmit + Stop; only `.cwd` under `~/company/`) records OT: Sat/Sun whole day, weekday from 18:00; before 08:00 = previous workday. State `~/.claude/hooks/state/ot-log/` (NOT `~/.claude/state/`): `open-session` = `start,last-seen` (end = last stop; shared by all chats), `turn-start-<sid>` = per-chat turn start (parallel chats never drop each other's turns); `intervals.csv` = one `turn_start,turn_end,repo,branch,ticket,ot_type` per turn (ticket = `DP-XXXX` from branch; old rows 2 cols). New workday's first prompt flushes session → `~/company/ot-auto-log.csv` (`start,end,ot_type`, gross span; one row per type, span from that type's intervals).
+Hook `ot-auto-log.sh` (UserPromptSubmit + Stop; only `.cwd` under `~/company/`) records OT: Sat/Sun whole day, weekday from 18:00; before 08:00 = previous workday. State files and CSV layout → skill `ot-report`.
 
 OT type per CHAT: `bug` = `Fix bug/release` (incl. self-initiated OT), `adhoc` = `Additional adhoc task, specifically requested OT` (someone requested it), `none` = personal work (not OT; excluded from CSV/report). First OT prompt of each session (created in OT, or first prompt after OT starts) → AskUserQuestion (VN) "tự làm hay được yêu cầu?" → run `~/.claude/hooks/ot-auto-log.sh type <bug|adhoc|none> <session_id>` (own Bash call, main loop only). Enforced `ot-auto-log.sh gate` (PreToolUse `*`: only AskUserQuestion/ToolSearch/type cmd until set) + Stop block once.
 Turn whose targets are all outside `~/company` → logged `none` (not OT). Enforced `ot-auto-log.sh track` (PostToolUse `*`).
@@ -254,10 +252,6 @@ Trigger ONLY user's message says "code review" (pasted feedback) → load skill 
 Always-on (step 3 = Nit-worth criteria for Code Review rule; step 8 = every turn after feedback):
 3. Reject (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — const for semantically-fixed literal, one-use abstraction, etc.; worth vs cost per YAGNI/ponytail; real bug in rare case ≠ low-value → fix) → touch NO code (no logic, no comment, no commit) — ONLY raw-text English reply draft in chat, copy-paste block. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
 8. Anti-trôi-chat: pending drafts re-verified each turn — fix needed → fix+commit+push, drop; still reject → re-print verbatim EVERY report + latest findings, cycle.
-
-## Terminal Title
-
-`terminal-title.sh` (UserPromptSubmit + Stop) auto-sets tab title `<repo dir> - <branch>` (e.g. `diaflow-expo-2 - hotfix/DP-1234`) from cwd; nothing to do manually.
 
 ## Docs Sync After Logic/Rule Changes
 

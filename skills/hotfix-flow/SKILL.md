@@ -1,6 +1,6 @@
 ---
 name: hotfix-flow
-description: Hotfix Flow procedure from global CLAUDE.md (hotfix/<ticket> branch, local repro → fix → re-verify, repro-server reuse, MR-to-dev `<branch>-test` flow incl. public-app and admin-portal, then merge release back into hotfix). Triggers - "tạo hotfix", "hotfix <ticket>", "MR public-app dev", "MR admin-portal dev", and any MR targeting dev (`-test` flow, invoked from skill mr-prep; auto-adds the admin-portal/dev MR when own changes touch apps/admin-portal/). Use when the user says "tạo hotfix" / "hotfix DP-XXXX" / "MR public-app dev" / "MR admin-portal dev", or an MR into dev / public-app/dev / admin-portal/dev is being prepared.
+description: Hotfix Flow procedure from global CLAUDE.md (hotfix/<ticket> branch, local repro → fix → re-verify, repro-server reuse, MR-to-dev `<branch>-test` flow incl. public-app and admin-portal, then merge release back into hotfix; auto-adds the admin-portal/dev MR when own changes touch apps/admin-portal/). Triggers - "tạo hotfix", "hotfix DP-XXXX", "MR public-app dev", "MR admin-portal dev", or any MR targeting dev (invoked from skill mr-prep).
 ---
 
 # Hotfix Flow

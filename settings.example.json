@@ -188,16 +188,6 @@
       {
         "hooks": [
           {
-            "command": "~/.claude/hooks/cbm-code-discovery-gate",
-            "timeout": 5,
-            "type": "command"
-          }
-        ],
-        "matcher": "Grep|Glob"
-      },
-      {
-        "hooks": [
-          {
             "command": "/Users/comchientrung/.claude/hooks/edit-routing-gate.sh",
             "statusMessage": "Checking edit routing...",
             "timeout": 5,

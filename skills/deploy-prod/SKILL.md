@@ -1,6 +1,6 @@
 ---
 name: deploy-prod
-description: Deploy Prod Ticket procedure from global CLAUDE.md (diaflow Linear - collect BA Verified DP tickets from my origin/dev commits, ticket-less branch sweep, deploy ticket description append, auto-merge sources into the deploy branch, move to In Progress Prod). Trigger - "chuẩn bị"/"deploy" + prod/release (e.g. "chuẩn bị deploy prod", "chuẩn bị release", "deploy prod", "deploy release"); deploy ticket ID optional. Use when the user asks to prepare or run a prod/release deploy.
+description: Deploy Prod Ticket procedure from global CLAUDE.md (diaflow Linear - collect BA Verified DP tickets from my origin/dev commits, ticket-less branch sweep, deploy ticket description append, auto-merge sources into the deploy branch, move to In Progress Prod). Trigger - "chuẩn bị"/"deploy" + prod/release (e.g. "chuẩn bị deploy prod", "deploy release"); deploy ticket ID optional.
 ---
 
 # Deploy Prod Ticket (diaflow Linear)

@@ -1,6 +1,6 @@
 ---
 name: mr-prep
-description: MR Title & Description procedure from global CLAUDE.md (user creates the MR manually - ask target, own commits only, review, conventional title with DP IDs, "## Changes" desc, prefilled GitLab/GitHub new-MR link, tag link for release). Triggers - ONLY explicit ask "chuẩn bị MR", "viết MR", "MR <branch>" (branch = target base). Use when the user says "chuẩn bị MR" / "viết MR" / "MR dev" / "MR release" / "MR <branch>".
+description: MR Title & Description procedure from global CLAUDE.md (user creates the MR manually - ask target, own commits only, review, conventional title with DP IDs, "## Changes" desc, prefilled GitLab/GitHub new-MR link, tag link for release). Triggers - ONLY explicit ask "chuẩn bị MR", "viết MR", "MR <branch>" (branch = target base, e.g. dev, release).
 ---
 
 # MR Title & Description (user creates MR manually)

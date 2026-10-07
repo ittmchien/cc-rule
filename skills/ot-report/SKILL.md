@@ -5,7 +5,9 @@ description: OT report procedure from global CLAUDE.md OT Auto-Log (net hours pe
 
 # OT Report
 
-Data sources (state dir, intervals/CSV columns, ot_type) = CLAUDE.md OT Auto-Log section.
+Data sources (written by `ot-auto-log.sh`; ot_type meanings = CLAUDE.md OT Auto-Log):
+- State dir `~/.claude/hooks/state/ot-log/` (NOT `~/.claude/state/`): `open-session` = `start,last-seen` (end = last stop; shared by all chats); `turn-start-<sid>` = per-chat turn start (parallel chats never drop each other's turns); `intervals.csv` = one `turn_start,turn_end,repo,branch,ticket,ot_type` per turn (ticket = `DP-XXXX` from branch; old rows 2 cols).
+- New workday's first prompt flushes the session → `~/company/ot-auto-log.csv` (`start,end,ot_type`, gross span; one row per type, span from that type's intervals).
 
 Trigger "report OT"/"tổng hợp OT", or Daily Report step 8 (skill `daily-report`):
 - Total = NET/day (gross on request): intervals (+`intervals-archive.csv`) clipped to OT window → union overlaps → gap <10 min = work, ≥10 = break → sum → nearest 0.5h; 0 → drop.
