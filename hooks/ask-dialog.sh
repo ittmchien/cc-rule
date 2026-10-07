@@ -48,7 +48,7 @@ while [ "$i" -lt "$COUNT" ]; do
     ANSWER=$(printf '%s\n' "$PICKED" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')
   fi
 
-  case "$ANSWER" in '' | fallback | chat) exit 0 ;; esac
+  case "$ANSWER" in '' | fallback | chat | away) exit 0 ;; esac
 
   ANSWERS=$(jq -c --arg q "$QUESTION" --arg a "$ANSWER" '. + {($q): $a}' <<< "$ANSWERS") || exit 0
   SUMMARY="${SUMMARY:+$SUMMARY; }$QUESTION → $ANSWER"

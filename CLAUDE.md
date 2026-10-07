@@ -14,7 +14,7 @@ User question (incl. mid-task) → answer right away, then repeat the answer at 
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); single question: single-select = one full-width stacked button per option (bold label + wrapped description), multiSelect = wrapped checkboxes (`checkbox-dialog.sh`; none checked → chat); 2+ questions = ONE tabbed dialog (tab = `header`; radio / checkbox rows; "Submit" disabled until every tab is answered (live); only "Answer in chat" → chat); no GUI → normal chat UI. User away from Mac (HID idle > `DIALOG_IDLE_MAX` s, default 120, or screen locked; `user_at_mac` in `hook-lib.sh`) → NO dialogs anywhere (this, Subagent Model, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
+Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: EVERY dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); single question: single-select = one full-width stacked button per option (bold label + wrapped description), multiSelect = wrapped checkboxes (`checkbox-dialog.sh`; none checked → chat); 2+ questions = ONE tabbed dialog (tab = `header`; radio / checkbox rows; "Submit" disabled until every tab is answered (live); only "Answer in chat" → chat); no GUI → normal chat UI. User away from Mac (HID idle > `DIALOG_IDLE_MAX` s, default 120, or screen locked; `user_at_mac` in `hook-lib.sh`) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). Same check re-polled every `DIALOG_POLL_SEC` s (default 5) while a dialog is open: user leaves → dialog killed by pid, falls back to chat (not a timeout; `run_nsalert` in `hook-lib.sh`). "(Recommended)" only sets the Return-key default.
 
 ## No Fabrication (everything)
 
@@ -34,7 +34,7 @@ Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict
 
 ## Old Project Reference (diaflow only)
 
-In diaflow, "src cũ"/"project cũ" = `~/company/diaflow-admin` (read-only reference; edits stay in current project). Elsewhere: ask.
+In diaflow, "src cũ"/"project cũ" = `~/company/diaflow-admin` (read-only reference; edits stay in current project). Elsewhere: ask. Enforced `old-project-readonly-gate.sh` (edits/Bash writes into it denied unless session cwd inside it).
 
 ## Heavy Run Queue (machine-wide)
 
@@ -64,7 +64,7 @@ Start mine: port = project's configured one (vite `port` / dev script `-p`|`--po
 
 ## Browser MCP
 
-ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, named after repo dir, seeded from logged-in profile; busy (other chat same repo) → throwaway clone; its new cookies merge back into master once both Chromes close (Stop / next MCP start). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). diaflow `apps/admin-portal` → browse `http://127.0.0.1:<port>`, never `localhost`/`*.localhost`/`[::1]` (host-only `diaflow_session`/`diaflow_ws` shared with Next admin on `localhost` → logs user out); enforced `browser-domain-gate.sh`. Close my tabs when done. Turn end (Stop, no subagent/workflow running) → `browser-close-stop.sh` closes this session's Chrome by pid (auto-relaunches on next call); agent reports `LOGIN NEEDED` → main `touch /tmp/claude-browser-keep-<sid>` (one-shot: that Stop keeps Chrome open) + ask me to log in. Browser repro/re-test/screenshot → `browser-tester` agent (sonnet high, no model dialog) (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop). Enforced `browser-delegate-gate.sh`.
+ONE MCP: `chrome-devtools` (`bin/browser-mcp.sh`) — no playwright, no real Chrome. Own profile per repo, named after repo dir, seeded from logged-in profile; busy (other chat same repo) → throwaway clone; its new cookies merge back into master once both Chromes close (Stop / next MCP start). Localhost + `admin-dev|portal-dev.diaflow.io` only, else ASK (`browser-domain-gate.sh`). diaflow `apps/admin-portal` → browse `http://127.0.0.1:<port>`, never `localhost`/`*.localhost`/`[::1]` (host-only `diaflow_session`/`diaflow_ws` shared with Next admin on `localhost` → logs user out); enforced `browser-domain-gate.sh`. Close my tabs when done. Turn end (Stop, no subagent/workflow running) → `browser-close-stop.sh` closes this session's Chrome by pid (auto-relaunches on next call); agent reports `LOGIN NEEDED` → main `touch /tmp/claude-browser-keep-<sid>` (one-shot: that Stop keeps Chrome open) + ask me to log in. Browser repro/re-test/screenshot → `browser-tester` agent (sonnet high) (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop). Enforced `browser-delegate-gate.sh`.
 
 ## Search/Check Tool Priority
 
@@ -80,31 +80,31 @@ Auto-route; no inline work where dedicated agent fits better.
 | Small edit (1-2 files) | per Edit Model Routing (Mid → `cavecrew-builder` / `sonnet` agent) |
 | Review diff / PR / file | diff/branch → `codex-review.sh` (Code Review rule); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → `Plan` |
-| Big multi-file feature | `Plan` → `opus` agent (Edit Model Routing) |
+| Big multi-file feature | `Plan` → Implement agent (Edit Model Routing) |
 | Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing |
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 
 User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`.
+Skill triggers ("load skill X FIRST" sections) → enforced `skill-trigger-gate.sh`: matched user prompt (harness notifications ignored) → all tools denied except Skill(X)/ToolSearch/AskUserQuestion until loaded; words only mentioned → skip marker from deny msg (one-shot).
 
 ## Subagent Model
 
-Sonnet-default routes keep sonnet with NO dialog: spawn with `model: "sonnet"` or `sonnet-high` (Mid edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder` on normal slices — hard slice → dialog; browser → `browser-tester`; Workflow keeps its table). Every other main-loop Agent spawn (opus-tier: Implement/Ambiguous/heavy) → `agent-model-ask.sh` dialog: Opus/Sonnet buttons + effort popup (low|medium|high|xhigh|max, default high), always waits (no GUI → `sonnet-high`; user away from Mac → chat path, see AskUserQuestion Dialog); general agents → grid agent `<model>-<effort>` (`agents/`, frontmatter `effort`); specialized types (Explore, cavecrew-*…) → no popup, `model` param only. "Answer in chat" → deny: ask model + effort in plain text (not AskUserQuestion), re-spawn with `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (dialog skipped). Risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`) → forced opus (`opus-high` / `model: opus`), no dialog (`claude-review-sonnet-ok-<sid>` skips once). `fork`/`browser-tester` untouched (no dialog); Workflow → Workflow table. Recommended tier goes in Agent `description`. Agent `prompt` first line = one-sentence work summary (shown in the dialog text; `description` = dialog title).
+No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent spawn to `sonnet-high` (general types; grid agent `<model>-<effort>` in `agents/`, effort low|medium|high|xhigh|max) or `model: sonnet` (specialized: Explore, cavecrew-*…); spawns already sonnet (Mid edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder`) untouched. User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-high` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[cleanup] ` (cleanup pass), no skip. `fork`/`browser-tester` untouched; Workflow → Workflow table. Recommended tier goes in Agent `description`.
 
 ## Edit Model Routing
 
-Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Mid → `sonnet-high` directly (no dialog); Implement/Ambiguous → model dialog, tier named in the Agent `description` (Subagent Model). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
+Before edit, assess tier at `opus`+ (main loop below opus → spawn opus agent to classify). Tier named in the Agent `description`. Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
 Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references); breaks callers → widen scope, re-tier.
 - Light (typo/text/comment/format/config/rename/1-line) → inline; `touch` marker per edit (path in deny message).
-- Mid (small feature, 1-2 file logic) → `sonnet` agent; scope grows → escalate `opus`.
-- Implement (multi-file, nontrivial-fix, architecture) → `opus` agent.
-- Ambiguous → `opus`.
+- Mid (small feature, 1-2 file logic) → `sonnet-high` agent; scope grows → Implement tier.
+- Implement (multi-file, nontrivial-fix, architecture) / Ambiguous → agent, model per Subagent Model.
 
 Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
 
-## TDD Split Agents
+## SDD → TDD Split Agents
 
-Trigger user asks TDD → load skill `tdd-split` (Skill tool) FIRST and follow it exactly.
+Trigger user asks TDD or SDD → load skill `tdd-split` (Skill tool) FIRST and follow it exactly.
 
 ## Completion Check
 
@@ -120,7 +120,7 @@ Type work (fix/add/edit types) → no `any`/`@ts-ignore`/`@ts-expect-error`/`as 
 
 ## Code Quality
 
-All code: KISS, YAGNI, DRY, single-responsibility, fail-fast (no silent catch), guard clauses (nesting >3 → restructure), intention-revealing names (boolean `is/has/should`), no magic values, dead code → delete not comment-out. Backward-compatible: outside deps on old behavior (data/state/config, callers not in diff, API, running sessions) keep working, new on top. Removing internal-only old behavior (not renames/types) → ASK keep/remove in end report; no answer → keep + `compat:` note. Old = bug or user asked → replace. Reuse > stdlib/native > existing dep > new code; existing repo pattern beats new invention (deviate → say why); new dep → ASK first. Lowest complexity that stays simple: repeated lookup in loop/render → `Map`/`Set` once, not `find`/`includes` (one-off → `find` OK); no nested loops/redundant passes. React/Next: derivable state → compute, don't store; memo/effect deps exact; no API call in loop — batch/parallel. No debug leftovers (console.log/debugger) in commits (enforced `commit-gates.sh`). Secrets never in code/log/commit; validate input at trust boundary (API route/server action). New env var → update `.env.example` same task.
+All code: KISS, YAGNI, DRY, single-responsibility, fail-fast (no silent catch), guard clauses (nesting >3 → restructure), intention-revealing names (boolean `is/has/should`), no magic values, dead code → delete not comment-out. Backward-compatible: outside deps on old behavior (data/state/config, callers not in diff, API, running sessions) keep working, new on top. Removing internal-only old behavior (not renames/types) → ASK keep/remove in end report; no answer → keep + `compat:` note. Old = bug or user asked → replace. Reuse > stdlib/native > existing dep > new code; existing repo pattern beats new invention (deviate → say why); new dep → ASK first. Lowest complexity that stays simple: repeated lookup in loop/render → `Map`/`Set` once, not `find`/`includes` (one-off → `find` OK); no nested loops/redundant passes. React/Next: derivable state → compute, don't store; memo/effect deps exact; no API call in loop — batch/parallel. No debug leftovers (console.log/debugger) in commits (enforced `commit-gates.sh`). Secrets never in code/log/commit; validate input at trust boundary (API route/server action). New env var → update `.env.example` same task (enforced at commit `env-example-gate.sh`; skip marker in deny msg).
 
 ## i18n Mandatory
 
@@ -140,9 +140,10 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 
 ## Code Review Before Commit/Push
 
-Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review → fix → re-review → loop until pass → commit → push.
+Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install ∥ cleanup → review → fix → re-review → loop until pass → commit → push.
 
 - `yarn install` ALWAYS before review — no deps check, no ask (others' deps ride in via merge/pull; skip → husky typecheck `TS2307 Cannot find module` on fine diff).
+- Cleanup PARALLEL with install: one message = install (queue wrapper, `run_in_background`) + Agent description `[cleanup] <summary>` (forced opus); disjoint writes. Review starts after BOTH finish. Agent sweeps WHOLE pending diff (staged+unstaged+untracked, this task's files, no merged-in `<base>` hunks) for leftovers: dead/unreachable code, unused imports/vars/params/exports, abandoned-approach helpers, commented-out code, debug leftovers, duplicated logic vs existing helper, obsolete TODOs, redundant conditions/wrappers. Removes them, behavior kept (Code Quality backward-compat), reports `file:line` each; risky/behavior-changing → lists, never touches. Skipped where review is skipped. Enforced `review-snapshot.sh`: `[cleanup]` spawn records marker; review start with pending code, no marker → deny (one-shot skip marker in deny msg, user-OK only). Marker lives till commit (re-reviews need no 2nd cleanup), cleared by `review-mark-clear.sh`.
 - Review pending diff (staged+unstaged+untracked) per Reviewer bullet; findings = third-party → verify each vs code; fixes stay Claude (Edit Model Routing). Critical → fix. Nit → worth it (MR Review Feedback 3) → fix; else list + why. Then: fix risky/logic → re-review AUTO; else self-touch rereview-ok marker + continue (no ask), one line why non-risky. User-sent review → MR Review Feedback.
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
 - Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
@@ -150,7 +151,7 @@ Trigger: ONLY user asks commit/push ("commit"/"push"). Order: install → review
   - (A) every diff → Codex: small/mechanical (UI/text/i18n/style/config/rename) → `review` only; risky → `adversarial-review` + focus (user's own changes + critical concerns); merge resolutions → `adversarial-review`, focus = resolved files.
   - (B) risky → ALSO Claude reviewer in parallel, same message (`/code-review` / review agent: `model: "sonnet"`; critical path/verify → `opus` forced by `agent-model-ask.sh`; Codex unavailable → >300 code lines also forced `opus`). Main merges A+B: dedup, verify, fix. Re-review: Codex; B only if fix risky.
   - Codex unavailable (`--check` / exit 3 → one line "Codex not installed → Claude reviewer") or failed (other non-zero → report) → Claude reviewer alone (small → `sonnet`, risky → `opus`).
-  - Enforced `review-snapshot.sh` (snapshot on codex-review.sh / Skill / review Agent; reviewer model: `agent-model-ask.sh` forces opus on verify pass / >300 code lines / critical path).
+  - Enforced `review-snapshot.sh` (snapshot on codex-review.sh / Skill / review Agent); reviewer model forced per Subagent Model.
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (Merge Branch 6).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
 - Commit-gate hook denies while unreviewed code pending → follow its instructions (review, fix, touch marker, retry). Marker auto-clears per commit.
@@ -264,7 +265,7 @@ Change alters logic/business rules/architecture/API contracts/conventions → up
 
 ## Workflow Subagent Models
 
-Workflow scripts: model per stage, no session-model inherit. Effort ALWAYS `high`, every stage/agent.
+Workflow scripts: model per stage, no session-model inherit. Effort ALWAYS `high`, every stage/agent. Enforced `workflow-model-gate.sh` (literal `model` + `effort: 'high'` per `agent()`).
 
 | Stage | model |
 |---|---|

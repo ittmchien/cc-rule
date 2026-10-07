@@ -37,6 +37,12 @@ rule_trim_marker() {
   printf '%s/claude-rule-trim-ok-%s' "${RULE_TRIM_MARKER_DIR:-/tmp}" "$1"
 }
 
+# Cleanup-pass markers ($1 = done|skip, $2 = sid): review-snapshot.sh writes done on a `[cleanup]` spawn, gates
+# review start on it, consumes skip; review-mark-clear.sh clears both per commit. CLEANUP_MARKER_DIR = test seam.
+cleanup_marker() {
+  printf '%s/claude-cleanup-%s-%s' "${CLEANUP_MARKER_DIR:-/tmp}" "$1" "$2"
+}
+
 # DRY: the one PreToolUse decision JSON. $1 = deny|ask|allow, $2 = reason.
 # Prints only — callers decide whether to exit.
 pretool_decision() {
@@ -80,13 +86,40 @@ user_at_mac() {
   return 0
 }
 
-# DRY: macOS button dialog (agent-model-ask.sh + ask-dialog.sh) as a JXA NSAlert: one full-width button per
+# DRY: the ONE runner for every nsalert.js dialog ($@ = mode + args; mac_button_dialog, mac_tabs_dialog,
+# checkbox-dialog.sh). Waits for the user (no timeout) but polls user_at_mac every DIALOG_POLL_SEC s (5): user
+# left (idle/locked) while it is open → kills that osascript by its own pid, prints nothing, returns
+# DIALOG_AWAY_RC so the caller falls back to chat (remote). Else stdout + exit code are osascript's.
+DIALOG_AWAY_RC=99
+run_nsalert() {
+  local out pid rc=0 ticks=0 every=$((${DIALOG_POLL_SEC:-5} * 5))
+  [ "$every" -gt 0 ] || every=1
+  out=$(mktemp) || return 1
+  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" "$@" >"$out" 2>/dev/null &
+  pid=$!
+  # 0.2s ticks notice a closed dialog fast; the (slower) away check runs every `every` ticks.
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 0.2
+    ticks=$((ticks + 1))
+    [ $((ticks % every)) -eq 0 ] || continue
+    user_at_mac && continue
+    kill "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+    rm -f "$out"
+    return "$DIALOG_AWAY_RC"
+  done
+  wait "$pid" || rc=$?
+  cat "$out"
+  rm -f "$out"
+  return "$rc"
+}
+
+# DRY: macOS button dialog (ask-dialog.sh, usage-limit-gate.sh) as a JXA NSAlert: one full-width button per
 # option, stacked vertically (bold label + wrapped description; nothing truncated). $1 title, $2 text,
 # $3 default option label ("" = none; gets Return), $4.. option pairs `<label> <description>` (description may
 # be ""); the alert's own "Answer in chat" button is always added. Always waits for the user.
-# Prints the clicked option label or `chat`; osascript failure (no GUI) → non-zero, nothing printed.
-# Text goes via argv: no escaping. Optional popup (effort): env DIALOG_POPUP=<default>:<item,item,…> → prints
-# "<label>\t<choice>" instead (chat unchanged). The alert itself lives in nsalert.js (shared with checkbox-dialog.sh).
+# Prints the clicked option label, `chat`, or `away` (user left while it was open; exit 0); osascript failure
+# (no GUI) → non-zero, nothing printed. Text goes via argv: no escaping. The alert itself lives in nsalert.js.
 mac_button_dialog() {
   local title=$1 text=$2 default=$3 chat="Answer in chat" opts=()
   user_at_mac || return 1 # away → no dialog (callers treat non-zero as chat)
@@ -97,14 +130,16 @@ mac_button_dialog() {
     shift 2
   done
   dialog_notify "$title" "$text"
-  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" buttons "$text" "$title" "$default" \
-    ${opts[@]+"${opts[@]}"} 2>/dev/null
+  local rc=0
+  run_nsalert buttons "$text" "$title" "$default" ${opts[@]+"${opts[@]}"} || rc=$?
+  [ "$rc" -eq "$DIALOG_AWAY_RC" ] && { echo away; return 0; }
+  return "$rc"
 }
 
 # DRY: ONE macOS dialog with a tab per AskUserQuestion question (ask-dialog.sh, 2+ questions) via nsalert.js
 # `tabs`. $1 = AskUserQuestion tool_input JSON. Buttons "Submit" + "Answer in chat". Prints one answer line per
 # question, in order (multi-select joined ", "). Non-zero (nothing printed) = chat, a question left unanswered,
-# or no GUI. Always waits for the user.
+# no GUI, or user left while open (run_nsalert). Always waits for the user.
 mac_tabs_dialog() {
   local spec
   user_at_mac || return 1 # away → no dialog (chat)
@@ -112,7 +147,7 @@ mac_tabs_dialog() {
     default: ([.options[].label | select(contains("(Recommended)"))][0] // ""),
     options: [.options[] | {label: .label, description: ((.description // "") | gsub("\\s+"; " "))}]}]' <<< "$1") || return 1
   dialog_notify "$AGENT_NAME" "$(jq -r '.questions[0].question' <<< "$1")"
-  osascript -l JavaScript "$(dirname "${BASH_SOURCE[0]}")/nsalert.js" tabs "$AGENT_NAME" "$spec" 2>/dev/null
+  run_nsalert tabs "$AGENT_NAME" "$spec"
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
@@ -234,7 +269,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"

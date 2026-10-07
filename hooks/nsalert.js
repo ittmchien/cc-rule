@@ -3,8 +3,7 @@
 //   buttons  <text> <title> <default> <label> <desc> [<label> <desc>]...
 //            one full-width button per option, stacked vertically: bold label + wrapped description;
 //            <default> = label that gets Return ("" = none). The alert's own button is "Answer in chat".
-//            → prints label | chat. env DIALOG_POPUP=<default>:<item,item,…> adds a popup (e.g. effort)
-//            above the buttons → prints "<label>\t<popup choice>"
+//            → prints label | chat
 //   checkbox <title> <prompt> <item>...           → prints checked items, one per line; exit 3 = chat
 //   tabs     <title> <json>  json = [{header, question, multi, default, options:[{label, description}]}]
 //            ONE dialog, a tab per question (tab label = header): single → radio rows (default label pre-selected),
@@ -94,23 +93,6 @@ function stack(rows, maxH) {
   return scroll;
 }
 
-// Popup accessory ("Effort: [high v]") from DIALOG_POPUP=<default>:<item,item,…>; null when unset/malformed.
-function popupFromEnv() {
-  var spec = ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('DIALOG_POPUP'));
-  var m = spec && spec.match(/^([^:]*):(.+)$/);
-  if (!m) return null;
-  var items = m[2].split(',');
-  var popup = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(70, 0, 130, 26), false);
-  items.forEach(function (it) { popup.addItemWithTitle($(it)); });
-  if (items.indexOf(m[1]) >= 0) popup.selectItemWithTitle($(m[1]));
-  var label = $.NSTextField.labelWithString($('Effort'));
-  label.setFrame($.NSMakeRect(0, 3, 65, 20));
-  var view = $.NSView.alloc.initWithFrame($.NSMakeRect(0, 0, CONTENT_W, 28));
-  view.addSubview(label);
-  view.addSubview(popup);
-  return { view: view, popup: popup };
-}
-
 // Bold label + (optional) small wrapped description as one attributed string, left aligned, and the height it
 // needs at width w. Returns {attr, h}.
 function richTitle(label, desc, w) {
@@ -168,9 +150,8 @@ function touchFilesOnPick(label) {
 
 // pairs = [label, desc, label, desc, …]
 function buttons(text, title, def, pairs) {
-  var extra = popupFromEnv();
   var target = $.NsAlertPick.alloc.init;
-  var labels = [], rows = extra ? [{ view: extra.view, h: 28 }] : [];
+  var labels = [], rows = [];
   for (var n = 0; n < pairs.length; n += 2) {
     var row = optionButton(pairs[n], pairs[n + 1], labels.length, target);
     if (pairs[n] === def) row.view.setKeyEquivalent($('\r'));
@@ -181,7 +162,7 @@ function buttons(text, title, def, pairs) {
   var i = rc - PICK_BASE;
   if (rc === FIRST_BUTTON || i < 0 || i >= labels.length) return 'chat';
   touchFilesOnPick(labels[i]);
-  return extra ? labels[i] + '\t' + ObjC.unwrap(extra.popup.titleOfSelectedItem) : labels[i];
+  return labels[i];
 }
 
 function checkbox(title, prompt, items) {

@@ -1,6 +1,6 @@
 ---
 name: browser-tester
-description: Browser repro / re-test / screenshot via the chrome-devtools MCP (Browser MCP rule). Sonnet at high effort; agent-model-ask.sh skips its model dialog.
+description: Browser repro / re-test / screenshot via the chrome-devtools MCP (Browser MCP rule). Sonnet at high effort.
 model: sonnet
 effort: high
 ---

@@ -23,5 +23,5 @@ fi
 [ -f "$MARK" ] && exit 0
 # DRY: shared decision JSON (hook-lib); lib missing → fail open
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
-pretool_decision deny "Browser MCP rule: delegate browser repro/re-test to a \`browser-tester\` agent (Agent tool, subagent_type browser-tester = sonnet high, no model dialog) with steps + expected results; it reports pass/fail + evidence. Main loop drives the browser only for debugging with unclear direction → state why in the reply, then run \`touch $MARK\` (own call) and retry."
+pretool_decision deny "Browser MCP rule: delegate browser repro/re-test to a \`browser-tester\` agent (Agent tool, subagent_type browser-tester = sonnet high) with steps + expected results; it reports pass/fail + evidence. Main loop drives the browser only for debugging with unclear direction → state why in the reply, then run \`touch $MARK\` (own call) and retry."
 exit 0

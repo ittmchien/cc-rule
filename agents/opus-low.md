@@ -1,6 +1,6 @@
 ---
 name: opus-low
-description: General-purpose agent on opus at low effort. Picked by agent-model-ask.sh (user dialog); not for manual use.
+description: General-purpose agent on opus at low effort. Used when the user names a model (`[model:user] `) or by agent-model-ask.sh default/forced routing; not for manual use.
 model: opus
 effort: low
 ---

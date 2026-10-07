@@ -18,4 +18,6 @@ rm -f "/tmp/claude-reviewed-$SID" "/tmp/claude-docsync-$SID" \
   "/tmp/claude-review-snap-$SID" "/tmp/claude-rereview-ok-$SID"
 # rule-trim-gate.sh: one trim approval = one commit
 rm -f "$(rule_trim_marker "$SID")"
+# cleanup pass: one cleanup = one commit
+rm -f "$(cleanup_marker done "$SID")" "$(cleanup_marker skip "$SID")"
 exit 0

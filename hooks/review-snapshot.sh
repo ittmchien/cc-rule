@@ -1,12 +1,14 @@
 #!/bin/bash
 # PreToolUse (Skill|Agent|Bash): review start (codex-review.sh, Skill code-review, review Agent) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
-# post-review-change check. Never denies.
+# post-review-change check. Cleanup gate: main-loop `[cleanup]` spawn records done; review start with pending
+# code and no done marker → deny (one-shot skip marker waives it).
 # ponytail: /review/i on agent type/description — a non-review "…review…" agent also moves it.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
+SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 BCMD=""
 case "$TOOL" in
   Bash)
@@ -22,17 +24,30 @@ case "$TOOL" in
     SKILL="${SKILL#/}"
     [[ "$SKILL" == code-review || "$SKILL" == *:code-review ]] || exit 0 ;;
   Agent)
+    # Cleanup pass (CLAUDE.md Code Review): record done at spawn; never a review start even if its text says "review".
+    if [[ "$(printf '%s' "$IN" | jq -r '.tool_input.description // empty')" == "[cleanup]"* ]]; then
+      [ -n "$SID" ] && ! is_subagent "$IN" && touch "$(cleanup_marker done "$SID")"
+      exit 0
+    fi
     AGENT_TEXT=$(printf '%s' "$IN" | jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"')
     printf '%s' "$AGENT_TEXT" | grep -qi review || exit 0 ;;
   *) exit 0 ;;
 esac
-SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 [ -z "$SID" ] && exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
 CMD="$BCMD" # gate-lib resolves `cd <repo> && codex-review.sh …` to that repo
 . "$(dirname "$0")/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
+# Cleanup gate: review needs the opus leftover pass first (marker lives until the commit, so re-reviews pass).
+CLEANUP_DONE=$(cleanup_marker done "$SID"); CLEANUP_SKIP=$(cleanup_marker skip "$SID")
+if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && [ -n "$(pending_code_files "$REPO_ROOT")" ]; then
+  if [ ! -e "$CLEANUP_SKIP" ]; then
+    pretool_decision deny "Commit flow: run the opus cleanup pass first: spawn Agent description \`[cleanup] <summary>\` (forced opus; removes leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff, reports file:line), wait for it, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
+    exit 0
+  fi
+  rm -f "$CLEANUP_SKIP"; touch "$CLEANUP_DONE" # skip = waived for this commit, re-reviews pass
+fi
 # repo root stored with the hash: a review in repo A must not gate repo B
 printf '%s\t%s\n' "$REPO_ROOT" "$(pending_code_hash "$REPO_ROOT")" > "/tmp/claude-review-snap-$SID"
 exit 0
