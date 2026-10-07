@@ -5,7 +5,7 @@ description: Daily Report procedure from global CLAUDE.md (previous-workday git 
 
 # Daily Report
 
-Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only EXCEPT step 7 cleanup (user-confirmed delete).
+Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only EXCEPT step 7 `-test` cleanup.
 
 1. Window = previous workday ONLY, 08:00 boundary (pre-08:00 = previous day, as OT (CLAUDE.md OT Auto-Log)): Monday → `--since="last Friday 08:00" --until="today 08:00"` (Fri-Sun incl. weekend); else `--since="yesterday 08:00" --until="today 08:00"`. In-dev: `git log origin/dev --author=chien.tm --no-merges <window>` → grep `DP-[0-9]+`, dedupe, group by workday.
 2. Not-in-dev: my DP branches/commits before window, not ancestor of origin/dev (`merge-base --is-ancestor`) → list, oldest first.
@@ -17,6 +17,6 @@ Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only E
    - Doing = code not in dev (step 2), or Linear In Progress/Failed Test/In Review without step-1 work.
    - Todo = Linear unstarted (Todo/Estimated/Backlog).
    Trạng thái = git state (chưa lên release / lên release một phần / chưa vào dev) + Linear status. Each ID once, highest section wins; every step 1-4 ID gets a line. Description = Linear title (`get_issue`, priority) + my commit subjects; Linear unreachable → commits only, mark unverified.
-6. After list, only if any: stale/superseded branches (content already in dev/release) + step-7 ask.
-7. `-test` cleanup: per task branch in dev (tip ancestor of origin/dev, `merge-base --is-ancestor`), find matching `*-test`/`*_test` (local + `origin/`). Found → AskUserQuestion multiSelect: one option per `-test` branch + "Xóa tất cả nhánh -test". Delete only picked (local `git branch -D`, remote `git push origin --delete`; touch destroy marker per command, `git-rules-guard.sh`); none → no delete. Never delete `-test` whose task NOT in dev.
+6. After list, only if any: stale/superseded branches (content already in dev/release) + step-7 cleanup.
+7. `-test` cleanup (after `fetch --prune`): per task branch in dev (tip ancestor of origin/dev, `merge-base --is-ancestor`), matching `*-test`/`*_test` (local + `origin/`). Any ref has commits not in dev (`git rev-list --no-merges origin/dev..<ref>`) → KEEP, list. Else local-only → `git branch -D` AUTO, no ask, list; on remote → AskUserQuestion multiSelect (one option per branch + "Xóa tất cả nhánh -test"), delete picked only (`branch -D` + `push origin --delete`). Destroy marker per delete command (`git-rules-guard.sh`). Task NOT in dev → never delete.
 8. Month-end → OT report AUTO: today = month's last day, or that day is Sat/Sun and today = month's last Friday → after step 7 run OT report (skill `ot-report`), same reply, no ask. Compute via `date`, never eyeball calendar.

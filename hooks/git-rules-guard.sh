@@ -78,7 +78,7 @@ destroy_gate() { # $1 = deny reason
 }
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}branch[^;&|]*[[:space:]](-[a-zA-Z]*[dD][a-zA-Z]*|--delete)([[:space:]]|$)" ||
    printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}push[^;&|]*[[:space:]](-d|--delete|:[^[:space:]]+)([[:space:]]|$)"; then
-  destroy_gate "CLAUDE.md Daily Report step 7: delete a branch only after the user picked it via AskUserQuestion."
+  destroy_gate "CLAUDE.md Daily Report step 7: delete a branch only after the user picked it via AskUserQuestion (local-only -test, no commits outside origin/dev → auto)."
 fi
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}stash[[:space:]]+(drop|clear)([[:space:]]|$)"; then
   destroy_gate "CLAUDE.md Task Switch step 3: drop a stash only after re-verifying right before (git stash list + git stash show <ref>: label/files match)."
