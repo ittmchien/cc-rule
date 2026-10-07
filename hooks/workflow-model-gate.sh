@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreToolUse (Workflow): CLAUDE.md "Workflow Subagent Models" — every agent() call in a Workflow script
-# passes an explicit model (haiku|sonnet|opus, per stage) and effort 'high'. Script = tool_input.script, or
+# passes an explicit model (sonnet|opus, per stage) and effort 'high'. Script = tool_input.script, or
 # the file at tool_input.scriptPath; a named workflow (no script) is skipped. Denies with the stage table.
 # ponytail: textual counts, not a JS parse — agent( calls vs literal `model: 'x'` vs `effort: 'high'`; a model
 # held in a variable, an agent( inside a comment/string, or meta.phases `model:` entries skew it. Upgrade
@@ -21,14 +21,14 @@ fi
 count() { grep -oE -- "$1" <<< "$SCRIPT" | wc -l | tr -d ' '; }
 AGENTS=$(count '(^|[^[:alnum:]_$])agent\(')
 [ "$AGENTS" -gt 0 ] || exit 0
-MODELS=$(count "model[[:space:]]*:[[:space:]]*['\"\`](haiku|sonnet|opus)['\"\`]")
+MODELS=$(count "model[[:space:]]*:[[:space:]]*['\"\`](sonnet|opus)['\"\`]")
 EFFORTS=$(count "effort[[:space:]]*:[[:space:]]*['\"\`]high['\"\`]")
 EFFORT_ANY=$(count 'effort[[:space:]]*:')
 
 PROBLEMS=""
-[ "$MODELS" -ge "$AGENTS" ] || PROBLEMS+="$AGENTS agent() call(s) but $MODELS literal model: haiku|sonnet|opus; "
+[ "$MODELS" -ge "$AGENTS" ] || PROBLEMS+="$AGENTS agent() call(s) but $MODELS literal model: sonnet|opus; "
 [ "$EFFORTS" -ge "$AGENTS" ] || PROBLEMS+="$AGENTS agent() call(s) but $EFFORTS literal effort: 'high'; "
 [ "$EFFORT_ANY" -le "$EFFORTS" ] || PROBLEMS+="$((EFFORT_ANY - EFFORTS)) effort: value(s) other than 'high'; "
 [ -n "$PROBLEMS" ] || exit 0
 
-pretool_decision deny "CLAUDE.md Workflow Subagent Models: ${PROBLEMS%; }. Every agent() call needs {model, effort: 'high'} — no session-model inherit, effort ALWAYS high. Model per stage: Mechanical (extract/transform/dedup/label) → 'haiku'; Content (drafting, finding, single-dimension review) → 'sonnet'; Hard (adversarial verify, judge, synthesis; verify agents; Claude review agents per Code Review risk rule) → 'opus'. Fix the script and re-run."
+pretool_decision deny "CLAUDE.md Workflow Subagent Models: ${PROBLEMS%; }. Every agent() call needs {model, effort: 'high'} — no session-model inherit, effort ALWAYS high. Model per stage (sonnet|opus only): Mechanical/Content (extract/transform/dedup/label, drafting, finding, single-dimension review) → 'sonnet'; Hard (adversarial verify, judge, synthesis; verify agents; Claude review agents per Code Review risk rule) → 'opus'. Fix the script and re-run."

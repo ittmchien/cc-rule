@@ -150,37 +150,54 @@ mac_tabs_dialog() {
   run_nsalert tabs "$AGENT_NAME" "$spec"
 }
 
-# Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
-# (verify agent, >300 changed code lines, critical-area path), returns 0; else returns 1, prints nothing.
-# Used by agent-model-ask.sh to force opus. Only repos under ~/company (gate-lib IN_SCOPE).
-# ponytail: critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
-# `author.ts` no longer hits `auth`; `authorize`/`oauth` miss — add names when a real critical area slips.
-# ponytail: review/verify detection = /review|verif/i on subagent_type or description.
-review_needs_opus() {
-  local text sid CWD CMD="" reason lines critical
-  local big_diff_lines=300
-  # Whole path-segment names (`auth/`, `auth.ts`, not `author.ts`), or any .sql file.
-  local critical_re='(^|/)(auth|payments?|billing|checkout|stripe|migrations?|permissions?|rbac|security|api|schema)(/|\.|-|_|$)|\.sql$'
-  text=$(jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"' <<< "$1" 2>/dev/null) || return 1
-  grep -qiE 'review|verif' <<< "$text" || return 1
+# DRY: Agent payload $1 runs in a git repo under ~/company (gate-lib IN_SCOPE) with a session id + cwd. Non-zero
+# otherwise. Side effect: sources gate-lib (REPO_ROOT, IN_SCOPE, pending_code_*) — call it directly, not in $(...).
+payload_in_company_scope() {
+  local sid CWD CMD=""
   sid=$(jq -r '.session_id // empty' <<< "$1")
   CWD=$(jq -r '.cwd // empty' <<< "$1")
   [ -n "$sid" ] && [ -n "$CWD" ] || return 1
-  . "$(dirname "${BASH_SOURCE[0]}")/gate-lib.sh" # sets REPO_ROOT/IN_SCOPE + pending_code_* from CWD/CMD
-  [ "$IN_SCOPE" -eq 1 ] || return 1
-  if grep -qi verif <<< "$text"; then
-    reason="verify agent"
-  else
-    lines=$(pending_code_lines "$REPO_ROOT")
-    critical=$(pending_code_files "$REPO_ROOT" | grep -iEm1 "$critical_re")
-    if [ -n "$critical" ]; then reason="critical path $critical"
-    # Size alone forces opus only when Claude is the sole reviewer (Codex unavailable); with Codex → sonnet B.
-    elif [ "$lines" -gt "$big_diff_lines" ] && ! "$(dirname "${BASH_SOURCE[0]}")/codex-review.sh" --check >/dev/null 2>&1; then
-      reason="$lines changed code lines, no Codex"
-    fi
+  . "$(dirname "${BASH_SOURCE[0]}")/gate-lib.sh"
+  [ "$IN_SCOPE" -eq 1 ]
+}
+
+# DRY: the pending diff of Agent payload $1 is risky enough for opus → prints the reason ("critical path X" or
+# "N changed code lines"), returns 0; else returns 1, prints nothing. Critical-area path always counts. Size
+# (>300 changed code lines) counts always, or — when $2 = 1 — only while Codex is unavailable (Codex covers size;
+# reason then ends ", no Codex"). Shared by review_needs_opus (review agents) and agent-model-ask.sh ([cleanup]).
+# ponytail: critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
+# `author.ts` no longer hits `auth`; `authorize`/`oauth` miss — add names when a real critical area slips.
+pending_diff_opus_reason() {
+  local codex_covers_size=${2:-0} lines critical size_note=""
+  local big_diff_lines=300
+  # Whole path-segment names (`auth/`, `auth.ts`, not `author.ts`), or any .sql file.
+  local critical_re='(^|/)(auth|payments?|billing|checkout|stripe|migrations?|permissions?|rbac|security|api|schema)(/|\.|-|_|$)|\.sql$'
+  payload_in_company_scope "$1" || return 1
+  critical=$(pending_code_files "$REPO_ROOT" | grep -iEm1 "$critical_re")
+  if [ -n "$critical" ]; then printf 'critical path %s' "$critical"; return 0; fi
+  lines=$(pending_code_lines "$REPO_ROOT")
+  [ "$lines" -gt "$big_diff_lines" ] || return 1
+  if [ "$codex_covers_size" = 1 ]; then
+    "$(dirname "${BASH_SOURCE[0]}")/codex-review.sh" --check >/dev/null 2>&1 && return 1
+    size_note=", no Codex"
   fi
-  [ -n "${reason:-}" ] || return 1
-  printf '%s' "$reason"
+  printf '%s changed code lines%s' "$lines" "$size_note"
+}
+
+# Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
+# (verify agent, critical-area path, >300 changed code lines without Codex), returns 0; else returns 1, prints
+# nothing. Used by agent-model-ask.sh to force opus. Only repos under ~/company (gate-lib IN_SCOPE).
+# ponytail: review/verify detection = /review|verif/i on subagent_type or description.
+review_needs_opus() {
+  local text
+  text=$(jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"' <<< "$1" 2>/dev/null) || return 1
+  grep -qiE 'review|verif' <<< "$text" || return 1
+  if grep -qi verif <<< "$text"; then
+    payload_in_company_scope "$1" || return 1
+    printf 'verify agent'
+    return 0
+  fi
+  pending_diff_opus_reason "$1" 1
 }
 
 # DRY: Usage Limit snapshot reader (usage-limit-gate + usage-resume-wait). $1 = snapshot, $2 = min %.

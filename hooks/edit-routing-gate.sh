@@ -30,16 +30,18 @@ bash_targets() {
 }
 
 if [ "$TOOL" = Bash ]; then
-  TARGETS=$(bash_targets)
-  [ -n "$TARGETS" ] || exit 0
-  FP=$(printf '%s' "$TARGETS" | head -1)
+  # Route on the first non-.md target: a .md write must not carry code writes past the gate (all .md → free).
+  FP=$(bash_targets | grep -v '\.md$' | head -1)
+  [ -n "$FP" ] || exit 0
 fi
 # streamline: non-project writes (scratchpad/tmp, ~/.claude config+memory)
 # aren't code edits to route — flow free
 is_project_path "$FP" || exit 0
+# Doc/spec/plan text (.md) is opus work — main loop (opus) writes it inline, no marker; Completion Check still re-verifies.
+case "$FP" in *.md) exit 0 ;; esac
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 MARK="/tmp/claude-edit-routing-$SID"
 [ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
 
 # DRY: shared decision JSON (hook-lib) — jq also escapes FP (old heredoc didn't)
-pretool_decision deny "EDIT ROUTING (main-loop$( [ "$TOOL" = Bash ] && printf ', Bash write to %s' "$FP")). Shared/called code → impact check FIRST (trace_path/search_graph callers, or LSP references). Assess tier. Light ONLY (typo/text/comment/format/config/rename/1-line) → 'touch $MARK' then retry; ack covers ONE edit. Mid (1-2 file logic)→sonnet agent. Implement (multi-file/nontrivial/architecture) / Ambiguous→agent, default sonnet (user names opus → [model:user] prefix). Delegated subagent edits need no ack."
+pretool_decision deny "EDIT ROUTING (main-loop$( [ "$TOOL" = Bash ] && printf ', Bash write to %s' "$FP")). Shared/called code → impact check FIRST (trace_path/search_graph callers, or LSP references). Code known (exact change decided, no more reading to confirm; any size) → 'touch $MARK' then retry; ack covers ONE edit. Spec/plan only (still needs reading/exploring/drafting) → agent: small→sonnet; multi-file/nontrivial/ambiguous→default sonnet (user names opus → [model:user] prefix). Delegated subagent edits need no ack."

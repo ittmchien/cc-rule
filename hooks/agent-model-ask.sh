@@ -1,6 +1,7 @@
 #!/bin/bash
 # PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Forced opus: risky review / [sdd] /
-# [cleanup] / [opus] (rule-named opus step); else default sonnet. Explicit sonnet and `[model:user] ` pass through. Fails open.
+# [opus] (rule-named opus step) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line or critical-path pending diff; else default sonnet.
+# Explicit sonnet and `[model:user] ` pass through. Fails open.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -33,9 +34,26 @@ route() {
   emit ".model = \"$1\"" "$2 → $1"
 }
 
-# `[sdd]` (tdd-split spec writer/reviewer), `[cleanup]` (commit-flow pass), `[opus]` (any other rule-named opus
-# step) → always opus.
-case "$DESC" in "[sdd]"* | "[cleanup]"* | "[opus]"*) route opus "SDD/cleanup/opus" ;; esac
+# DRY: keep an already-sonnet spawn as is, else route to sonnet ($1 = context). Exits.
+sonnet_or_keep() {
+  [ "$(jq -r '.model // empty' <<< "$TOOL_IN")" = sonnet ] && exit 0
+  case "$STYPE" in sonnet-*) exit 0 ;; esac
+  route sonnet "$1"
+}
+
+# `[sdd]` (tdd-split spec writer/reviewer), `[opus]` (any other rule-named opus step) → always opus.
+case "$DESC" in "[sdd]"* | "[opus]"*) route opus "SDD/opus" ;; esac
+
+# `[cleanup]` (commit-flow pass): opus only for a big (>300 code lines) or critical-path pending diff, else sonnet.
+# Exits before the doc/review checks below: a cleanup description is neither doc work nor a review agent.
+case "$DESC" in "[cleanup]"*)
+  if REASON=$(pending_diff_opus_reason "$IN"); then route opus "cleanup ($REASON)"; fi
+  sonnet_or_keep "cleanup (small, non-critical diff)" ;;
+esac
+
+# Doc/spec/plan work → opus (user rule): Plan agent, or doc/spec/plan named in the description.
+[ "$STYPE" = Plan ] && route opus "plan agent"
+grep -qiE '(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr)([^a-z]|$)' <<< "$DESC" && route opus "doc/spec/plan"
 
 # Code Review rule: risky review/verify → opus. The user's one-shot sonnet-ok marker skips the force.
 SID=$(jq -r '.session_id // empty' <<< "$IN")
@@ -44,9 +62,6 @@ if REASON=$(review_needs_opus "$IN"); then
   if [ -e "$SONNET_OK" ]; then rm -f "$SONNET_OK"; else route opus "risky review ($REASON)"; fi
 fi
 
-# Already sonnet (Mid tier, small/mechanical review, normal tdd-coder slice) → leave as is (after the risky-review force).
-[ "$(jq -r '.model // empty' <<< "$TOOL_IN")" = sonnet ] && exit 0
-case "$STYPE" in sonnet-*) exit 0 ;; esac
-
-# Default sonnet (user overrides via the `[model:user] ` prefix).
-route sonnet "default"
+# Default sonnet (user overrides via the `[model:user] ` prefix); already sonnet (small spec-only edit,
+# small/mechanical review, normal tdd-coder slice) stays as is — after the risky-review force.
+sonnet_or_keep "default"

@@ -2,11 +2,12 @@
 # PreToolUse (Skill|Agent|Bash): review start (codex-review.sh, Skill code-review, review Agent) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
 # post-review-change check. Cleanup gate: main-loop `[cleanup]` spawn records done; review start with pending
-# code and no done marker → deny (one-shot skip marker waives it).
+# code and no done marker → deny (one-shot skip marker waives it); small diff → deny asks inline cleanup + done touch.
 # ponytail: /review/i on agent type/description — a non-review "…review…" agent also moves it.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"
+CLEANUP_INLINE_MAX_LINES=${CLEANUP_INLINE_MAX_LINES:-100} # pending code lines at/below → inline cleanup, no agent
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 BCMD=""
@@ -39,11 +40,16 @@ CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 CMD="$BCMD" # gate-lib resolves `cd <repo> && codex-review.sh …` to that repo
 . "$(dirname "$0")/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
-# Cleanup gate: review needs the opus leftover pass first (marker lives until the commit, so re-reviews pass).
+# Cleanup gate: review needs the cleanup leftover pass first (marker lives until the commit, so re-reviews pass).
 CLEANUP_DONE=$(cleanup_marker done "$SID"); CLEANUP_SKIP=$(cleanup_marker skip "$SID")
 if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && [ -n "$(pending_code_files "$REPO_ROOT")" ]; then
   if [ ! -e "$CLEANUP_SKIP" ]; then
-    pretool_decision deny "Commit flow: run the opus cleanup pass first: spawn Agent description \`[cleanup] <summary>\` (forced opus; removes leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff, reports file:line), wait for it, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
+    # Token cost: small diff is already in main context — cleanup inline, an agent would re-read it.
+    if [ "$(pending_code_lines "$REPO_ROOT")" -le "$CLEANUP_INLINE_MAX_LINES" ]; then
+      pretool_decision deny "Commit flow: small diff (≤$CLEANUP_INLINE_MAX_LINES code lines) → cleanup pass inline, no agent: remove leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff (behavior kept), then \`touch $CLEANUP_DONE\` (own Bash call), retry."
+      exit 0
+    fi
+    pretool_decision deny "Commit flow: run the cleanup pass first: spawn Agent description \`[cleanup] <summary>\` (hook sets the model: opus if >300 code lines or a critical path, else sonnet; removes leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff, reports file:line), wait for it, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
     exit 0
   fi
   rm -f "$CLEANUP_SKIP"; touch "$CLEANUP_DONE" # skip = waived for this commit, re-reviews pass
