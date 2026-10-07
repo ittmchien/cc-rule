@@ -175,6 +175,12 @@
             "command": "/Users/comchientrung/.claude/hooks/i18n-parity-gate.sh",
             "statusMessage": "Checking i18n key parity...",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/env-example-gate.sh",
+            "timeout": 10,
+            "statusMessage": "Checking .env.example for new env vars..."
           }
         ],
         "matcher": "Bash"
@@ -274,6 +280,37 @@
             "timeout": 600
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh gate",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Workflow",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/workflow-model-gate.sh",
+            "timeout": 5,
+            "statusMessage": "Checking workflow agent models..."
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/old-project-readonly-gate.sh",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -358,6 +395,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh stop",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SubagentStart": [
@@ -411,6 +457,15 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/answer-repeat-gate.sh prompt",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh prompt",
             "timeout": 5
           }
         ]

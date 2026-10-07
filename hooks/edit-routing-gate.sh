@@ -21,26 +21,12 @@ if [ "$TOOL" != Bash ] && printf '%s' "$FP" | grep -qE "^(/private)?$MARKER_TMP_
 fi
 [ -n "$AGENT" ] && exit 0
 
-# Bash: project paths the command writes to. Quoted text is blanked first (commit
-# messages, echo strings); heredoc bodies only feed python/node literal-path writes.
-# ponytail: no cd tracking, quoted redirect targets missed — false negatives over false positives.
+# Bash: project paths the command writes to (DRY: extractor in bash-write-targets-lib.sh).
+. "$(dirname "$0")/bash-write-targets-lib.sh"
 bash_targets() {
-  local cmd cwd t
-  cmd=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
-  cwd=$(printf '%s' "$IN" | jq -r '.cwd // empty')
-  case "$cmd" in git\ *|*typecheck-queue.sh*|*"ot-auto-log.sh type"*) return 0 ;; esac
-  {
-    printf '%s\n' "$cmd" | awk '!d && /<<-?[[:space:]]*["'\'']?[A-Za-z_]+/ { print; match($0, /<<-?[[:space:]]*["'\'']?[A-Za-z_]+/); d=substr($0, RSTART, RLENGTH); gsub(/[<"'\''[:space:]-]/, "", d); next } d && $0==d { d=""; next } !d { print }' \
-      | sed -E "s/'[^']*'/Q/g; s/\"[^\"]*\"/Q/g" \
-      | grep -oE '(^|[^0-9&>=-])>>?[[:space:]]*[^[:space:]&;|<>()]+|tee([[:space:]]+-a)?[[:space:]]+[^[:space:]&;|<>()-][^[:space:]&;|<>()]*|(sed|perl)[[:space:]][^;&|]*-i[^;&|]*' \
-      | sed -E 's/^[^>]*>>?[[:space:]]*//; s/^tee([[:space:]]+-a)?[[:space:]]+//; s/^(sed|perl)[[:space:]].*[[:space:]]//'
-    printf '%s\n' "$cmd" | grep -oE "(open\(|writeFileSync\(|writeFile\(|Path\()[[:space:]]*['\"][^'\"]+['\"][[:space:]]*(,[[:space:]]*['\"][wa]|\)\.write_)" \
-      | sed -E "s/^[^'\"]*['\"]//; s/['\"].*//"
-  } | while read -r t; do
-    case "$t" in ''|Q|\$*|/dev/*|[0-9]*|\{\}) continue ;; esac
-    case "$t" in "~/"*) t="$HOME/${t#\~/}" ;; /*) ;; *) t="$cwd/$t" ;; esac
-    is_project_path "$t" && printf '%s\n' "$t"
-  done
+  local t
+  bash_write_targets "$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')" "$(printf '%s' "$IN" | jq -r '.cwd // empty')" |
+    while read -r t; do is_project_path "$t" && printf '%s\n' "$t"; done
 }
 
 if [ "$TOOL" = Bash ]; then

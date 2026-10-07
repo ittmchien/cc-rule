@@ -1,0 +1,34 @@
+#!/bin/bash
+# PreToolUse (Workflow): CLAUDE.md "Workflow Subagent Models" — every agent() call in a Workflow script
+# passes an explicit model (haiku|sonnet|opus, per stage) and effort 'high'. Script = tool_input.script, or
+# the file at tool_input.scriptPath; a named workflow (no script) is skipped. Denies with the stage table.
+# ponytail: textual counts, not a JS parse — agent( calls vs literal `model: 'x'` vs `effort: 'high'`; a model
+# held in a variable, an agent( inside a comment/string, or meta.phases `model:` entries skew it. Upgrade
+# path: parse with node --check + AST if a real script slips through or trips it.
+set -u
+. "$(dirname "$0")/hook-lib.sh"
+IN=$(cat)
+SCRIPT=$(jq -r '.tool_input.script // empty' <<< "$IN" 2>/dev/null)
+if [ -z "$SCRIPT" ]; then
+  FILE=$(jq -r '.tool_input.scriptPath // empty' <<< "$IN" 2>/dev/null)
+  [ -n "$FILE" ] || exit 0 # named workflow: its own script was vetted when saved
+  case "$FILE" in /*) ;; *) FILE="$(jq -r '.cwd // empty' <<< "$IN")/$FILE" ;; esac
+  SCRIPT=$(cat "$FILE" 2>/dev/null) || exit 0
+fi
+[ -n "$SCRIPT" ] || exit 0
+
+# Occurrences of ERE $1 in the script.
+count() { grep -oE -- "$1" <<< "$SCRIPT" | wc -l | tr -d ' '; }
+AGENTS=$(count '(^|[^[:alnum:]_$])agent\(')
+[ "$AGENTS" -gt 0 ] || exit 0
+MODELS=$(count "model[[:space:]]*:[[:space:]]*['\"\`](haiku|sonnet|opus)['\"\`]")
+EFFORTS=$(count "effort[[:space:]]*:[[:space:]]*['\"\`]high['\"\`]")
+EFFORT_ANY=$(count 'effort[[:space:]]*:')
+
+PROBLEMS=""
+[ "$MODELS" -ge "$AGENTS" ] || PROBLEMS+="$AGENTS agent() call(s) but $MODELS literal model: haiku|sonnet|opus; "
+[ "$EFFORTS" -ge "$AGENTS" ] || PROBLEMS+="$AGENTS agent() call(s) but $EFFORTS literal effort: 'high'; "
+[ "$EFFORT_ANY" -le "$EFFORTS" ] || PROBLEMS+="$((EFFORT_ANY - EFFORTS)) effort: value(s) other than 'high'; "
+[ -n "$PROBLEMS" ] || exit 0
+
+pretool_decision deny "CLAUDE.md Workflow Subagent Models: ${PROBLEMS%; }. Every agent() call needs {model, effort: 'high'} — no session-model inherit, effort ALWAYS high. Model per stage: Mechanical (extract/transform/dedup/label) → 'haiku'; Content (drafting, finding, single-dimension review) → 'sonnet'; Hard (adversarial verify, judge, synthesis; verify agents; Claude review agents per Code Review risk rule) → 'opus'. Fix the script and re-run."

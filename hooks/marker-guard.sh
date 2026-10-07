@@ -1,17 +1,67 @@
 #!/bin/bash
-# PreToolUse (Bash): gate markers are MAIN-LOOP authority. A subagent touching
-# claude-reviewed-/claude-docsync-/etc would self-approve past the review/docs/
-# branch/completion gates without the work being done — deny any subagent Bash
-# command that references a gate-marker path, UNLESS provably read-only (see
-# is_read_only_cmd); else deny, fail closed. Main loop (no agent_type) flows free.
+# PreToolUse (Bash): gate markers are MAIN-LOOP authority — a subagent writing a REAL marker would
+# self-approve past the gates. Main loop flows free; a subagent is denied only when, after (a) dropping
+# cat/tee heredoc data bodies: (b) it names an absolute real marker location (MARKER_RE) and is not
+# read-only, or (c) a write destination is a cwd-relative bare marker name. Bare mentions and fake
+# markers under other dirs (test fixtures) pass.
+# ponytail: token heuristics, not a shell parser. Missed: `D=/tmp; touch $D/claude-reviewed-x`, relative
+# writes inside interpreter code, sudo/wrapper writes, a cat/tee-written file run later. Upgrade: real
+# shell parse (shfmt AST) resolving vars + cwd.
 set -u
-# shared marker list: MARKER_CMD_RE + log_subagent_block live in hook-lib.sh
+# shared marker list: MARKER_NAMES/MARKER_RE/MARKER_CMD_RE + log_subagent_block live in hook-lib.sh
 . "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
 AGENT_TYPE=$(printf '%s' "$IN" | jq -r '.agent_type // empty')
 [ -z "$AGENT_TYPE" ] && exit 0
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
+# cheap pre-filter: nothing marker-ish anywhere → allow
 printf '%s' "$CMD" | grep -qE "$MARKER_CMD_RE" || exit 0
+
+# (a) Drop bodies of heredocs consumed by cat/tee (data written to a file). The `<<'EOF'`
+# line stays. Kept (fail closed): heredocs fed to interpreters, `$(`/backtick before the
+# `<<` (`bash -c "$(cat <<EOF`), here-strings.
+strip_data_heredocs() {
+  awk -v q="'" '
+    skip { t = $0; if (tabs) sub(/^\t+/, "", t); if (t == delim) skip = 0; next }
+    {
+      print
+      idx = index($0, "<<")
+      if (!idx || substr($0, idx, 3) == "<<<") next
+      pre = substr($0, 1, idx - 1); rest = substr($0, idx + 2)
+      tabs = 0; if (substr(rest, 1, 1) == "-") { tabs = 1; rest = substr(rest, 2) }
+      sub("^[ \t]*[\"" q "]?", "", rest)
+      if (!match(rest, /^[A-Za-z0-9_]+/)) next
+      delim = substr(rest, 1, RLENGTH); tail = substr(rest, RLENGTH + 1)
+      if (pre !~ /(^|[^A-Za-z0-9_.\/-])(cat|tee)([ \t]|$)/) next
+      if (pre ~ /\$\(|`/) next
+      interp = "(^|[|;&(][ \t]*)(bash|sh|zsh|dash|ksh|python[0-9.]*|node|perl|ruby|php|osascript|deno|bun)([ \t]|$)"
+      if (pre ~ interp || tail ~ interp) next
+      skip = 1
+    }'
+}
+CHK=$(printf '%s\n' "$CMD" | strip_data_heredocs)
+
+# (c) cwd-relative write of a bare marker name: destination of `>`/`>>`, any arg of
+# touch/tee, last arg of cp/mv/ln/install. Exit 0 = found.
+has_bare_marker_write() {
+  awk -v names="$MARKER_NAMES" -v q="'" '
+    function bare(w) {
+      sub("^[\"" q "(]+", "", w)
+      return w ~ ("^claude-(" names ")-") && w !~ /\//
+    }
+    BEGIN { RS = "[;&|\n]+" }
+    {
+      line = $0; gsub(/>+/, " & ", line)
+      n = split(line, f, /[ \t]+/)
+      s = 1
+      while (s <= n && (f[s] == "" || f[s] ~ /^(then|do|else|time|nohup|command|!)$/)) s++
+      head = f[s]
+      for (i = s; i < n; i++) if (f[i] ~ /^>+$/ && bare(f[i + 1])) { found = 1 }
+      if (head == "touch" || head == "tee") { for (i = s + 1; i <= n; i++) if (bare(f[i])) found = 1 }
+      else if (head ~ /^(cp|mv|ln|install)$/ && bare(f[n])) found = 1
+    }
+    END { exit !found }'
+}
 
 # Read-only = no redirect/heredoc/`<(`/`$(`/backtick AND every ;&| newline segment starts
 # with an allow-listed read-only command (write commands are denied as segment heads).
@@ -29,14 +79,21 @@ is_read_only_cmd() {
   done <<< "$segs"
   return 0
 }
-is_read_only_cmd "$CMD" && exit 0
+
+# (b) absolute real marker location (checked after (a)), not read-only → deny
+if printf '%s' "$CHK" | grep -qE "$MARKER_RE"; then
+  is_read_only_cmd "$CHK" || DENY=1
+fi
+# (c) bare relative marker write (never read-only: it is a write by construction)
+[ -z "${DENY:-}" ] && printf '%s\n' "$CHK" | has_bare_marker_write && DENY=1
+[ -z "${DENY:-}" ] && exit 0
 
 # SBG: main loop can't see this deny (subagent's own tool result), so log it
 # for subagent-blocked-gate.sh (Stop hook) to surface. One line per block.
 # ponytail: whitespace-split match, not a real shell tokenizer — quoted paths
 # with spaces won't isolate cleanly, good enough for the marker-path case.
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
-MATCH=$(printf '%s' "$CMD" | tr ' ' '\n' | grep -E "$MARKER_CMD_RE" | tr '\n' ',' | sed 's/,$//')
+MATCH=$(printf '%s' "$CHK" | tr ' ' '\n' | grep -E "$MARKER_CMD_RE" | tr '\n' ',' | sed 's/,$//')
 log_subagent_block "$SID" "$AGENT_TYPE" "$MATCH" "$CMD"
 
 # DRY: shared decision JSON (hook-lib)
