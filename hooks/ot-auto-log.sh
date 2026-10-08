@@ -7,9 +7,10 @@
 #   turn-start-<sid> (per chat), turn-<sid> (track targets), ot-type ("sid,start,type" lines),
 #   intervals.csv (one prompt->stop turn: turn_start,turn_end,repo,branch,ticket,ot_type;
 #   old 2-column rows stay valid).
-# OT type per Claude session: bug = fix bug/release (self-initiated OT), adhoc = specifically
-#   requested task, none = personal work (recorded in intervals, never flushed). Until set, each
-#   OT prompt asks, `gate` denies every tool but AskUserQuestion/ToolSearch/`type`, `stop` blocks once.
+# OT type per OT session (one answer covers every chat): bug = fix bug/release (self-initiated OT),
+#   adhoc = specifically requested task, none = personal work (recorded in intervals, never flushed).
+#   Until set, each OT prompt asks, `gate` denies every tool but AskUserQuestion/ToolSearch/`type`,
+#   `stop` blocks once.
 # `track` logs a turn as none when all its explicit targets are outside ~/company.
 # Flush writes one CSV row per ot_type (span of that type's turns).
 # ponytail: one global marker, no per-repo split.
@@ -41,18 +42,18 @@ START=""; LAST=""
 [ -f "$MARKER" ] && IFS=, read -r START LAST _ < "$MARKER"  # extra fields (old 3-field markers) ignored
 if [ -n "$START" ] && ! { stamped "$START" && stamped "$LAST"; }; then START=""; fi
 
-# OT type of Claude session $1 in OT session $2.
-session_type() { awk -F, -v s="$1" -v t="$2" '$1==s && $2==t {print $3; exit}' "$TYPE_FILE" 2>/dev/null; }
+# OT type of OT session $1, shared by every chat (latest line wins; old per-chat lines stay readable).
+session_type() { awk -F, -v t="$1" '$2==t {v=$3} END {print v}' "$TYPE_FILE" 2>/dev/null; }
 # $1=value (awk var v)  $2=awk filter: keep only matching ot-type lines.
 filter_types() { [ -f "$TYPE_FILE" ] && awk -F, -v v="$1" "$2" "$TYPE_FILE" > "$TYPE_FILE.tmp" && mv "$TYPE_FILE.tmp" "$TYPE_FILE"; return 0; }
 
-# Manual mode (no hook payload): record this Claude session's OT type.
+# Manual mode (no hook payload): record the open OT session's type for all chats ($3 = chat that set it).
 if [ "$MODE" = type ]; then
   [[ "${2:-}" =~ ^(bug|adhoc|none)$ && -n "${3:-}" ]] || { echo "usage: ot-auto-log.sh type <bug|adhoc|none> <session_id>" >&2; exit 1; }
   [ -n "$START" ] || { echo "no open OT session" >&2; exit 1; }
-  filter_types "$3" '$1!=v'
-  echo "$3,$START,$2" >> "$TYPE_FILE"
-  echo "OT type for session $3 (OT session $START) set to $2"
+  # One atomic rename: a parallel chat's stop never sees the session without a type.
+  { awk -F, -v v="$START" '$2!=v' "$TYPE_FILE" 2>/dev/null; echo "$3,$START,$2"; } > "$TYPE_FILE.$$" && mv "$TYPE_FILE.$$" "$TYPE_FILE"
+  echo "OT type for OT session $START (all chats, set by $3) set to $2"
   exit 0
 fi
 
@@ -101,10 +102,10 @@ if [ "$MODE" = track ]; then
   exit 0
 fi
 
-# True while this chat is in an OT session with no type chosen yet (fails open without a sid).
-needs_type() { in_ot && [ -n "$START" ] && [ -n "$SID" ] && [ -z "$(session_type "$SID" "$START")" ]; }
+# True while the open OT session has no type chosen yet (fails open without a sid).
+needs_type() { in_ot && [ -n "$START" ] && [ -n "$SID" ] && [ -z "$(session_type "$START")" ]; }
 # The one ask text, reused by prompt/gate/stop (third option none = personal work, not OT).
-ask_msg() { printf 'OT type not set for this chat. AskUserQuestion (VN) "OT này tự làm hay được yêu cầu?" options "Tự OT / Fix bug/release" (bug) / "Được yêu cầu — Additional adhoc task, specifically requested OT" (adhoc) / "Việc cá nhân — không tính OT" (none), then run ~/.claude/hooks/ot-auto-log.sh type <bug|adhoc|none> %s in its own Bash call.' "$SID"; }
+ask_msg() { printf 'OT type not set for this OT session (one answer covers every chat). AskUserQuestion (VN) "OT này tự làm hay được yêu cầu?" options "Tự OT / Fix bug/release" (bug) / "Được yêu cầu — Additional adhoc task, specifically requested OT" (adhoc) / "Việc cá nhân — không tính OT" (none), then run ~/.claude/hooks/ot-auto-log.sh type <bug|adhoc|none> %s in its own Bash call.' "$SID"; }
 TYPE_CMD_RE='^[[:space:]]*[^[:space:];&|$`]*ot-auto-log\.sh[[:space:]]+type[[:space:]]+(bug|adhoc|none)[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*$'
 
 # Gate (PreToolUse): until the type is set only the ask, ToolSearch and the main loop's type command run.
@@ -115,7 +116,7 @@ if [ "$MODE" = gate ]; then
   if is_subagent "$IN"; then
     # A subagent must not pick the type for the user; log once for subagent-blocked-gate.sh.
     grep -qs $'\tot-type\t' "$SUBAGENT_BLOCK_DIR/$SID" || log_subagent_block "$SID" "$AGENT" ot-type "$CMD"
-    pretool_decision deny 'OT type not set for this chat — do NOT retry or work around. Stop this step, finish what you can, and make the FIRST line of your final report: `BLOCKED: ot-type — main must ask user`. Main loop is notified automatically.'
+    pretool_decision deny 'OT type not set for this OT session — do NOT retry or work around. Stop this step, finish what you can, and make the FIRST line of your final report: `BLOCKED: ot-type — main must ask user`. Main loop is notified automatically.'
     exit 0
   fi
   [ "$TOOL" = Bash ] && [[ "$CMD" =~ $TYPE_CMD_RE ]] && exit 0
@@ -145,7 +146,7 @@ if [ "$MODE" = stop ]; then
   fi
   if [ -n "$TURN_START" ]; then
     ensure_header "$INTERVALS" "turn_start,turn_end" "turn_start,turn_end,repo,branch,ticket,ot_type"
-    DIR=$CWD; TOP=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null); TYPE=$(session_type "$SID" "$START")
+    DIR=$CWD; TOP=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null); TYPE=$(session_type "$START")
     # Turn worked only outside ~/company (track) → not OT: type none, repo/branch of its dominant target.
     if [ -s "$TURN" ] && ! grep -qx company "$TURN"; then
       DIR=$(sort "$TURN" | uniq -c | sort -rn | head -1 | sed -E 's/^ *[0-9]+ //'); TOP=$DIR; TYPE=none
@@ -180,7 +181,7 @@ in_ot || exit 0
 START="${START:-$NOW}"
 save "$START"
 [ -n "$TURN_START_FILE" ] && echo "$NOW" > "$TURN_START_FILE"  # a prompt during an open turn restarts it
-# No OT type for this Claude session yet: ask on every prompt until `type` is run.
+# No OT type for this OT session yet: ask on every prompt (any chat) until `type` is run once.
 if needs_type; then
   jq -cn --arg c "$(ask_msg)" '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:$c}}'
 fi

@@ -214,7 +214,7 @@ Trigger "daily report" → load skill `daily-report` (Skill tool) FIRST and foll
 
 Hook `ot-auto-log.sh` (UserPromptSubmit + Stop; only `.cwd` under `~/company/`) records OT: Sat/Sun whole day, weekday from 18:00; before 08:00 = previous workday. State files and CSV layout → skill `ot-report`.
 
-OT type per CHAT: `bug` = `Fix bug/release` (incl. self-initiated OT), `adhoc` = `Additional adhoc task, specifically requested OT` (someone requested it), `none` = personal work (not OT; excluded from CSV/report). First OT prompt of each session (created in OT, or first prompt after OT starts) → AskUserQuestion (VN) "tự làm hay được yêu cầu?" → run `~/.claude/hooks/ot-auto-log.sh type <bug|adhoc|none> <session_id>` (own Bash call, main loop only). Enforced `ot-auto-log.sh gate` (PreToolUse `*`: only AskUserQuestion/ToolSearch/type cmd until set) + Stop block once.
+OT type per OT SESSION (one answer covers every chat in it; new OT session → ask again): `bug` = `Fix bug/release` (incl. self-initiated OT), `adhoc` = `Additional adhoc task, specifically requested OT` (someone requested it), `none` = personal work (not OT; excluded from CSV/report). First OT prompt of the OT session (any chat) → AskUserQuestion (VN) "tự làm hay được yêu cầu?" → run `~/.claude/hooks/ot-auto-log.sh type <bug|adhoc|none> <session_id>` (own Bash call, main loop only). Enforced `ot-auto-log.sh gate` (PreToolUse `*`: only AskUserQuestion/ToolSearch/type cmd until set) + Stop block once.
 Turn whose targets are all outside `~/company` → logged `none` (not OT). Enforced `ot-auto-log.sh track` (PostToolUse `*`).
 
 Trigger "report OT"/"tổng hợp OT", or Daily Report step 8 → load skill `ot-report` (Skill tool) FIRST and follow it exactly.
