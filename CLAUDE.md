@@ -177,6 +177,8 @@ Trigger: new task while uncommitted/unpushed WIP exists.
 
 Default base = `release`. User-named base wins; not named → `release`, no ask. ALL new branches (feat/fix/hotfix/chore). Does NOT change MR target — MR rule still asks.
 
+Name = `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/<ticket>` via skill `hotfix-flow`; no ticket → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it. Enforced `git-rules-guard.sh` (prefix check; user-named → marker from deny msg).
+
 Direction: `origin/release` → task branch = OK. Task branch → `release` = NEVER by me (deploy-owned; only via deploy MR). `origin/dev` → task branch = NEVER; dev merge only on `<branch>-test` (Hotfix Flow). Exception: `sync/*` (Sync Release Into Branch).
 
 "Base from `<base>`" = checkout local `<base>`, branch FROM it — never track/upstream `<base>` (`checkout -b <new> origin/<base>` / `--track` banned; enforced `git-rules-guard.sh`). Flow: `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).

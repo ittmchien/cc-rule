@@ -133,8 +133,19 @@ fi
 
 # Task Hygiene: branch creation needs user approval — unless the user already
 # asked for it this turn (Claude touches the one-shot marker, no re-ask)
+# Raw CMD (not quote-blanked RB_CMD): `bash -lc 'git checkout -b x'` must still be caught.
 if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|branch[[:space:]]+[^-[:space:]])'; then
+  # Branch Naming rule: <type>/<slug> — never Linear's gitBranchName (username/...). Checked before the
+  # approval marker so a bad name doesn't burn it. User named this exact branch → name marker, which
+  # also counts as the branch approval (one override, no second deny).
+  # Every created branch in the command is checked; the first bad name is reported.
+  NEW_BRANCH=$(printf '%s' "$CMD" | grep -oE "(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|${GIT_SUB}branch)[[:space:]]+[^-;&|[:space:]][^;&|[:space:]]*" | awk '{print $NF}' | tr -d "'\"" | grep -vE '^(feat|fix|hotfix|chore|refactor|sync|deploy)/' | head -1)
+  NMARK="/tmp/claude-branch-name-ok-$SID"
   BMARK="/tmp/claude-branch-ok-$SID"
+  if [ -n "$NEW_BRANCH" ]; then
+    [ -f "$NMARK" ] || decide deny "CLAUDE.md Branch Naming: '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/<ticket> via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
+    rm -f "$NMARK"; touch "$BMARK"
+  fi
   if [ -f "$BMARK" ]; then
     rm -f "$BMARK"
   else
