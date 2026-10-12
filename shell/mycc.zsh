@@ -29,5 +29,8 @@ mycc() {
   if [[ "${args[*]}" != *"--effort"* ]]; then
     extra+=(--effort high)
   fi
+  # MXterm sets no TERM_PROGRAM, so Claude Code prints markdown links as "text (url)": force OSC 8 hyperlinks
+  # there (claude-code honors FORCE_HYPERLINK; a user-set value, e.g. 0, wins).
+  [[ -n "$MXTERM_SESSION" ]] && local -x FORCE_HYPERLINK="${FORCE_HYPERLINK:-1}"
   "${gw[@]}" claude --dangerously-skip-permissions "${extra[@]}" "${args[@]}"
 }
