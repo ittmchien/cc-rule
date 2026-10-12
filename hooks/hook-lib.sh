@@ -118,6 +118,7 @@ run_nsalert() {
 # option, stacked vertically (bold label + wrapped description; nothing truncated). $1 title, $2 text,
 # $3 default option label ("" = none; gets Return), $4.. option pairs `<label> <description>` (description may
 # be ""); the alert's own "Answer in chat" button is always added. Always waits for the user.
+# env DIALOG_FREE_TEXT=1 (ask-dialog.sh) adds an "Other" text field: Send / Return there prints the typed text.
 # Prints the clicked option label, `chat`, or `away` (user left while it was open; exit 0); osascript failure
 # (no GUI) → non-zero, nothing printed. Text goes via argv: no escaping. The alert itself lives in nsalert.js.
 mac_button_dialog() {
@@ -138,7 +139,8 @@ mac_button_dialog() {
 
 # DRY: ONE macOS dialog with a tab per AskUserQuestion question (ask-dialog.sh, 2+ questions) via nsalert.js
 # `tabs`. $1 = AskUserQuestion tool_input JSON. Buttons "Submit" + "Answer in chat". Prints one answer line per
-# question, in order (multi-select joined ", "). Non-zero (nothing printed) = chat, a question left unanswered,
+# question, in order (multi-select joined ", "; each tab has an "Other" radio/checkbox + text field: typing checks
+# it, its text counts only while checked). Non-zero (nothing printed) = chat, a question left unanswered,
 # no GUI, or user left while open (run_nsalert). Always waits for the user.
 mac_tabs_dialog() {
   local spec

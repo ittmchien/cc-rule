@@ -14,7 +14,7 @@ User question (incl. mid-task) → answer right away, then repeat the answer at 
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: every dialog has an "Answer in chat" button (→ normal chat UI) and always waits for the user (no timeouts); 2+ questions = ONE tabbed dialog (tab = `header`); no GUI → normal chat UI. User away from Mac (idle or screen locked, also while a dialog is open) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
+Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: every dialog has an "Answer in chat" button (→ normal chat UI) + "Other" text field (typed = answer; picking an option instead ignores it) and always waits for the user (no timeouts); 2+ questions = ONE tabbed dialog (tab = `header`); no GUI → normal chat UI. User away from Mac (idle or screen locked, also while a dialog is open) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
 
 ## No Fabrication (everything)
 

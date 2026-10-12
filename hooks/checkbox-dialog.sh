@@ -1,7 +1,7 @@
 #!/bin/bash
 # macOS checkbox dialog (JXA NSAlert; no built-in checkbox dialog exists).
 # Usage: checkbox-dialog.sh <title> <prompt> <item>...   (no item pre-checked; scrolls when many; always waits)
-# stdout = checked items, one per line. Exit: 0 OK (maybe none checked) | 3 chat (button / user left) | 1 error/no GUI.
+# stdout = checked items, one per line (+ "Other" text as a last line while its box is checked; env DIALOG_FREE_TEXT=1). Exit: 0 OK (maybe none checked) | 3 chat (button / user left) | 1 error/no GUI.
 # CHECKBOX_DIALOG_DRY="item1|item2" | chat skips the GUI (tests).
 set -u
 [ "$#" -ge 3 ] || exit 1

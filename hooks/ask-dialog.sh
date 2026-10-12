@@ -11,6 +11,8 @@ is_subagent "$IN" && exit 0
 TOOL_IN=$(jq -c '.tool_input // empty' <<< "$IN") && [ -n "$TOOL_IN" ] || exit 0
 COUNT=$(jq -r '.questions | length' <<< "$TOOL_IN") || exit 0
 case "$COUNT" in '' | 0 | *[!0-9]*) exit 0 ;; esac
+# Free-text "Other" field in every dialog (nsalert.js): typed text becomes the answer, like the chat UI's Other.
+export DIALOG_FREE_TEXT=1
 
 # PRESET = one answer line per question when answers are known up front: DRY seam, or ONE tabbed dialog for 2+ questions.
 PRESET=$(printf '%s' "${ASK_DIALOG_DRY:-}" | tr '|' '\n')
