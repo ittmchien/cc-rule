@@ -288,7 +288,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"

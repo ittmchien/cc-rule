@@ -30,6 +30,9 @@ IFS=$'\x1f' read -r SID TOOL PROMPT < <(jq -r '[.session_id // "", .tool_name //
 [ -n "$SID" ] || exit 0
 STATE="${SKILL_TRIGGER_STATE_DIR:-$HOME/.claude/hooks/state/skill-trigger}/due-$SID"
 SKIP="${SKILL_TRIGGER_MARKER_DIR:-/tmp}/claude-skill-ok-$SID"
+# Browser MCP: the user asked commit/push → browser-close-stop.sh closes this session's Chrome at turn end (consumes
+# it; persists while deferred). Skip marker (words only mentioned) cancels it.
+CLOSE="${SKILL_TRIGGER_MARKER_DIR:-/tmp}/claude-browser-close-$SID"
 
 # Skills whose every regex matches prompt $1, one per line.
 due_skills() {
@@ -61,6 +64,7 @@ if [ "$MODE" = prompt ]; then
   DUE=$(due_skills "$PROMPT")
   [ -n "$DUE" ] || exit 0
   mkdir -p "$(dirname "$STATE")" && printf '%s\n' "$DUE" > "$STATE"
+  grep -qxF commit-flow <<< "$DUE" && touch "$CLOSE"
   CTX=$(while read -r s; do printf 'Skill trigger: load skill `%s` (Skill tool) FIRST and follow it exactly. ' "$s"; done <<< "$DUE")
   jq -cn --arg c "$CTX" '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:$c}}'
   exit 0
@@ -83,7 +87,8 @@ fi
 # The marker touch must run, else the escape would be gated too.
 if [ "$TOOL" = Bash ]; then
   CMD=$(jq -r '.tool_input.command // empty' <<< "$IN")
-  [ "$CMD" = "touch $SKIP" ] && exit 0
+  # Words only mentioned → no commit/push asked: cancel the Chrome close here (the touch may be the turn's last call).
+  [ "$CMD" = "touch $SKIP" ] && { rm -f "$CLOSE"; exit 0; }
 fi
 pretool_decision deny "CLAUDE.md skill trigger: load skill $(paste -sd, - < "$STATE" | sed 's/,/, /g') (Skill tool) FIRST and follow it exactly — every other tool is denied until then. The user only mentioned the words (not a request for that procedure) → \`touch $SKIP\` (own Bash call, skips all due skills this turn, one-shot)."
 exit 0
