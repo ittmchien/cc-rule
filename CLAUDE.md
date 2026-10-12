@@ -198,7 +198,7 @@ Trigger ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — bra
 
 Always-on (not trigger-bound):
 6. NO MR/tag creation (no glab/gh/API) — text + links only. Enforced `git-rules-guard.sh` (mr/pr/release create, glab/gh api + curl writes to MR/PR/tag/release endpoints, `git tag <name>`, push of tags).
-7. MR prepared this session → every later done-report on that branch ENDS with MR link + desc (auto-copied), refreshed from current diff.
+7. MR prepared this session → every later done-report on that branch ENDS with MR link (mr-prep step 5: push check, hyperlink on target name) + desc (auto-copied), refreshed from current diff.
 
 ## Deploy Prod Ticket (diaflow Linear)
 
