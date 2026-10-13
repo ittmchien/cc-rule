@@ -46,6 +46,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 - Heavy → `~/.claude/hooks/typecheck-queue.sh '<full command>'` run_in_background, no timeout param; compound → ONE quoted arg (install+commit = one slot); report queued, read task output. Wrapper's shell loop does ALL waiting — never poll/sleep-check from chat. Waits other sessions + unwrapped/external runs (prints `[queue] waiting on …`); exempt: tsserver/`--watch`/eslint server/dev servers by cmdline, editor language servers (VS Code/Cursor) by parent chain — integrated-terminal runs NOT exempt. Enforced `heavy-queue-guard.sh`.
 - Typecheck ONLY for type work, or commit-verify where pre-commit lacks it. Husky pre-commit typechecks → NEVER run own; real need (type debug/user asked) → prefix `TYPECHECK_FORCE=1`. `--no-verify` + scoped lint/build/tests normal.
+- Passed full `yarn typecheck` (wrapper at repo root, or husky) stamps tree+deps → next commit on same tree skips husky typecheck + queue; lint-staged fixes re-stamped. `typecheck-stamp.sh` + yarn shim `husky/` (→ `~/.config/husky`); reset `rm <git-dir>/claude-typecheck-ok`.
 - `git checkout|switch <branch>` (not `-b`/`-c` create, `--`/path restore) or `git commit` (wrapped counts), SAME repo → `next-server-gate.sh` kills Next server in-hook (by pid, never pattern pkill), systemMessage, command proceeds — I do nothing (user-consented exception to Spawned Process Cleanup). Heavy run in that repo → NEVER killed; hook denies once → rerun same command via wrapper.
 
 ## Usage Limit

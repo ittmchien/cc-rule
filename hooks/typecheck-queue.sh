@@ -5,6 +5,34 @@
 # sessions launched typechecks simultaneously.
 set -u
 LOCK="$HOME/.claude/hooks/.typecheck-lock"
+. "$HOME/.claude/hooks/hook-lib.sh"
+
+# Typecheck stamp (typecheck-stamp.sh): husky init → yarn shim on PATH, so a
+# wrapped `yarn typecheck` stamps + shares husky's turbo hash. Stamped-tree
+# commit = lint-staged only → no queue; lint-staged fixes re-stamped after.
+[ -f "$HOME/.config/husky/init.sh" ] && . "$HOME/.config/husky/init.sh"
+STAMP="$HOME/.claude/hooks/typecheck-stamp.sh"
+export CLAUDE_TC_RUN="$$.$RANDOM"
+IS_COMMIT=""
+is_git_commit "$*" && IS_COMMIT=1
+# single arg = whole shell command (compound `git add … && git commit …`);
+# multi arg = plain argv
+run_cmd() {
+  local rc
+  if [ $# -eq 1 ]; then bash -c "$1"; else "$@"; fi
+  rc=$?
+  [ -n "$IS_COMMIT" ] && [ $rc -eq 0 ] && "$STAMP" restamp "$CLAUDE_TC_RUN"
+  return $rc
+}
+# ponytail: stamp is checked in the wrapper's cwd repo → a `cd`/`git -C` commit
+# always queues (another repo's stamp could be fresh).
+if [ -n "$IS_COMMIT" ] && ! printf '%s' "$*" | grep -qE '(^|[;&|][[:space:]]*)cd[[:space:]]|git[[:space:]]+-C' \
+   && "$STAMP" fresh >/dev/null 2>&1; then
+  echo "[queue] tree already typechecked → commit skips typecheck + queue wait"
+  run_cmd "$@"
+  exit $?
+fi
+
 # Steal must be atomic: with parallel chats, two waiters both seeing a dead
 # holder would rm -rf twice — the second rm can delete the NEXT winner's
 # fresh lock → two holders. mv renames the dir first (only one mv wins),
@@ -20,6 +48,12 @@ while ! mkdir "$LOCK" 2>/dev/null; do
     # holder crashed between mkdir and pid write → stale after 1min
     steal; continue
   fi
+  # Silent lock wait read as a hung task (empty output for 19min, 2026-10-13) →
+  # name the holder once per holder.
+  if [ -n "$owner" ] && [ "$owner" != "${LAST_OWNER:-}" ]; then
+    echo "[queue] waiting on queue lock: pid $owner $(ps -ww -o command= -p "$owner" 2>/dev/null | cut -c1-120)"
+    LAST_OWNER=$owner
+  fi
   sleep 5
 done
 echo $$ > "$LOCK/pid"
@@ -31,7 +65,6 @@ trap 'rm -rf "$LOCK"' EXIT INT TERM
 # total order. Two-layer skip: cmdline (is_bg_proc — wrappers, waiters, dev
 # servers, tsserver/--watch) + parent chain (is_editor_service — language
 # servers only; integrated-terminal runs still count as competition).
-. "$HOME/.claude/hooks/hook-lib.sh"
 external_running() {
   local pid cmd
   for pid in $(pgrep -f "$HEAVY_PAT"); do
@@ -57,6 +90,4 @@ done
 # swap filled (19/20GB) and runs took 50min+ (2026-09-25). Cap unless caller set it.
 export TURBO_CONCURRENCY="${TURBO_CONCURRENCY:-2}"
 
-# single arg = whole shell command (compound `git add … && git commit …`);
-# multi arg = plain argv
-if [ $# -eq 1 ]; then bash -c "$1"; else "$@"; fi
+run_cmd "$@"

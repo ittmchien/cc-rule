@@ -10,25 +10,26 @@ ITEMS=(CLAUDE.md rules hooks commands agents shell)
 mkdir -p "$CLAUDE_DIR"
 mkdir -p "$REPO_DIR/hooks/state" # runtime state, gitignored, hooks expect it
 
-for item in "${ITEMS[@]}"; do
-  src="$REPO_DIR/$item"
-  dst="$CLAUDE_DIR/$item"
-
-  [ -e "$src" ] || { echo "skip $item: missing in repo"; continue; }
-
+# DRY: one symlink step for every linked item. $1 = repo src, $2 = dst,
+# $3 = label; existing real dst backed up to <dst>.bak-<timestamp>.
+link_path() {
+  local src=$1 dst=$2 label=$3 bak
   if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-    echo "ok   $item: already linked"
-    continue
+    echo "ok   $label: already linked"
+    return
   fi
-
   if [ -e "$dst" ] || [ -L "$dst" ]; then
     bak="$dst.bak-$(date +%Y%m%d%H%M%S)"
     mv "$dst" "$bak"
-    echo "back $item -> $bak"
+    echo "back $label -> $bak"
   fi
-
   ln -s "$src" "$dst"
-  echo "link $item -> $src"
+  echo "link $label -> $src"
+}
+
+for item in "${ITEMS[@]}"; do
+  [ -e "$REPO_DIR/$item" ] || { echo "skip $item: missing in repo"; continue; }
+  link_path "$REPO_DIR/$item" "$CLAUDE_DIR/$item" "$item"
 done
 
 # Skills link one dir at a time: ~/.claude/skills also holds plugin-installed
@@ -37,23 +38,18 @@ if [ -d "$REPO_DIR/skills" ]; then
   mkdir -p "$CLAUDE_DIR/skills"
   for src in "$REPO_DIR"/skills/*/; do
     src="${src%/}"
-    dst="$CLAUDE_DIR/skills/$(basename "$src")"
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-      echo "ok   skills/$(basename "$src"): already linked"
-      continue
-    fi
-    if [ -e "$dst" ] || [ -L "$dst" ]; then
-      bak="$dst.bak-$(date +%Y%m%d%H%M%S)"
-      mv "$dst" "$bak"
-      echo "back skills/$(basename "$src") -> $bak"
-    fi
-    ln -s "$src" "$dst"
-    echo "link skills/$(basename "$src") -> $src"
+    link_path "$src" "$CLAUDE_DIR/skills/$(basename "$src")" "skills/$(basename "$src")"
   done
 fi
 
+# Husky v9 sources <config>/husky/init.sh before every git hook: yarn shim
+# (incremental + stamped typecheck, CLAUDE.md Heavy Run Queue) for diaflow-expo.
+HUSKY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/husky"
+mkdir -p "$(dirname "$HUSKY_DIR")"
+link_path "$REPO_DIR/husky" "$HUSKY_DIR" husky
+
 # Hook scripts arrive without the exec bit on a fresh clone on some setups.
-chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/hooks/cbm-* 2>/dev/null || true
+chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/hooks/cbm-* "$REPO_DIR"/husky/bin/* 2>/dev/null || true
 
 # Tools the hooks shell out to. Missing ones are a warning, not a failure —
 # a hook that cannot find jq exits 0 and the session still works.

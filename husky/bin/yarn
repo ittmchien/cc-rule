@@ -1,0 +1,27 @@
+#!/bin/sh
+# yarn shim for husky hooks (see ../init.sh): exact `yarn typecheck` becomes
+# `yarn typecheck -- --incremental` (turbo forwards it to every `tsc --noEmit`).
+# Any other invocation passes through to the real yarn untouched.
+shim_dir=$(cd "$(dirname "$0")" && pwd)
+
+# Drop this shim dir from PATH so the real yarn (and nested yarn calls) resolve normally
+PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$shim_dir" | paste -sd: -)
+export PATH
+
+if [ "$#" -eq 1 ] && [ "$1" = "typecheck" ]; then
+  # Typecheck stamp (CLAUDE.md Heavy Run Queue), repo root only: fresh → skip
+  # (re-save = this run's token, so the wrapper restamps); pass → stamp pre-run tree.
+  stamp="$HOME/.claude/hooks/typecheck-stamp.sh"
+  if [ -x "$stamp" ] && [ "$(pwd -P)" = "$(git rev-parse --show-toplevel 2>/dev/null)" ]; then
+    if fp=$("$stamp" fresh); then
+      "$stamp" save "$fp"
+      echo "[typecheck] skipped: tree unchanged since last pass (force: rm <git-dir>/claude-typecheck-ok)"
+      exit 0
+    fi
+    yarn typecheck -- --incremental || exit $?
+    [ -n "$fp" ] && "$stamp" save "$fp"
+    exit 0
+  fi
+  exec yarn typecheck -- --incremental
+fi
+exec yarn "$@"

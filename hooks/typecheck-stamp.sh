@@ -1,0 +1,66 @@
+#!/bin/bash
+# Typecheck stamp (CLAUDE.md Heavy Run Queue): state of the last PASSED full
+# `yarn typecheck` → husky shim skips it on an unchanged tree, wrapper skips queue.
+#   fresh            print fingerprint; exit 0 if it matches the stamp
+#   save <fp>        record <fp> as passed (+ $CLAUDE_TC_RUN token)
+#   restamp <token>  after commit: shim saved under <token> and only HEAD's files
+#                    changed since (lint-staged fixes) → stamp current tree
+# Fingerprint = worktree tree hash (tracked + untracked) + node_modules install
+# time; index/HEAD-independent. Reset: rm <git-dir>/claude-typecheck-ok
+set -u
+GD=$(git rev-parse --absolute-git-dir 2>/dev/null) || exit 1
+TOP=$(git rev-parse --show-toplevel) || exit 1
+STAMP="$GD/claude-typecheck-ok"
+RUN="$GD/claude-typecheck-run"
+
+# Throwaway index copy (keeps stat cache → only changed files rehashed); the
+# real index/staging is never touched.
+worktree_tree() {
+  local idx rc
+  idx=$(mktemp) || return 1
+  cp "$GD/index" "$idx" 2>/dev/null
+  GIT_INDEX_FILE=$idx git -C "$TOP" add -A >/dev/null 2>&1 &&
+    GIT_INDEX_FILE=$idx git -C "$TOP" write-tree
+  rc=$?
+  rm -f "$idx"
+  return $rc
+}
+# yarn install rewrites .yarn-state.yml → new deps invalidate the stamp
+deps_state() { stat -f %m "$TOP/node_modules/.yarn-state.yml" 2>/dev/null || echo none; }
+fingerprint() {
+  local tree
+  tree=$(worktree_tree) || return 1
+  echo "$tree:$(deps_state)"
+}
+
+case "${1:-}" in
+  fresh)
+    fp=$(fingerprint) || exit 1
+    echo "$fp"
+    [ "$fp" = "$(cat "$STAMP" 2>/dev/null)" ]
+    exit
+    ;;
+  save)
+    [ -n "${2:-}" ] || exit 1
+    printf '%s\n' "$2" >"$STAMP"
+    # token = which wrapper run saved it (env flows wrapper → git → husky → shim)
+    printf '%s\n' "${CLAUDE_TC_RUN:-}" >"$RUN"
+    ;;
+  restamp)
+    # Only when the shim stamped THIS commit (skip or pass) — a --no-verify
+    # commit never reaches the shim and must not inherit an older stamp.
+    [ -n "${2:-}" ] && [ "$(cat "$RUN" 2>/dev/null)" = "$2" ] || exit 0
+    old=$(cat "$STAMP") && fp=$(fingerprint) || exit 0
+    [ "${old#*:}" = "${fp#*:}" ] || exit 0
+    # ponytail: lint-staged (eslint --fix / prettier) on committed files is
+    # trusted type-neutral — husky itself typechecks before lint-staged runs.
+    committed=$(git diff-tree --no-commit-id --name-only -r HEAD)
+    extra=$(git diff --name-only "${old%%:*}" "${fp%%:*}" | grep -vxF -e "$committed")
+    [ -z "$extra" ] && printf '%s\n' "$fp" >"$STAMP"
+    ;;
+  *)
+    echo "usage: typecheck-stamp.sh fresh | save <fp> | restamp <token>" >&2
+    exit 2
+    ;;
+esac
+exit 0
