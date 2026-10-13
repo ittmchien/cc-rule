@@ -171,6 +171,12 @@
             "type": "command"
           },
           {
+            "command": "/Users/comchientrung/.claude/hooks/rg-prefer-gate.sh",
+            "statusMessage": "Checking grep vs ripgrep...",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/i18n-parity-gate.sh",
             "statusMessage": "Checking i18n key parity...",
@@ -416,7 +422,7 @@
       {
         "hooks": [
           {
-            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools before grep. Facts: verify, else label guess. Code: keep outside deps working; internal-only old -> ask, default keep + compat: note. Sonnet-default agent routes -> model sonnet (no dialog). Hook tests: fake session id + literal scratch paths.'; cat \"$HOME/.claude/persona.md\" 2>/dev/null; true",
+            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools first, then rg (never grep -r). Facts: verify, else label guess. Code: keep outside deps working; internal-only old -> ask, default keep + compat: note. Sonnet-default agent routes -> model sonnet (no dialog). Hook tests: fake session id + literal scratch paths.'; cat \"$HOME/.claude/persona.md\" 2>/dev/null; true",
             "timeout": 5,
             "type": "command"
           },

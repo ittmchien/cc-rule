@@ -62,7 +62,7 @@ ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile handled b
 
 ## Search/Check Tool Priority
 
-Code search/check: MCP tools (CBM/codegraph) FIRST for quick lookup; grep/glob only if no MCP tool fits. Non-code: normal tools.
+Code search/check: MCP tools (CBM/codegraph) FIRST for quick lookup; text search only if no MCP tool fits → `rg`, never recursive/fan-out grep (piped grep OK). Non-code: normal tools. Enforced `rg-prefer-gate.sh` (rewrite hints + skip marker in deny msg).
 
 ## Task Routing
 
@@ -89,7 +89,7 @@ No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent
 ## Edit Model Routing
 
 Before edit, main loop picks the path itself (no classify agent). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) and `.md` (doc/spec/plan = opus = main writes inline; Completion Check still re-verifies) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
-Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references, then grep-confirm — graph can miss callers); breaks callers → widen scope, re-assess.
+Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references, then `rg`-confirm — graph can miss callers); breaks callers → widen scope, re-assess.
 - Code known (exact change decided, no more reading to confirm; any size) → inline; `touch` marker per edit (path in deny message). Cheaper: delegating re-pays the same code in the prompt + agent context load.
 - Spec/plan only (still needs reading/exploring/drafting) → agent: small (1-2 file logic) → `sonnet-high`; multi-file/nontrivial/architecture/ambiguous → model per Subagent Model.
 
@@ -101,7 +101,7 @@ Trigger user asks TDD or SDD → load skill `tdd-split` (Skill tool) FIRST and f
 
 ## Completion Check
 
-After work, re-verify WHOLE task before report — grep every call site/sibling case, not just named spot. Missed → fix, re-check, loop till clean. Same pass DRY check: new/edited code duplicates existing helper/util/logic (search first) → reuse or extract shared, no copy-paste. Enforced `completion-check-gate.sh` (Stop hook): code edited this turn (Edit/Write, or Bash via `bash-edit-guard.sh` bashEditDiff) → blocks stop until re-check + `touch` verified marker; defers while subagent/workflow tasks run (Stop `background_tasks`) — never touch verified marker just to stop while agents run.
+After work, re-verify WHOLE task before report — `rg` every call site/sibling case, not just named spot. Missed → fix, re-check, loop till clean. Same pass DRY check: new/edited code duplicates existing helper/util/logic (search first) → reuse or extract shared, no copy-paste. Enforced `completion-check-gate.sh` (Stop hook): code edited this turn (Edit/Write, or Bash via `bash-edit-guard.sh` bashEditDiff) → blocks stop until re-check + `touch` verified marker; defers while subagent/workflow tasks run (Stop `background_tasks`) — never touch verified marker just to stop while agents run.
 
 Fix re-test: every UI/flow fix (incl. sweep twins) → browser re-test (`browser-tester` agent per Browser MCP; repo dev server: reuse, else start mine) BEFORE report/commit — original case + each twin, OLD data/path AND new (fix stays backward-compatible per Code Quality; can't → STOP, ASK). Report `file:line` → steps → pass/fail; fail → loop. No UI → scoped unit test or say why; never claim fixed untested.
 
