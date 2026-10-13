@@ -20,6 +20,16 @@ printf '%s' "$CMD" | grep -qE '^[[:space:]]*(pkill|pgrep|kill)[[:space:]][^;&|]*
 
 . "$HOME/.claude/hooks/hook-lib.sh"
 CMD_NORM=$(normalize_cmd "$CMD")
+# Scan form for lint/build/typecheck detection: drop quoted search patterns
+# (space or `|` inside: `rg 'yarn typecheck'`, `pgrep -f 'turbo|tsc'`) and
+# `turbo … --dry` (hash only); quoted single word (`yarn "build"`) still caught.
+# Wrapper payloads / `sh -c` / eval keep CMD_NORM. ponytail: per-line sed.
+if printf '%s' "$CMD" | grep -qE 'typecheck-queue\.sh|(^|[[:space:];&|(])((ba|z)?sh[[:space:]]+-c|eval)[[:space:]]'; then
+  CMD_SCAN=$CMD_NORM
+else
+  CMD_SCAN=$(printf '%s' "$CMD" | sed -E "s/'[^']*[[:space:]|][^']*'//g; s/\"[^\"]*[[:space:]|][^\"]*\"//g" | tr -d "'\"")
+fi
+CMD_SCAN=$(printf '%s' "$CMD_SCAN" | sed -E 's/[^;&|]*turbo[^;&|]*[[:space:]]--dry[^;&|]*//g')
 
 # Repo of the COMMAND, not just the session cwd: `git -C <path> commit` and
 # `cd <path> && git commit` from a non-repo cwd resolved to empty ROOT, so
@@ -67,10 +77,10 @@ fi
 # Scoped lint (`eslint src/foo.ts`) is light → passes. Full-repo lint (pm
 # `lint` script, or bare `eslint` with no path / `.`) goes through the queue.
 is_full_lint() {
-  printf '%s' "$CMD_NORM" | grep -qE '(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+([a-z:-]+:)?lint([^a-zA-Z]|$)' && return 0
+  printf '%s' "$CMD_SCAN" | grep -qE '(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+([a-z:-]+:)?lint([^a-zA-Z]|$)' && return 0
   # runner prefix (`npx eslint .`, `yarn eslint .`) still means eslint runs
   local bare
-  bare=$(printf '%s' "$CMD_NORM" | sed -E 's/(^|[;&|][[:space:]]*)(npx|yarn|npm[[:space:]]+exec|pnpm|bun|bunx|[a-z]+[[:space:]]+dlx)[[:space:]]+/\1/g')
+  bare=$(printf '%s' "$CMD_SCAN" | sed -E 's/(^|[;&|][[:space:]]*)(npx|yarn|npm[[:space:]]+exec|pnpm|bun|bunx|[a-z]+[[:space:]]+dlx)[[:space:]]+/\1/g')
   printf '%s' "$bare" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?eslint([[:space:]]|$)' || return 1
   # flags (-x) and dot-extension args (`.`, `.ts,.tsx`) don't scope the run;
   # any real path token does → scoped, let it through
@@ -93,12 +103,12 @@ is_heavy_build() {
   local hit="" t
   # pm script: `yarn build`, `yarn build:web`, `npm run test`, `yarn test:unit`.
   # Runner required here so the `test` shell builtin (`test -f x`) stays free.
-  printf '%s' "$CMD_NORM" | grep -qE '(yarn|npm|pnpm|bun|turbo)([[:space:]]+run)?[[:space:]]+([a-z-]+:)?(build|test)[:a-z-]*([[:space:]]|$)' && hit=1
+  printf '%s' "$CMD_SCAN" | grep -qE '(yarn|npm|pnpm|bun|turbo)([[:space:]]+run)?[[:space:]]+([a-z-]+:)?(build|test)[:a-z-]*([[:space:]]|$)' && hit=1
   # binaries, bare or behind any runner (`npx vitest run`, node_modules/.bin/jest)
-  printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|/[:space:]])(xcodebuild|gradlew?|jest|vitest|mocha|webpack|rollup)([[:space:]]|$)' && hit=1
-  printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|/[:space:]])((next|vite)[[:space:]]+build|expo[[:space:]]+(prebuild|export|run(:[a-z]+)?)|playwright[[:space:]]+test|cypress[[:space:]]+run|cargo[[:space:]]+(build|test)|pod[[:space:]]+install)([[:space:]]|$)' && hit=1
+  printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|/[:space:]])(xcodebuild|gradlew?|jest|vitest|mocha|webpack|rollup)([[:space:]]|$)' && hit=1
+  printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|/[:space:]])((next|vite)[[:space:]]+build|expo[[:space:]]+(prebuild|export|run(:[a-z]+)?)|playwright[[:space:]]+test|cypress[[:space:]]+run|cargo[[:space:]]+(build|test)|pod[[:space:]]+install)([[:space:]]|$)' && hit=1
   # dependency install: native rebuild + heavy IO, same class
-  printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)(yarn[[:space:]]*($|[;&|])|(yarn|pnpm|bun)[[:space:]]+(install|add|remove|up(grade)?)([[:space:]]|$)|npm[[:space:]]+(ci|install)([[:space:]]|$))' && hit=1
+  printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)(yarn[[:space:]]*($|[;&|])|(yarn|pnpm|bun)[[:space:]]+(install|add|remove|up(grade)?)([[:space:]]|$)|npm[[:space:]]+(ci|install)([[:space:]]|$))' && hit=1
   [ -n "$hit" ] || return 1
   # a path/file arg means one target, not the whole repo → light, let it through
   for t in $(printf '%s' "$CMD_NORM" | sed -nE 's/.*(build|test|jest|vitest)[:a-z-]*[[:space:]]+(.*)/\2/p'); do
@@ -115,11 +125,11 @@ fi
 # does this command spawn a typecheck? Command-position only — `grep typecheck`
 # / `echo "typecheck done"` must not trigger. Covers bare tsc, path tsc
 # (node_modules/.bin/tsc), and pm runners (yarn/npm/pnpm/bun/npx/turbo).
-printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?tsc([[:space:]]|$)|(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+(tsc([^a-zA-Z]|$)|[^;&|]*type-?check)' || exit 0
+printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?tsc([[:space:]]|$)|(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+(tsc([^a-zA-Z]|$)|[^;&|]*type-?check)' || exit 0
 
 # hard block: husky pre-commit already typechecks → commit covers it
 if ! printf '%s' "$CMD" | grep -q 'TYPECHECK_FORCE=1' && husky_typechecks; then
-  deny "Typecheck BLOCKED (global CLAUDE.md): $ROOT husky pre-commit typechecks on commit — do NOT run typecheck, proceed straight to commit (commit itself routes through the commit queue). Genuinely needed (type-error debugging / user explicitly asked) → rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh <your command>"
+  deny "Typecheck BLOCKED (global CLAUDE.md): $ROOT husky pre-commit typechecks on commit — do NOT run typecheck, proceed straight to commit (commit itself routes through the commit queue). Genuinely needed (type-error debugging / user explicitly asked) → rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh <your command> (a passing full \`yarn typecheck\` at repo root stamps the tree → the next commit on the same tree skips husky typecheck + queue)"
   exit 0
 fi
 
