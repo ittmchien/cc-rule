@@ -9,7 +9,7 @@ description: Merge Branch into Current Branch procedure from global CLAUDE.md (p
 2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
 3. Direction ALWAYS `<branch>` → current. NEVER merge/push current into `<branch>`.
 4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies anyway. Sync trigger → skill `sync-release`.
-5. Clean merge → push, report. Merge brought `yarn.lock`/`package.json` changes → `yarn install` (queue) before next typecheck/review/commit.
+5. Clean merge → push, report. Merge brought `yarn.lock`/`package.json` changes → `yarn install` (queue) before next typecheck/commit (review runs in parallel, skill `commit-flow`).
 6. Conflicts: READ both sides, pick more correct logic or combine — never blind-"ours".
    - Touches logic user just added → STOP, show both sides + recommendation, wait.
    - Critical (auth/security/permissions, payment, API contracts/schemas, DB migrations, env/deploy config, deleting someone's logic, semantic conflicts) → STOP, ask.

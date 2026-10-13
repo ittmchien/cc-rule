@@ -7,6 +7,8 @@ description: Daily Report procedure from global CLAUDE.md (previous-workday git 
 
 Trigger: "daily report". Repo = cwd; unclear → ask. Me = chien.tm. Read-only EXCEPT step 7 `-test` cleanup.
 
+Parallel: steps 1-3 (git, one Bash after `fetch --prune`) and step 4 (Linear `list_issues`) are independent → ONE message. Every `get_issue` (step 5 descriptions) → ONE message, never one-by-one. Step 7 ref checks → one Bash loop.
+
 1. Window = previous workday ONLY, 08:00 boundary (pre-08:00 = previous day, as OT (CLAUDE.md OT Auto-Log)): Monday → `--since="last Friday 08:00" --until="today 08:00"` (Fri-Sun incl. weekend); else `--since="yesterday 08:00" --until="today 08:00"`. In-dev: `git log origin/dev --author=chien.tm --no-merges <window>` → grep `DP-[0-9]+`, dedupe, group by workday.
 2. Not-in-dev: my DP branches/commits before window, not ancestor of origin/dev (`merge-base --is-ancestor`) → list, oldest first.
 3. In-dev-not-in-release: per step-1 ID, `merge-base --is-ancestor <dev commit> origin/release`; not ancestor = chua len release. Split: all pending / partial.
