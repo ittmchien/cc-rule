@@ -394,6 +394,11 @@
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/answer-repeat-gate.sh stop",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "/Users/comchientrung/.claude/hooks/approach-note-gate.sh",
+            "timeout": 5
           }
         ]
       },

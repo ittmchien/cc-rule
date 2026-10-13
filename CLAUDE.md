@@ -12,6 +12,10 @@ Personal chat persona (per user, local, not in repo; missing file → none): @~/
 
 User question (incl. mid-task) → answer right away, then repeat the answer at END of final report (user never scrolls up) as a `**Trả lời:**` line. Enforced `answer-repeat-gate.sh` (prompt has `?`/VN question particle → Stop blocks once if reply tail lacks `Trả lời:`).
 
+## Approach Note
+
+Code edited this turn → final report has `**Cách làm:**` section (VN, before `Trả lời:`): per change, idea/technique chosen + why (flex vs grid, Map vs find, hook vs rule text…) and what the code does — plain words, no code dump. Enforced `approach-note-gate.sh` (Stop: edit-dirty marker + reply lacks `Cách làm:` → block once).
+
 ## AskUserQuestion Dialog
 
 Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: every dialog has an "Answer in chat" button (→ normal chat UI) + "Other" text field (typed = answer; picking an option instead ignores it) and always waits for the user (no timeouts); 2+ questions = ONE tabbed dialog (tab = `header`); no GUI → normal chat UI. User away from Mac (idle or screen locked, also while a dialog is open) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
