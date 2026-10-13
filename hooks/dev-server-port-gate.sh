@@ -43,15 +43,14 @@ case "$DIR" in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
 # cwd is the target dir (or nested either way = same app) is the user's → reuse,
 # never start a 2nd (2026-08-06: Next 16 shared .next/dev, killing mine killed
 # theirs). Tests inject servers via PATH shims for pgrep/lsof (no code switch).
-real_dir() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
+# DRY: real_dir / pid_cwd / is_same_app shared with dev-server-idle-kill.sh (hook-lib)
 TARGET=$(real_dir "$DIR")
 # "vite( |$)|bin/vite" so a vitest watcher is not mistaken for a dev server.
 for pid in $(pgrep -f "next dev|vite( |$)|bin/vite|expo start|next-server" 2>/dev/null); do
   [ "$pid" = "$$" ] && continue
-  SERVER_DIR=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)
+  SERVER_DIR=$(pid_cwd "$pid")
   [ -z "$SERVER_DIR" ] && continue
-  SERVER_DIR=$(real_dir "$SERVER_DIR")
-  case "$TARGET/" in "$SERVER_DIR"/*) ;; *) case "$SERVER_DIR/" in "$TARGET"/*) ;; *) continue ;; esac ;; esac
+  is_same_app "$TARGET" "$(real_dir "$SERVER_DIR")" || continue
   SERVER_PORT=$(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | head -1)
   pretool_decision deny "Dev server already running for $TARGET (pid $pid${SERVER_PORT:+, port $SERVER_PORT}) — reuse it, do not start another (Spawned Process Cleanup rule)."
   exit 0

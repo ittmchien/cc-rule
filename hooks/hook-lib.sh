@@ -315,6 +315,19 @@ is_project_path() {
   return 0
 }
 
+# Dev-server ownership = APP DIR (dev-server-port-gate.sh + dev-server-idle-kill.sh):
+# physical path; cwd of a pid; same app = one dir nested in the other.
+real_dir() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
+pid_cwd() { lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1; }
+is_same_app() {
+  case "$1/" in "$2"/*) return 0 ;; esac
+  case "$2/" in "$1"/*) return 0 ;; esac
+  return 1
+}
+
+# File mtime, epoch secs (BSD stat, GNU fallback)
+mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"; }
+
 # Type Safety banned patterns (type-safety-gate.sh + bash-edit-guard.sh).
 # ponytail: `\bany\b` skips "company"/"anything"; "any" after `:` in strings/
 # comments can still false-positive — accepted.

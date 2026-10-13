@@ -223,6 +223,11 @@
             "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh",
             "timeout": 5,
             "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/dev-server-idle-kill.sh touch",
+            "timeout": 5,
+            "type": "command"
           }
         ],
         "matcher": "mcp__chrome-devtools__.*"
