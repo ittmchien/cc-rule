@@ -58,7 +58,7 @@ chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/hooks/cbm-* 2>/dev/null || true
 # Tools the hooks shell out to. Missing ones are a warning, not a failure —
 # a hook that cannot find jq exits 0 and the session still works.
 MISSING=""
-for t in jq git node; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING $t"; done
+for t in jq git node rg; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING $t"; done
 [ -n "$MISSING" ] && echo "warn missing tools:$MISSING — hooks using them will no-op"
 
 # settings.json is NOT symlinked: it holds machine-local keys (plugins, theme,
