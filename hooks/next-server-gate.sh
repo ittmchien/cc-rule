@@ -24,7 +24,7 @@ in_root() {
 
 CMD_NORM=$(normalize_cmd "$CMD")
 TRIGGER=""
-if printf '%s' "$CMD" | grep -qE '(^|[;&|][[:space:]]*)git[[:space:]]+(checkout|switch)[[:space:]]+[^-.[:space:]]'; then
+if printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)git[[:space:]]+(checkout|switch)[[:space:]]+[^-.[:space:]]'; then
   TRIGGER="branch switch"
 elif printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE"; then
   TRIGGER="commit"

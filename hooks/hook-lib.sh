@@ -18,17 +18,36 @@ HEAVY_PAT='[t]sc([^a-zA-Z]|$)|[t]ype-?check|[e]slint|[n]ext build|[e]xpo (prebui
 GIT_SUB='git([[:space:]]+-[^;&|[:space:]]*([[:space:]]+[^-;&|[:space:]][^;&|[:space:]]*)?)*[[:space:]]+'
 GIT_COMMIT_RE="(^|[;&|(][[:space:]]*)${GIT_SUB}commit([[:space:]]|$)"
 
-# Strip quotes and drop the queue-wrapper path, so a wrapped payload
-# (`typecheck-queue.sh 'git add … && git commit …'`) matches command-position
-# regexes the same as the bare command.
+# Data, not commands (gate false positives, 2026-10-14): heredoc bodies (unless
+# fed to a shell) and multi-word quoted strings blanked to Q; newlines → `;`;
+# quoted single words unquoted (`git add "-A"` still caught). Queue-wrapper,
+# `sh -c`/`bash -lc` and eval payloads ARE commands → returned untouched.
+SH_PAYLOAD_RE='(^|[[:space:];&|(])((ba|z)?sh[[:space:]]+-[a-zA-Z]*c|eval)[[:space:]]'
+strip_data() {
+  if printf '%s' "$1" | grep -qE "(^|[;&|(][[:space:]]*)([A-Z_]+=[^[:space:]]*[[:space:]]+)*[^[:space:];&|'\"]*typecheck-queue\.sh|$SH_PAYLOAD_RE"; then
+    printf '%s' "$1"
+    return
+  fi
+  printf '%s\n' "$1" | awk -v q="'" '
+    term != "" { if ($0 ~ "^[[:space:]]*" term "[[:space:]]*$") term = ""; next }
+    { print }
+    $0 !~ /(^|[[:space:];&|(])(ba|z)?sh([[:space:]]|$)/ && match($0, "(^|[^<])<<-?[[:space:]]*[\"" q "]?[A-Za-z_][A-Za-z0-9_]*") {
+      term = substr($0, RSTART, RLENGTH); sub(".*<<-?[[:space:]]*[\"" q "]?", "", term) }
+  ' | paste -sd ';' - |
+    sed -E "s/\"([^\"[:space:];&|\\\\]*)\"/\1/g; s/'([^'[:space:];&|]*)'/\1/g" |
+    sed -E "s/\"([^\"\\\\]|\\\\.)*\"/Q/g; s/'[^']*'/Q/g"
+}
+
+# Data stripped (strip_data), quotes dropped, queue-wrapper path and `sh -c`/
+# eval → `;`, env prefixes (`HUSKY=0 git commit`) dropped, so a payload
+# (`typecheck-queue.sh 'git add … && git commit …'`, `bash -lc 'git commit …'`)
+# matches command-position regexes like the bare command.
 normalize_cmd() {
-  printf '%s' "$1" | sed "s/['\"]//g; s/[^[:space:];&|]*typecheck-queue\.sh/;/g"
+  strip_data "$1" | sed -E "s/['\"]//g; s/[^[:space:];&|]*typecheck-queue\.sh/;/g; s/(ba|z)?sh[[:space:]]+-[a-zA-Z]*c[[:space:]]+|eval[[:space:]]+/;/g" |
+    sed -E 's/(^|[;&|(][[:space:]]*)([A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*[[:space:]]+)+/\1/g'
 }
 
 # DRY: the one git-commit test for all commit gates ($1 = raw command).
-# ponytail: quotes stripped by normalize_cmd, so a separator inside a quoted
-# string (`echo "a; git commit"`) matches — a false positive only re-runs a
-# gate, never skips one.
 is_git_commit() { normalize_cmd "$1" | grep -qE "$GIT_COMMIT_RE"; }
 
 # Rule-repo trim marker path ($1 = sid), shared by rule-trim-gate.sh (checks) and

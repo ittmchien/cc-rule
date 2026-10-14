@@ -10,7 +10,8 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 [ -z "$CMD" ] && exit 0
 # streamline: the settings `if` filter is gone (glob missed compound commands
 # like `cd x && git ...`) — self-filter here so non-git Bash skips gate-lib
-printf '%s' "$CMD" | grep -qE '(^|[[:space:]&;|(])(git|glab|gh|curl)([[:space:]]|$)' || exit 0
+# quote before the tool too: `bash -lc 'git add -A'` slipped this early exit
+printf '%s' "$CMD" | grep -qE "(^|[[:space:]&;|('\"])(git|glab|gh|curl)([[:space:]]|$)" || exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
@@ -53,9 +54,8 @@ fi
 
 # Code Review rule: never chain add+commit or commit+push in one command — a
 # gate denial kills the whole compound, so the retry commits without the
-# staged files. Wrapper payloads count (normalize_cmd unwraps them).
-# ponytail: quotes are stripped, so a commit message containing "; git push"
-# false-positives — reword the message if it ever bites.
+# staged files. Wrapper payloads count (normalize_cmd unwraps them; quoted
+# messages/heredocs are data, blanked).
 CMD_NORM=$(normalize_cmd "$CMD")
 has_git_sub() { printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}$1([[:space:]]|$)"; }
 if { has_git_sub add && has_git_sub commit; } || { has_git_sub commit && has_git_sub push; }; then
@@ -126,20 +126,20 @@ fi
 # Branch Base & Sync rule: never create a branch tracking its base — checkout
 # the synced local base first, then plain `checkout -b <new>`; upstream comes
 # from `push -u origin <new>` afterward
-if printf '%s' "$CMD" | grep -qE '(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC])[^;&|]*[[:space:]](--track|-t)?[[:space:]=]*origin/' ||
-   printf '%s' "$CMD" | grep -qE '(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC])[^;&|]*[[:space:]](--track|-t)([[:space:]=]|$)'; then
+if printf '%s' "$CMD_NORM" | grep -qE '(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC])[^;&|]*[[:space:]](--track|-t)?[[:space:]=]*origin/' ||
+   printf '%s' "$CMD_NORM" | grep -qE '(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC])[^;&|]*[[:space:]](--track|-t)([[:space:]=]|$)'; then
   decide deny "CLAUDE.md Branch Base & Sync: never 'checkout -b <new> origin/<base>' or --track — that upstreams the new branch into its base. Do: git fetch origin --prune; git checkout <base>; git pull; git checkout -b <new>; git push -u origin <new>."
 fi
 
 # Task Hygiene: branch creation needs user approval — unless the user already
 # asked for it this turn (Claude touches the one-shot marker, no re-ask)
-# Raw CMD (not quote-blanked RB_CMD): `bash -lc 'git checkout -b x'` must still be caught.
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|branch[[:space:]]+[^-[:space:]])'; then
+# CMD_NORM keeps `bash -lc 'git checkout -b x'` payloads (not quote-blanked like RB_CMD).
+if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|branch[[:space:]]+[^-[:space:]])'; then
   # Branch Naming rule: <type>/<slug> — never Linear's gitBranchName (username/...). Checked before the
   # approval marker so a bad name doesn't burn it. User named this exact branch → name marker, which
   # also counts as the branch approval (one override, no second deny).
   # Every created branch in the command is checked; the first bad name is reported.
-  NEW_BRANCH=$(printf '%s' "$CMD" | grep -oE "(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|${GIT_SUB}branch)[[:space:]]+[^-;&|[:space:]][^;&|[:space:]]*" | awk '{print $NF}' | tr -d "'\"" | grep -vE '^(feat|fix|hotfix|chore|refactor|sync|deploy)/' | head -1)
+  NEW_BRANCH=$(printf '%s' "$CMD_NORM" | grep -oE "(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|${GIT_SUB}branch)[[:space:]]+[^-;&|[:space:]][^;&|[:space:]]*" | awk '{print $NF}' | tr -d "'\"" | grep -vE '^(feat|fix|hotfix|chore|refactor|sync|deploy)/' | head -1)
   NMARK="/tmp/claude-branch-name-ok-$SID"
   BMARK="/tmp/claude-branch-ok-$SID"
   if [ -n "$NEW_BRANCH" ]; then
@@ -155,7 +155,7 @@ fi
 
 # Task Hygiene: stage only this task's files — never sweep-stage
 # bypass fix: `\./?` also catches `git add ./`
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add[[:space:]]+(-A|--all|-a[[:space:]]*$|\./?([[:space:]]|$))'; then
+if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add[[:space:]]+(-A|--all|-a[[:space:]]*$|\./?([[:space:]]|$))'; then
   decide deny "CLAUDE.md Task Hygiene: never 'git add -A' / 'git add .' — stage only this task's files explicitly by path."
 fi
 
@@ -187,7 +187,7 @@ fi
 
 # Task Hygiene / Task Switch rule: stash must be labeled + scoped to a
 # pathspec — never a silent blanket stash that could bury other WIP
-if printf '%s' "$CMD" | grep -qE "${GIT_SUB}stash([[:space:]]|$)"; then
+if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}stash([[:space:]]|$)"; then
   STASH_SUB=$(printf '%s' "$CMD" | grep -oE 'stash[[:space:]]+[^[:space:]]+' | head -1 | awk '{print $2}')
   case "$STASH_SUB" in
     list|pop|apply|drop|show|clear|branch)
@@ -256,7 +256,7 @@ fi
 # ride the hotfix MR into release. Test-on-dev goes through a throwaway
 # <branch>-test branch instead (exempt below).
 if printf '%s' "$BRANCH" | grep -qE '^hotfix([/_-]|$)' && ! printf '%s' "$BRANCH" | grep -qE '[-_]test$'; then
-  if printf '%s' "$CMD" | grep -qE 'merge([[:space:]]+-[^[:space:]]+)*[[:space:]]+(origin/)?dev([[:space:]]|$)'; then
+  if printf '%s' "$CMD_NORM" | grep -qE 'merge([[:space:]]+-[^[:space:]]+)*[[:space:]]+(origin/)?dev([[:space:]]|$)'; then
     decide deny "CLAUDE.md Hotfix Flow: '$BRANCH' MRs into release — merging dev here would leak dev commits into release. To test on dev: git checkout -b ${BRANCH}-test (touch branch marker), merge origin/dev THERE, prepare MR ${BRANCH}-test -> dev. Keep '$BRANCH' clean."
   fi
 fi
@@ -265,7 +265,7 @@ fi
 # origin/dev ONLY. Pulling release/main/master/uat/staging in would drag prod
 # code into the test branch; those reach release via the hotfix MR, not here.
 if printf '%s' "$BRANCH" | grep -qE '[-_]test$'; then
-  if printf '%s' "$CMD" | grep -qE 'merge([[:space:]]+-[^[:space:]]+)*[[:space:]]+(origin/)?(release|main|master|uat|staging)([[:space:]]|$)'; then
+  if printf '%s' "$CMD_NORM" | grep -qE 'merge([[:space:]]+-[^[:space:]]+)*[[:space:]]+(origin/)?(release|main|master|uat|staging)([[:space:]]|$)'; then
     decide deny "CLAUDE.md Hotfix Flow: '$BRANCH' is a dev-test branch — only merge origin/dev here, never release/main/master/uat/staging."
   fi
 fi
@@ -274,11 +274,11 @@ fi
 PROT='(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'
 # Sync Release rule: sync/* name carries release/<a> segments, not protection
 if [[ "$BRANCH" != sync/* ]] && printf '%s' "$BRANCH" | grep -qE "$PROT"; then
-  if printf '%s' "$CMD" | grep -qE "${GIT_SUB}merge([[:space:]]|$)"; then
+  if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}merge([[:space:]]|$)"; then
     decide deny "CLAUDE.md Merge Branch rule: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
   fi
 fi
-if printf '%s' "$CMD" | grep -qE "${GIT_SUB}push[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+:(dev|main|master|uat|staging|release)([[:space:]]|$)"; then
+if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+:(dev|main|master|uat|staging|release)([[:space:]]|$)"; then
   decide deny "CLAUDE.md Merge Branch rule: never push a branch into a protected base (dev/main/master/uat/staging/release) via refspec."
 fi
 
@@ -295,7 +295,7 @@ STATE="$STATE_DIR/$(printf '%s' "$REPO_ROOT" | shasum | cut -c1-16)"
 # still hits the deny below.
 # ponytail: last checkout/switch in the command wins; path restores
 # (`checkout -- f`, `checkout <ref> -- f`, `checkout <file>`) are skipped.
-CO_SEG=$(printf '%s' "$CMD" | grep -oE "${GIT_SUB}(checkout|switch)([[:space:]]+-[bBcC])?[[:space:]]+[^-;&|[:space:]][^;&|]*" | tail -1)
+CO_SEG=$(printf '%s' "$CMD_NORM" | grep -oE "${GIT_SUB}(checkout|switch)([[:space:]]+-[bBcC])?[[:space:]]+[^-;&|[:space:]][^;&|]*" | tail -1)
 if [ -n "$CO_SEG" ] && ! printf '%s' "$CO_SEG" | grep -qE '[[:space:]]--([[:space:]]|$)'; then
   CO_TARGET=$(printf '%s' "$CO_SEG" | sed -E 's/^.*(checkout|switch)([[:space:]]+-[bBcC])?[[:space:]]+//' | awk '{print $1}')
   if printf '%s' "$CO_SEG" | grep -qE '[[:space:]]-[bBcC][[:space:]]' ||
@@ -314,7 +314,7 @@ ORIG=$(cat "$STATE")
 # flow (merge dev there, push, MR to dev) — commit/push on it needs no re-ask
 # Sync Release rule: sync/* commit/push is part of its auto flow too
 case "$BRANCH" in "$ORIG-test"|"${ORIG}_test"|sync/*) exit 0 ;; esac
-if [ "$BRANCH" != "$ORIG" ] && printf '%s' "$CMD" | grep -qE "${GIT_SUB}(commit|push)([[:space:]]|$)"; then
+if [ "$BRANCH" != "$ORIG" ] && printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}(commit|push)([[:space:]]|$)"; then
   decide deny "CLAUDE.md branch rule: session's original branch is '$ORIG' but current is '$BRANCH'. Switch back, or if the user explicitly approved this branch, update the record: echo '$BRANCH' > $STATE"
 fi
 exit 0

@@ -10,7 +10,11 @@ set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # only git commands matter; keeps gate-lib off the hot path for other Bash
-printf '%s' "$CMD" | grep -qE '(^|[[:space:]&;|(])git([[:space:]]|$)' || exit 0
+# (quote before git too: `bash -lc 'git …'`)
+printf '%s' "$CMD" | grep -qE "(^|[[:space:]&;|('\"])git([[:space:]]|$)" || exit 0
+# quoted messages/heredocs are data, not git invocations (hook-lib strip_data)
+. "$(dirname "$0")/hook-lib.sh"
+CMD_NORM=$(normalize_cmd "$CMD")
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
@@ -26,7 +30,7 @@ LOCK="$LOCKDIR/$(printf '%s' "$REPO_ROOT" | shasum | cut -c1-16)"
 # pop/apply/drop DO mutate the shared tree, so they count as mutating.
 # Strip "stash push" first so its `push` doesn't hit the generic push branch.
 MUTATING=0
-printf '%s' "$CMD" | sed -E 's/stash[[:space:]]+push//g' \
+printf '%s' "$CMD_NORM" | sed -E 's/stash[[:space:]]+push//g' \
   | grep -qE 'git([[:space:]]+[^[:space:]]+)*[[:space:]]+(commit|push|checkout|switch|merge|rebase|reset|restore|cherry-pick|revert|add|rm|mv|clean|stash[[:space:]]+(pop|apply|drop|clear|branch))([[:space:]]|$)' && MUTATING=1
 
 write_lock() {
@@ -40,8 +44,6 @@ if [ -f "$LOCK" ]; then
   fi
   if [ "$MUTATING" -eq 1 ] && [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ]; then
     OBRANCH=$(awk '{print $2}' "$LOCK" 2>/dev/null)
-    # DRY: shared decision JSON (hook-lib)
-    . "$(dirname "$0")/hook-lib.sh"
     pretool_decision deny "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'). Never rm the lock. Do NOT wait and do NOT poll it in chat — any task, code review included: fix on the current tree (this task's files only), then git stash push -u -m '<target-branch>' -- <files> and report; resume per the Repo Lock rule once the lock is free."
     exit 0
   fi
