@@ -20,16 +20,9 @@ printf '%s' "$CMD" | grep -qE '^[[:space:]]*(pkill|pgrep|kill)[[:space:]][^;&|]*
 
 . "$HOME/.claude/hooks/hook-lib.sh"
 CMD_NORM=$(normalize_cmd "$CMD")
-# Scan form for lint/build/typecheck detection: drop quoted search patterns
-# (space or `|` inside: `rg 'yarn typecheck'`, `pgrep -f 'turbo|tsc'`) and
-# `turbo … --dry` (hash only); quoted single word (`yarn "build"`) still caught.
-# Wrapper payloads / `sh -c` / eval keep CMD_NORM. ponytail: per-line sed.
-if printf '%s' "$CMD" | grep -qE 'typecheck-queue\.sh|(^|[[:space:];&|(])((ba|z)?sh[[:space:]]+-c|eval)[[:space:]]'; then
-  CMD_SCAN=$CMD_NORM
-else
-  CMD_SCAN=$(printf '%s' "$CMD" | sed -E "s/'[^']*[[:space:]|][^']*'//g; s/\"[^\"]*[[:space:]|][^\"]*\"//g" | tr -d "'\"")
-fi
-CMD_SCAN=$(printf '%s' "$CMD_SCAN" | sed -E 's/[^;&|]*turbo[^;&|]*[[:space:]]--dry[^;&|]*//g')
+# Scan form for lint/build/typecheck detection: CMD_NORM (quoted search patterns
+# already blanked) minus `turbo … --dry` segments (hash only, no run).
+CMD_SCAN=$(printf '%s' "$CMD_NORM" | sed -E 's/[^;&|]*turbo[^;&|]*[[:space:]]--dry[^;&|]*//g')
 
 # Repo of the COMMAND, not just the session cwd: `git -C <path> commit` and
 # `cd <path> && git commit` from a non-repo cwd resolved to empty ROOT, so
@@ -44,10 +37,59 @@ ROOT=$(git -C "$TARGET" rev-parse --show-toplevel 2>/dev/null)
 husky_typechecks() {
   [ -n "$ROOT" ] && grep -qE 'tsc|type-?check' "$ROOT/.husky/pre-commit" 2>/dev/null
 }
+# HUSKY=0 = husky v9 skips every hook → no typecheck, like --no-verify
+HUSKY_OFF=""
+printf '%s' "$CMD" | grep -qE '(^|[[:space:];&|(])HUSKY=0[[:space:]]' && HUSKY_OFF=1
+HOOKS_OFF="$HUSKY_OFF"
+printf '%s' "$CMD" | grep -q -- '--no-verify' && HOOKS_OFF=1
+GD=""
+[ -n "$ROOT" ] && GD=$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null)
+CONT_RE="(^|[;&|(][[:space:]]*)${GIT_SUB}(cherry-pick|revert|merge)[[:space:]]+--continue"
+TC_DUE="$GD/claude-typecheck-due"
+
+# --- batch gates (CLAUDE.md Heavy Run Queue): picks/reverts/HUSKY=0 commits
+# land untypechecked → mark typecheck due; push waits for ONE passing typecheck
+# (fresh stamp). HUSKY=0 also drops lint-staged → it runs in the same command.
+if husky_typechecks && [ -n "$GD" ]; then
+  if [ -n "$HUSKY_OFF" ] && printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE|$CONT_RE"; then
+    if grep -q 'lint-staged' "$ROOT/.husky/pre-commit" 2>/dev/null && ! printf '%s' "$CMD_NORM" | grep -q 'lint-staged'; then
+      deny "Hooks off (global CLAUDE.md Heavy Run Queue): HUSKY=0 skips lint-staged too — run it on the staged files first, same command: \`npx lint-staged && HUSKY=0 <your git command>\`."
+      exit 0
+    fi
+    touch "$TC_DUE"
+  fi
+  printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}(cherry-pick|revert)[[:space:]]+[^-;&|[:space:]]" && touch "$TC_DUE"
+  if [ -f "$TC_DUE" ] && printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}push([[:space:]]|$)"; then
+    # ponytail: stamp covers the worktree (HEAD + uncommitted) — clean tree before push = exact
+    if (cd "$ROOT" && "$HOME/.claude/hooks/typecheck-stamp.sh" fresh >/dev/null 2>&1); then
+      rm -f "$TC_DUE"
+    else
+      deny "Push blocked (global CLAUDE.md Heavy Run Queue): commits made with hooks off (cherry-pick/revert/HUSKY=0) are not typechecked. Run ONE \`TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh 'yarn typecheck'\` at the repo root with run_in_background; pass → push. User OK'd pushing without it → rm $TC_DUE"
+      exit 0
+    fi
+  fi
+fi
+
+# --- cherry-pick/revert gate: a conflict-resolved pick commits through husky →
+# full typecheck PER pick (clean picks run no hook). Hooks off while picking,
+# ONE typecheck after the last pick (CLAUDE.md Heavy Run Queue).
+if [ -z "$HOOKS_OFF" ] && husky_typechecks; then
+  if printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}(cherry-pick|revert)[[:space:]]+--continue" \
+     || { printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
+          && { [ -f "$GD/CHERRY_PICK_HEAD" ] || [ -f "$GD/REVERT_HEAD" ]; }; }; then
+    deny "Cherry-pick (global CLAUDE.md Heavy Run Queue): resolved pick commits through husky = full typecheck per pick. Continue with hooks off: \`npx lint-staged && HUSKY=0 git cherry-pick --continue\` (revert: same with \`git revert --continue\`). After the LAST pick: ONE \`TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh 'yarn typecheck'\` with run_in_background (pass stamps the tree)."
+    exit 0
+  fi
+  # merge --continue = husky commit that slipped the commit queue (not a `commit` word)
+  if printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}merge[[:space:]]+--continue"; then
+    deny "Merge conclude (global CLAUDE.md Heavy Run Queue): \`git merge --continue\` runs husky typecheck outside the commit queue. Single merge → ~/.claude/hooks/typecheck-queue.sh 'git commit --no-edit' with run_in_background. Batch (several merges/picks before one push) → \`npx lint-staged && HUSKY=0 git commit --no-edit\`, ONE typecheck after the last op."
+    exit 0
+  fi
+fi
 
 # --- commit gate: husky typecheck inside commit is the heavy task ---
 if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
-   && ! printf '%s' "$CMD" | grep -q -- '--no-verify' && husky_typechecks; then
+   && [ -z "$HOOKS_OFF" ] && husky_typechecks; then
   # Merge-deps install: conflict-resolution commit of a merge that changes
   # package.json/yarn.lock typechecks against stale node_modules (TS2307) →
   # require `yarn install &&` before the commit in the same command, unless an
@@ -77,7 +119,8 @@ fi
 # Scoped lint (`eslint src/foo.ts`) is light → passes. Full-repo lint (pm
 # `lint` script, or bare `eslint` with no path / `.`) goes through the queue.
 is_full_lint() {
-  printf '%s' "$CMD_SCAN" | grep -qE '(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+([a-z:-]+:)?lint([^a-zA-Z]|$)' && return 0
+  # `lint-staged` = staged files only → light (`-` excluded after lint)
+  printf '%s' "$CMD_SCAN" | grep -qE '(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+([a-z:-]+:)?lint([^a-zA-Z-]|$)' && return 0
   # runner prefix (`npx eslint .`, `yarn eslint .`) still means eslint runs
   local bare
   bare=$(printf '%s' "$CMD_SCAN" | sed -E 's/(^|[;&|][[:space:]]*)(npx|yarn|npm[[:space:]]+exec|pnpm|bun|bunx|[a-z]+[[:space:]]+dlx)[[:space:]]+/\1/g')
