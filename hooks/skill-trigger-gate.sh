@@ -17,6 +17,7 @@ TRIGGERS='commit-flow :: \b(commit|push)\b|(^|[[:space:]])đẩy([[:space:]]|$) 
 merge-branch :: \bpull [a-z0-9]|\bfix conflict|\bconflict [a-z0-9] :: !pull request
 daily-report :: daily report
 deploy-prod :: \b(chuẩn bị|deploy) :: \b(prod|release) :: !chuẩn bị mr
+deploy-prod :: \bmerge\b.*\bdeploy\b
 hotfix-flow :: tạo hotfix|\bhotfix dp-[0-9]+|\bmr (public-app|admin-portal) dev\b
 mr-prep :: chuẩn bị mr|viết mr|\bmr (dev|release|main|master|uat|staging|deploy/[^ ]+)([^a-z0-9]|$)|^[[:space:]]*mr [a-z0-9._]*[/_0-9.-][a-z0-9/_.-]* :: !\bmr (public-app|admin-portal) dev\b
 mr-review-feedback :: code review
@@ -61,7 +62,7 @@ if [ "$MODE" = prompt ]; then
   rm -f "$STATE" "$SKIP" # a new prompt starts a fresh turn
   # Harness-injected blocks (agent task notifications, system reminders) are not the user's words: drop them.
   PROMPT=$(perl -pe 's/<(task-notification|system-reminder)>.*?<\/\1>//g' <<< "$PROMPT")
-  DUE=$(due_skills "$PROMPT")
+  DUE=$(due_skills "$PROMPT" | awk '!seen[$0]++') # one skill may have several trigger lines
   [ -n "$DUE" ] || exit 0
   mkdir -p "$(dirname "$STATE")" && printf '%s\n' "$DUE" > "$STATE"
   grep -qxF commit-flow <<< "$DUE" && touch "$CLOSE"
