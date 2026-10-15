@@ -4,6 +4,7 @@
 #   dev-server-idle-kill.sh arm <port> [app-dir]  after each browser test: start/reset timer
 #   dev-server-idle-kill.sh touch                 PreToolUse chrome-devtools: reset every timer
 #   dev-server-idle-kill.sh loop <port>           internal detached watcher (one per port)
+#   dev-server-idle-kill.sh kill <port> <app-dir> kill now (deploy-priority preempt)
 # Kill by pid: listener + its node/yarn/npm/pnpm/bun ancestors in the same app dir,
 # never pattern pkill. Port now held by another app (mine died, theirs took it) → left alone.
 # ponytail: `touch` resets ALL armed servers (any browser use keeps every one alive);
@@ -70,6 +71,8 @@ arm() {
 case "${1:-}" in
   arm) arm "${2:-}" "${3:-}" ;;
   loop) loop "$2" ;;
+  # deploy priority preempt (dev-server-port-gate.sh): same by-pid kill, no idle wait
+  kill) kill_app "$2" "$(real_dir "$3")" ;;
   touch)
     cat >/dev/null
     for f in "$DIR"/claude-devidle-*.dir; do [ -f "$f" ] && touch "$f"; done

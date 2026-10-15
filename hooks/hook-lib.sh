@@ -343,6 +343,51 @@ is_same_app() {
   case "$2/" in "$1"/*) return 0 ;; esac
   return 1
 }
+# Dev-server cap (Spawned Process Cleanup): max DEV_SERVER_MAX app dirs served machine-wide.
+# "vite( |$)|bin/vite" so a vitest watcher is not mistaken for a dev server.
+DEV_SERVER_PAT='next dev|vite( |$)|bin/vite|expo start|next-server'
+DEV_SERVER_MAX=${DEV_SERVER_MAX:-2}
+# Served apps as "dir<TAB>port" lines. Listener pids only → yarn/next parents of one app count once.
+dev_server_list() {
+  local pid port
+  for pid in $(pgrep -f "$DEV_SERVER_PAT" 2>/dev/null); do
+    port=$(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN -Fn 2>/dev/null | sed -n 's/^n.*:\([0-9][0-9]*\)$/\1/p' | head -1)
+    [ -n "$port" ] || continue
+    printf '%s\t%s\n' "$(real_dir "$(pid_cwd "$pid")")" "$port"
+  done | sort -u
+}
+dev_server_dirs() { dev_server_list | cut -f1 | sort -u; }
+# Deploy/release test priority: checkout on deploy/* or release.
+is_priority_app() {
+  case "$(git -C "$1" branch --show-current 2>/dev/null)" in deploy/*|release) return 0 ;; esac
+  return 1
+}
+# Preempt notice (dev-server-port-gate.sh writes it when a deploy test kills other servers):
+# line 1 = deploy app dir. Active while that dir is served, or 5 min boot grace after writing.
+DEV_PREEMPT_FILE=${DEV_PREEMPT_FILE:-/tmp/claude-dev-preempt}
+dev_preempt_active() {
+  local app d
+  [ -f "$DEV_PREEMPT_FILE" ] || return 1
+  [ $(( $(date +%s) - $(mtime "$DEV_PREEMPT_FILE") )) -lt 300 ] && return 0
+  app=$(head -1 "$DEV_PREEMPT_FILE")
+  while IFS= read -r d; do
+    [ -n "$d" ] && is_same_app "$app" "$d" && return 0
+  done <<< "$(dev_server_dirs)"
+  rm -f "$DEV_PREEMPT_FILE"
+  return 1
+}
+# Non-priority start must wait? 0 = blocked, reason in DEV_SLOT_WHY.
+dev_slot_blocked() {
+  local served
+  if dev_preempt_active; then
+    DEV_SLOT_WHY="deploy/release test running in $(head -1 "$DEV_PREEMPT_FILE") has priority (other dev servers were killed for it)"
+    return 0
+  fi
+  served=$(dev_server_dirs)
+  [ "$(printf '%s' "$served" | grep -c .)" -lt "$DEV_SERVER_MAX" ] && return 1
+  DEV_SLOT_WHY="$DEV_SERVER_MAX dev servers already running machine-wide ($(printf '%s' "$served" | tr '\n' ' '))"
+  return 0
+}
 
 # File mtime, epoch secs (BSD stat, GNU fallback)
 mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"; }
