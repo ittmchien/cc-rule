@@ -10,6 +10,15 @@
 set -u
 unavailable() { echo "codex-review: $1 → Codex unavailable, use the Claude reviewer" >&2; exit 3; }
 
+# Quota flag (2026-10-14): a run that hit the quota (gateway 403 "Token quota exhausted", OpenAI
+# insufficient_quota / usage limit) marks Codex unavailable for 24h — no wasted call per review.
+# Reset early (quota raised): rm the flag. CODEX_QUOTA_FLAG = test seam.
+QUOTA_FLAG="${CODEX_QUOTA_FLAG:-$HOME/.claude/hooks/state/codex-quota-out}"
+QUOTA_RE='quota exhausted|insufficient_quota|exceeded your current quota|hit your usage limit'
+if [ -f "$QUOTA_FLAG" ] && [ -z "$(find "$QUOTA_FLAG" -mmin +1440 2>/dev/null)" ]; then
+  unavailable "quota exhausted $(date -r "$QUOTA_FLAG" '+%m-%d %H:%M') ($(head -c 120 "$QUOTA_FLAG")), skipped for 24h (reset: rm $QUOTA_FLAG)"
+fi
+
 command -v codex >/dev/null 2>&1 || unavailable "codex CLI not on PATH"
 command -v node >/dev/null 2>&1 || unavailable "node not on PATH"
 SCRIPT=$(printf '%s\n' "$HOME"/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs | sort -V | tail -1)
@@ -51,8 +60,24 @@ detect_model() {
   [ -n "$MODEL" ] || FAIL_REASON="no gpt-*codex model listed"
 }
 
+# Run the companion, output streamed as before; a quota hit in it → flag + exit 3 (Claude reviewer).
+run_codex() {
+  local out rc
+  out=$(mktemp) || exit 1
+  node "$SCRIPT" "$MODE" "$@" 2>&1 | tee "$out"
+  rc=${PIPESTATUS[0]}
+  if grep -qiE "$QUOTA_RE" "$out"; then
+    mkdir -p "$(dirname "$QUOTA_FLAG")"
+    grep -m1 -oiE ".{0,60}($QUOTA_RE).{0,60}" "$out" >"$QUOTA_FLAG"
+    rm -f "$out"
+    unavailable "quota exhausted → flagged 24h ($QUOTA_FLAG)"
+  fi
+  rm -f "$out"
+  exit "$rc"
+}
+
 for arg in "$@"; do
-  case "$arg" in --model|--model=*|-m) exec node "$SCRIPT" "$MODE" "$@" ;; esac
+  case "$arg" in --model|--model=*|-m) run_codex "$@" ;; esac
 done
 detect_model
 if [ -n "$MODEL" ]; then
@@ -61,4 +86,4 @@ if [ -n "$MODEL" ]; then
 else
   echo "codex-review: model auto-detect failed ($FAIL_REASON) → config model" >&2
 fi
-exec node "$SCRIPT" "$MODE" "$@"
+run_codex "$@"
