@@ -273,7 +273,7 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh gate",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       },
@@ -393,7 +393,7 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh stop",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }
@@ -454,7 +454,7 @@
           {
             "type": "command",
             "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh prompt",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

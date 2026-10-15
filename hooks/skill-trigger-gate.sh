@@ -35,22 +35,25 @@ SKIP="${SKILL_TRIGGER_MARKER_DIR:-/tmp}/claude-skill-ok-$SID"
 # it; persists while deferred). Skip marker (words only mentioned) cancels it.
 CLOSE="${SKILL_TRIGGER_MARKER_DIR:-/tmp}/claude-browser-close-$SID"
 
-# Skills whose every regex matches prompt $1, one per line.
+# Skills whose every regex matches prompt $1, one per line, deduped (a skill may have several
+# trigger lines). ONE perl process: a grep per regex (~35 spawns) blew the 5s hook timeout
+# under swap thrash (2026-10-14). Harness-injected blocks (agent task notifications, system
+# reminders) are not the user's words → dropped first. A `/skill` slash command already loads it.
 due_skills() {
-  local line skill rest pat ok
-  while IFS= read -r line; do
-    skill=${line%% :: *}; rest=${line#* :: }; ok=1
-    while :; do
-      pat=${rest%% :: *}
-      if [ "${pat:0:1}" = '!' ]; then grep -qiE -- "${pat:1}" <<< "$1" && ok=0
-      else grep -qiE -- "$pat" <<< "$1" || ok=0; fi
-      [ "$rest" = "$pat" ] && break
-      rest=${rest#* :: }
-    done
-    # A `/skill` slash command already loads it.
-    grep -qiE -- "^[[:space:]]*/([a-z-]+:)?$skill([[:space:]]|\$)" <<< "$1" && ok=0
-    [ "$ok" -eq 1 ] && echo "$skill"
-  done <<< "$TRIGGERS"
+  TRIGGERS="$TRIGGERS" perl -CSA -Mutf8 -e '
+    my $p = $ARGV[0];
+    $p =~ s/<(task-notification|system-reminder)>.*?<\/\1>//gs;
+    my $t = $ENV{TRIGGERS}; utf8::decode($t);
+    my %seen;
+    for my $line (split /\n/, $t) {
+      my ($skill, @pats) = split / :: /, $line;
+      my $ok = 1;
+      for my $pat (@pats) {
+        if ($pat =~ s/^!//) { $ok = 0 if $p =~ /$pat/im } else { $ok = 0 unless $p =~ /$pat/im }
+      }
+      $ok = 0 if $p =~ /^\s*\/([a-z-]+:)?\Q$skill\E(\s|$)/im;
+      print "$skill\n" if $ok && !$seen{$skill}++;
+    }' "$1"
 }
 
 if [ "$MODE" = stop ]; then
@@ -60,9 +63,7 @@ fi
 
 if [ "$MODE" = prompt ]; then
   rm -f "$STATE" "$SKIP" # a new prompt starts a fresh turn
-  # Harness-injected blocks (agent task notifications, system reminders) are not the user's words: drop them.
-  PROMPT=$(perl -pe 's/<(task-notification|system-reminder)>.*?<\/\1>//g' <<< "$PROMPT")
-  DUE=$(due_skills "$PROMPT" | awk '!seen[$0]++') # one skill may have several trigger lines
+  DUE=$(due_skills "$PROMPT")
   [ -n "$DUE" ] || exit 0
   mkdir -p "$(dirname "$STATE")" && printf '%s\n' "$DUE" > "$STATE"
   grep -qxF commit-flow <<< "$DUE" && touch "$CLOSE"
