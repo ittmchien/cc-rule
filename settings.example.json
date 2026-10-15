@@ -4,16 +4,7 @@
     "pr": ""
   },
   "permissions": {
-    "allow": [
-      "mcp__codegraph__codegraph_explore",
-      "mcp__codegraph__codegraph_search",
-      "mcp__codegraph__codegraph_node",
-      "mcp__codegraph__codegraph_callers",
-      "mcp__codegraph__codegraph_callees",
-      "mcp__codegraph__codegraph_impact",
-      "mcp__codegraph__codegraph_files",
-      "mcp__codegraph__codegraph_status"
-    ]
+    "allow": []
   },
   "model": "sonnet",
   "skillOverrides": {
@@ -35,12 +26,6 @@
           {
             "command": "/Users/comchientrung/.claude/hooks/review-mark-clear.sh",
             "timeout": 5,
-            "type": "command"
-          },
-          {
-            "async": true,
-            "command": "/Users/comchientrung/.claude/hooks/cbm-reindex-after-commit.sh",
-            "timeout": 10,
             "type": "command"
           }
         ],
@@ -417,10 +402,6 @@
       {
         "hooks": [
           {
-            "command": "~/.claude/hooks/cbm-subagent-reminder",
-            "type": "command"
-          },
-          {
             "type": "command",
             "command": "~/.claude/hooks/subagent-rules-reminder.sh",
             "timeout": 5
@@ -433,7 +414,7 @@
       {
         "hooks": [
           {
-            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: MCP tools first, then rg (never grep -r). Facts: verify, else label guess. Code: keep outside deps working; internal-only old -> ask, default keep + compat: note. Sonnet-default agent routes -> model sonnet (no dialog). Hook tests: fake session id + literal scratch paths.'; cat \"$HOME/.claude/persona.md\" 2>/dev/null; true",
+            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: rg (never grep -r). Facts: verify, else label guess. Code: keep outside deps working; internal-only old -> ask, default keep + compat: note. Sonnet-default agent routes -> model sonnet (no dialog). Hook tests: fake session id + literal scratch paths.'; cat \"$HOME/.claude/persona.md\" 2>/dev/null; true",
             "timeout": 5,
             "type": "command"
           },

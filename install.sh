@@ -49,7 +49,7 @@ mkdir -p "$(dirname "$HUSKY_DIR")"
 link_path "$REPO_DIR/husky" "$HUSKY_DIR" husky
 
 # Hook scripts arrive without the exec bit on a fresh clone on some setups.
-chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/hooks/cbm-* "$REPO_DIR"/husky/bin/* 2>/dev/null || true
+chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/husky/bin/* 2>/dev/null || true
 
 # Tools the hooks shell out to. Missing ones are a warning, not a failure —
 # a hook that cannot find jq exits 0 and the session still works.

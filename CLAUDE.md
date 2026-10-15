@@ -68,7 +68,7 @@ ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile handled b
 
 ## Search/Check Tool Priority
 
-Code search/check: MCP tools (CBM/codegraph) FIRST for quick lookup; text search only if no MCP tool fits → `rg`, never recursive/fan-out grep (piped grep OK). Non-code: normal tools. Enforced `rg-prefer-gate.sh` (rewrite hints + skip marker in deny msg).
+Code search/check: `rg` (symbols/callers: LSP references when available), never recursive/fan-out grep (piped grep OK). No code-graph MCP (removed 2026-10-14: ~2 calls/day vs constant reindex load). Non-code: normal tools. Enforced `rg-prefer-gate.sh` (rewrite hints + skip marker in deny msg).
 
 ## Task Routing
 
@@ -76,7 +76,7 @@ Auto-route; no inline work where dedicated agent fits better.
 
 | Task | Route |
 |---|---|
-| Locate code | one symbol/caller → codegraph/CBM MCP direct, no agent; call chain / "how X works" → `Explore` (has MCP); plain text locate → `cavecrew-investigator` (no MCP, compressed output) |
+| Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output) |
 | Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs test/lint → `sonnet-high`) |
 | Review diff / PR / file | diff/branch → `codex-review.sh` (skill `commit-flow`); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
@@ -95,7 +95,7 @@ No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent
 ## Edit Model Routing
 
 Before edit, main loop picks the path itself (no classify agent). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) and `.md` (doc/spec/plan = opus = main writes inline; Completion Check still re-verifies) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`sed -i`/`perl -i`, `>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it.
-Shared/called code → impact check first (callers via `trace_path`/`search_graph` or LSP references, then `rg`-confirm — graph can miss callers); breaks callers → widen scope, re-assess.
+Shared/called code → impact check first (callers via LSP references, then `rg`-confirm — LSP can miss dynamic callers); breaks callers → widen scope, re-assess.
 - Code known (exact change decided, no more reading to confirm; any size) → inline; `touch` marker per edit (path in deny message). Cheaper: delegating re-pays the same code in the prompt + agent context load.
 - Spec/plan only (still needs reading/exploring/drafting) → agent: small (1-2 file logic) → `sonnet-high`; multi-file/nontrivial/architecture/ambiguous → model per Subagent Model.
 
@@ -143,7 +143,7 @@ Trigger ONLY user asks commit/push ("commit"/"push"/"đẩy"), or a rule/skill n
 
 Always-on (not trigger-bound):
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
-- Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `search_graph`/`search_code`) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
+- Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `rg`/LSP references) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
 - Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`) → subagent stops, first report line `BLOCKED: <marker> — <why>`; main Stop blocked till handled (`subagent-blocked-gate.sh`): legit → touch + resume, else ASK; Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks (hook denies whole compound).
 - NEVER chain `git add`+`git commit` nor `git commit`+`git push` (`&&`/`;`/heredoc) — else incomplete commit pushed; wrapped commit → `git add` own call BEFORE wrapper. Enforced `git-rules-guard.sh` (deny msg = separate-call order).
 
