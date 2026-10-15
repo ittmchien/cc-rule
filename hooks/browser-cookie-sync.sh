@@ -29,3 +29,30 @@ cookie_sync() {
     || echo "browser-cookie-sync: merge $1 → $2 failed" >&2
   return 0
 }
+
+# Clones whose owning claude process is gone: merge cookies into master, then delete.
+# Master/clone Chrome still running → keep for a later run. Called at MCP start + SessionStart.
+prune_clones() {
+  local d
+  mkdir -p "$CLONE_ROOT"
+  for d in "$CLONE_ROOT"/*-*; do
+    [ -d "$d" ] || continue
+    kill -0 "${d##*-}" 2>/dev/null && continue
+    cookie_sync "$d" "$(clone_master "$d")" && rm -rf "$d"
+  done
+  return 0
+}
+
+# Idle masters whose HTTP + code cache exceed CACHE_TRIM_MB (default 500) → delete both;
+# logins (cookies/storage) untouched, Chrome rebuilds caches on demand.
+# ponytail: a Chrome launching mid-delete sees a half cache → Chrome resets it itself.
+trim_master_caches() {
+  local m kb
+  for m in "$PROFILE_ROOT"/*; do
+    [ -d "$m/Default" ] || continue
+    dir_busy "$m" && continue
+    kb=$(du -sk "$m/Default/Cache" "$m/Default/Code Cache" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')
+    [ "$kb" -gt $(( ${CACHE_TRIM_MB:-500} * 1024 )) ] && rm -rf "$m/Default/Cache" "$m/Default/Code Cache"
+  done
+  return 0
+}

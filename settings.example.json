@@ -318,7 +318,8 @@
       {
         "hooks": [
           {
-            "command": "~/.claude/hooks/cbm-session-reminder",
+            "async": true,
+            "command": "~/.claude/hooks/browser-profile-prune.sh",
             "type": "command"
           }
         ]

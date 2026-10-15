@@ -40,14 +40,8 @@ clone_profile() {
   name_profile "$2" "$NAME"
 }
 
-# Prune clones whose owning claude process is gone; merge their cookies into master
-# first — master/clone Chrome still running → keep the clone for a later run
-mkdir -p "$PROFILE_ROOT" "$CLONE_ROOT"
-for d in "$CLONE_ROOT"/*-*; do
-  [ -d "$d" ] || continue
-  kill -0 "${d##*-}" 2>/dev/null && continue
-  cookie_sync "$d" "$(clone_master "$d")" && rm -rf "$d"
-done
+mkdir -p "$PROFILE_ROOT"
+prune_clones
 
 # Pick PROFILE: repo master when free (logins persist), else clone at
 # $CLONE_ROOT/<repo>-<owning claude pid>.
