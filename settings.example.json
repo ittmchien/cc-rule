@@ -65,6 +65,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "command": "/Users/comchientrung/.claude/hooks/ui-doc-gate.sh read",
+            "timeout": 5,
+            "type": "command"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -231,6 +241,11 @@
         "hooks": [
           {
             "command": "/Users/comchientrung/.claude/hooks/type-safety-gate.sh",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/ui-doc-gate.sh",
             "timeout": 5,
             "type": "command"
           }

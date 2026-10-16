@@ -83,7 +83,7 @@ Auto-route; no inline work where dedicated agent fits better.
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
 | Big multi-file feature | plan (as above) → agent per Edit Model Routing |
 | Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → fresh `[opus] ` agent, clean context |
-| Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first |
+| Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first; UI docs read per agent before UI edits + no new raw form tags/hardcoded colors (`ui-doc-gate.sh`); browser-tester runs `bin/ui-audit.js` (contrast, row height) |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 
 User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`. Task needs much of this conversation → `fork` (shares main cache) over a long brief. Models: sonnet + opus only (no haiku).
