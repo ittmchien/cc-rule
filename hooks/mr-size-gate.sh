@@ -76,6 +76,12 @@ else
   exit 0
 fi
 ref_ok "$BASE" && ref_ok "$REV" || exit 0
+# MR flow pushes the branch BEFORE merging dev (desc/link drafted meanwhile):
+# first push without dev merged → three-dot counts release-only commits → skip;
+# the merge-commit push (branch now on origin) is checked.
+if ! ref_ok "refs/remotes/origin/$NAME" && ! g merge-base --is-ancestor "$BASE" "$REV"; then
+  exit 0
+fi
 
 # Three-dot = exactly what the MR diff shows
 FILES=$(g diff --name-only "$BASE...$REV") || exit 0
