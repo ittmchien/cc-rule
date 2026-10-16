@@ -69,6 +69,7 @@ ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile handled b
 ## Search/Check Tool Priority
 
 Code search/check: `rg` (symbols/callers: LSP references when available), never recursive/fan-out grep (piped grep OK). No code-graph MCP (removed 2026-10-14: ~2 calls/day vs constant reindex load). Non-code: normal tools. Enforced `rg-prefer-gate.sh` (rewrite hints + skip marker in deny msg).
+rg: never guess flags (`rg --help`; `-r` = replace, rg recurses by default); always pass a path unless stdin is real (`… | rg`, `< file`) — Bash stdin never closes → hang. Same hook enforces both.
 
 ## Task Routing
 
