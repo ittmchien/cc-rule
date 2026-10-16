@@ -19,10 +19,16 @@ if [ "$TOOL" != Bash ] && printf '%s' "$FP" | grep -qE "^(/private)?$MARKER_TMP_
   pretool_decision deny "Gate markers move only via the Bash touch named in the gate's own deny message, after doing what it asks — never via Write/Edit."
   exit 0
 fi
+. "$(dirname "$0")/bash-write-targets-lib.sh"
+# No bulk Bash edits (main loop + subagents): sed/perl -i can prompt even in bypass → unattended run stalls
+# (2026-10-15: 6.5h).
+if [ "$TOOL" = Bash ] && bash_inplace_edit_blocked "$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')" "$(printf '%s' "$IN" | jq -r '.cwd // empty')"; then
+  pretool_decision deny "NO BULK BASH EDITS: sed/perl -i on project files or unresolvable targets (loop var, xargs, \`bash -c '…'\`) denied — can prompt even in bypass, stalls unattended runs. Use Edit tool, one call per file (main loop: routing marker as usual). Literal /tmp targets OK."
+  exit 0
+fi
 [ -n "$AGENT" ] && exit 0
 
 # Bash: project paths the command writes to (DRY: extractor in bash-write-targets-lib.sh).
-. "$(dirname "$0")/bash-write-targets-lib.sh"
 bash_targets() {
   local t
   bash_write_targets "$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')" "$(printf '%s' "$IN" | jq -r '.cwd // empty')" |
