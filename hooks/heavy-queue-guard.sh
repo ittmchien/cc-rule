@@ -154,8 +154,9 @@ is_heavy_build() {
   printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|/[:space:]])((next|vite)[[:space:]]+build|expo[[:space:]]+(prebuild|export|run(:[a-z]+)?)|playwright[[:space:]]+test|cypress[[:space:]]+run|cargo[[:space:]]+(build|test)|pod[[:space:]]+install)([[:space:]]|$)' && hit=1
   # dependency install: native rebuild + heavy IO, same class
   printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)(yarn[[:space:]]*($|[;&|])|(yarn|pnpm|bun)[[:space:]]+(install|add|remove|up(grade)?)([[:space:]]|$)|npm[[:space:]]+(ci|install)([[:space:]]|$))' && hit=1
-  # deps-install.sh may run yarn install (`fresh` = check only, light)
-  printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|/[:space:]])deps-install\.sh[[:space:]]*($|[;&|])' && hit=1
+  # deps-install.sh may run yarn install (`fresh` = check only, light);
+  # command position only — `bash -n …/deps-install.sh` / `cat` stay free
+  printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?deps-install\.sh[[:space:]]*($|[;&|])' && hit=1
   [ -n "$hit" ] || return 1
   # a path/file arg means one target, not the whole repo → light, let it through
   for t in $(printf '%s' "$CMD_NORM" | sed -nE 's/.*(build|test|jest|vitest)[:a-z-]*[[:space:]]+(.*)/\2/p'); do
