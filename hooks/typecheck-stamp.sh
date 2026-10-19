@@ -6,7 +6,7 @@
 #   restamp <token>  after commit: shim saved under <token> and only HEAD's files
 #                    changed since (lint-staged fixes) → stamp current tree
 # Fingerprint = worktree tree hash (tracked + untracked) + node_modules install
-# time; index/HEAD-independent. Reset: rm <git-dir>/claude-typecheck-ok
+# state hash; index/HEAD-independent. Reset: rm <git-dir>/claude-typecheck-ok
 set -u
 GD=$(git rev-parse --absolute-git-dir 2>/dev/null) || exit 1
 TOP=$(git rev-parse --show-toplevel) || exit 1
@@ -25,8 +25,12 @@ worktree_tree() {
   rm -f "$idx"
   return $rc
 }
-# yarn install rewrites .yarn-state.yml → new deps invalidate the stamp
-deps_state() { stat -f %m "$TOP/node_modules/.yarn-state.yml" 2>/dev/null || echo none; }
+# deps = .yarn-state.yml content hash (mtime churns on no-op/A→B→A reinstall)
+deps_state() {
+  local f="$TOP/node_modules/.yarn-state.yml"
+  [ -f "$f" ] || { echo none; return; }
+  shasum <"$f" | cut -d' ' -f1
+}
 fingerprint() {
   local tree
   tree=$(worktree_tree) || return 1
