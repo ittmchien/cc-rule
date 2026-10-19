@@ -232,10 +232,10 @@ usage_windows() {
     | "\(.[0]) \(.[1].used_percentage | floor) \(.[1].resets_at | floor) \(.[1].resets_at - $now | floor)"' "$1" 2>/dev/null
 }
 
-# DRY: near-ok marker path per window period (usage-limit-gate + usage_tools_blocked).
-# $1 = sid, $2 = label, $3 = resets_at. Marker dir: USAGE_LIMIT_MARKER_DIR (test seam), default /tmp.
+# DRY: near-ok marker per window period, shared by all sessions (one Continue = every chat).
+# $1 = label, $2 = resets_at. Dir: USAGE_LIMIT_MARKER_DIR (test seam), default /tmp.
 usage_near_ok_marker() {
-  printf '%s/claude-usage-near-ok-%s-%s-%s' "${USAGE_LIMIT_MARKER_DIR:-/tmp}" "$1" "$2" "$3"
+  printf '%s/claude-usage-near-ok-%s-%s' "${USAGE_LIMIT_MARKER_DIR:-/tmp}" "$1" "$2"
 }
 
 # True when the usage gate currently denies every tool for session $1: no override marker AND a window
@@ -249,7 +249,7 @@ usage_tools_blocked() {
   while read -r label pct reset secs; do
     [ -n "$label" ] || continue
     [ "$pct" -ge 100 ] && return 0
-    [ -e "$(usage_near_ok_marker "$sid" "$label" "$reset")" ] || return 0
+    [ -e "$(usage_near_ok_marker "$label" "$reset")" ] || return 0
   done <<< "$(usage_windows "$snap" 90)"
   return 1
 }

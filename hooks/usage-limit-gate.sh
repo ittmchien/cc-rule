@@ -3,7 +3,7 @@
 # Code is likely billing extra usage → stop all work until the user says go.
 # Hooks don't receive rate_limits, so read the snapshot cc-statusline writes.
 # Near limit (90 <= pct < 100) also blocks until the user OKs that window period
-# (marker claude-usage-near-ok-<sid>-<label>-<resets_at>), to keep quota for hotfixes.
+# (shared marker claude-usage-near-ok-<label>-<resets_at>: one OK covers every chat), to keep quota for hotfixes.
 # Prompt mode shows a Continue/Pause macOS dialog for NEAR (never HIT); Continue touches the markers.
 # Pretool shows the same dialog once per window period on the first denied tool (NEAR crossed mid-turn);
 # Continue → markers written and that tool is allowed. Needs a long hook timeout (settings: 600, not 5).
@@ -13,7 +13,8 @@
 #   usage-limit-gate.sh prompt   UserPromptSubmit: inject additionalContext on HIT/NEAR,
 #                                systemMessage warning once per window at >=90%
 #   usage-limit-gate.sh stop     Stop (main loop only): kill a live resume loop unless limit_ended_turn;
-#                                while any window >=90%, delete THIS session's near-ok/override markers
+#                                while any window >=90%, delete the shared near-ok markers (kept while
+#                                another chat is mid-turn) + THIS session's override marker
 # Fails OPEN on any error (missing/bad snapshot) so it never bricks a session.
 set -u
 MODE="${1:-pretool}"
@@ -29,10 +30,18 @@ SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"' 2>/dev/null) || exi
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty' 2>/dev/null)
 MARKER="$MARKER_DIR/claude-usage-override-$SID"
 CKPT="$RESUME_DIR/$SID.md"
+# Turn-active flag per session (prompt → set, Stop → clear) so one chat's Stop never pulls the shared
+# near-ok OK from under another chat's running turn. ponytail: flag >6h old = dead session, ignored.
+TURN_FLAG="$RESUME_DIR/$SID.turn"
+other_turn_active() { find "$RESUME_DIR" -name '*.turn' ! -name "$SID.turn" -mmin -360 2>/dev/null | grep -q .; }
+case "$MODE" in
+  prompt) mkdir -p "$RESUME_DIR" 2>/dev/null && touch "$TURN_FLAG" 2>/dev/null ;;
+  stop) is_subagent "$IN" || rm -f -- "$TURN_FLAG" ;;
+esac
 
 fmt_reset() { printf '%dh %dm' $(($1 / 3600)) $(($1 % 3600 / 60)); }
 # Near-ok marker path per window period. $1 = label, $2 = resets_at (NEAR gate + Stop cancel).
-near_ok_marker() { usage_near_ok_marker "$SID" "$1" "$2"; } # DRY: shared with hotfix-sync-gate via hook-lib
+near_ok_marker() { usage_near_ok_marker "$1" "$2"; } # DRY: shared with hotfix-sync-gate via hook-lib
 # True when the limit (not a normal finish) ended the turn: the gate blocks every tool (>=100%, or
 # [90,100) without its near-ok marker → user paused). Same check hotfix-sync-gate yields on.
 limit_ended_turn() { usage_tools_blocked "$SID"; }
@@ -105,8 +114,8 @@ pass() {
 WINDOWS=$(usage_windows "$SNAP" 90) || pass # DRY: shared snapshot reader (hook-lib)
 [ -z "$WINDOWS" ] && pass
 
-# Stop: still >=90% after a finished turn → drop this session's OK/override markers (user decides again
-# next prompt). Main loop only; never rm on an empty dir/sid prefix; prints nothing, never blocks.
+# Stop: still >=90% after a finished turn → drop the shared OK + this session's override (user decides
+# again next prompt). Main loop only; never rm on an empty dir/sid prefix; prints nothing, never blocks.
 if [ "$MODE" = "stop" ]; then
   is_subagent "$IN" && exit 0 # DRY: shared main-loop guard (hook-lib)
   case "$SID" in "" | nosession) exit 0 ;; esac
@@ -116,7 +125,8 @@ if [ "$MODE" = "stop" ]; then
   # Resume loop excluded: it only idles until the reset.
   [ "$(printf '%s' "$IN" | jq -r '[.background_tasks // [] | .[] | select((.command // "") | contains("usage-resume-wait.sh") | not)] | length' 2>/dev/null)" -gt 0 ] 2>/dev/null && exit 0
   # + dialog-shown flags, so the next turn's first denied tool shows the dialog again (not a chat ask).
-  rm -f -- "$MARKER_DIR"/claude-usage-near-ok-"$SID"-* "$MARKER" "$RESUME_DIR/$SID".dialog-*
+  rm -f -- "$MARKER" "$RESUME_DIR/$SID".dialog-*
+  other_turn_active || rm -f -- "$MARKER_DIR"/claude-usage-near-ok-*
   exit 0
 fi
 
