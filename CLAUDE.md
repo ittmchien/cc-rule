@@ -198,6 +198,7 @@ Trigger "tạo hotfix"/"hotfix <ticket>", "MR public-app dev", "MR admin-portal 
 
 After `-test` flow, back on `hotfix/*` → AUTO merge release ref + push before finishing. Enforced `hotfix-sync-gate.sh` (Stop block names ref, steps, skip; yields with a systemMessage, marker kept, while the usage gate blocks all tools — else Stop deadlocks).
 Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push, checkout back. `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt; `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold line.
+Every `-test` touch → `fetch --prune` first; origin copy gone → recreate per skill `hotfix-flow` "`-test` freshness".
 
 ## MR Title & Description (user creates MR manually)
 
