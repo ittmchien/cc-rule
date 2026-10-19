@@ -12,19 +12,7 @@ GD=$(git rev-parse --absolute-git-dir 2>/dev/null) || exit 1
 TOP=$(git rev-parse --show-toplevel) || exit 1
 STAMP="$GD/claude-typecheck-ok"
 RUN="$GD/claude-typecheck-run"
-
-# Throwaway index copy (keeps stat cache → only changed files rehashed); the
-# real index/staging is never touched.
-worktree_tree() {
-  local idx rc
-  idx=$(mktemp) || return 1
-  cp "$GD/index" "$idx" 2>/dev/null
-  GIT_INDEX_FILE=$idx git -C "$TOP" add -A >/dev/null 2>&1 &&
-    GIT_INDEX_FILE=$idx git -C "$TOP" write-tree
-  rc=$?
-  rm -f "$idx"
-  return $rc
-}
+. "$(dirname "$0")/hook-lib.sh" # DRY: worktree_tree shared with review rounds
 # deps = .yarn-state.yml content hash (mtime churns on no-op/A→B→A reinstall)
 deps_state() {
   local f="$TOP/node_modules/.yarn-state.yml"
@@ -33,7 +21,7 @@ deps_state() {
 }
 fingerprint() {
   local tree
-  tree=$(worktree_tree) || return 1
+  tree=$(worktree_tree "$TOP" "$GD") || return 1
   echo "$tree:$(deps_state)"
 }
 

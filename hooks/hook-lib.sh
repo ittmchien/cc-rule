@@ -62,6 +62,26 @@ cleanup_marker() {
   printf '%s/claude-cleanup-%s-%s' "${CLEANUP_MARKER_DIR:-/tmp}" "$1" "$2"
 }
 
+# Review rounds (commit-flow): "<repo root>\t<pending code hash>\t<round>\t<worktree tree at round start>",
+# written by review-snapshot.sh, read by review-delta.sh, cleared per commit. REVIEW_ROUND_DIR = test seam.
+review_round_file() {
+  printf '%s/claude-review-round-%s' "${REVIEW_ROUND_DIR:-/tmp}" "$1"
+}
+
+# Worktree tree hash (tracked + untracked, gitignore respected) of repo $1 (toplevel), git dir $2. Throwaway
+# index copy (keeps stat cache → only changed files rehashed); the real index is never touched.
+# cp -p: keep index mtime so git's racy check rehashes same-second same-size edits (else stale tree).
+worktree_tree() {
+  local idx rc
+  idx=$(mktemp) || return 1
+  cp -p "$2/index" "$idx" 2>/dev/null
+  GIT_INDEX_FILE=$idx git -C "$1" add -A >/dev/null 2>&1 &&
+    GIT_INDEX_FILE=$idx git -C "$1" write-tree
+  rc=$?
+  rm -f "$idx"
+  return $rc
+}
+
 # DRY: the one PreToolUse decision JSON. $1 = deny|ask|allow, $2 = reason.
 # Prints only — callers decide whether to exit.
 pretool_decision() {
@@ -307,7 +327,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"

@@ -54,6 +54,22 @@ if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && [ -n "$(pending_code_files
   fi
   rm -f "$CLEANUP_SKIP"; touch "$CLEANUP_DONE" # skip = waived for this commit, re-reviews pass
 fi
+HASH=$(pending_code_hash "$REPO_ROOT")
+# Review rounds (commit-flow): new round = review start on a changed pending-code state (parallel A+B = one
+# round); round > REVIEW_MAX_ROUNDS → deny. Round start tree kept → review-delta.sh lists the next delta.
+ROUND_FILE=$(review_round_file "$SID")
+R_ROOT="" R_HASH="" R_N=0 R_TREE=""
+[ -f "$ROUND_FILE" ] && IFS=$'\t' read -r R_ROOT R_HASH R_N R_TREE < "$ROUND_FILE"
+[ "$R_ROOT" = "$REPO_ROOT" ] && [[ "$R_N" =~ ^[0-9]+$ ]] || R_N=0
+if [ "$R_N" -eq 0 ] || [ "$R_HASH" != "$HASH" ]; then
+  if [ $((R_N + 1)) -gt "${REVIEW_MAX_ROUNDS:-3}" ] && ! is_subagent "$IN"; then
+    pretool_decision deny "Review cap: ${REVIEW_MAX_ROUNDS:-3} review rounds done for this commit — no more re-review. Fix remaining CONFIRMED findings yourself (verify by test/self-check), \`touch /tmp/claude-rereview-ok-$SID\` (own Bash call), commit; report unfixed findings grouped by type, note the cap."
+    exit 0
+  fi
+  R_N=$((R_N + 1))
+  R_TREE=$(worktree_tree "$REPO_ROOT" "$(git -C "$REPO_ROOT" rev-parse --absolute-git-dir)") || R_TREE=""
+fi
+printf '%s\t%s\t%s\t%s\n' "$REPO_ROOT" "$HASH" "$R_N" "$R_TREE" > "$ROUND_FILE"
 # repo root stored with the hash: a review in repo A must not gate repo B
-printf '%s\t%s\n' "$REPO_ROOT" "$(pending_code_hash "$REPO_ROOT")" > "/tmp/claude-review-snap-$SID"
+printf '%s\t%s\n' "$REPO_ROOT" "$HASH" > "/tmp/claude-review-snap-$SID"
 exit 0

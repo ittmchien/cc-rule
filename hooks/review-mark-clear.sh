@@ -15,7 +15,7 @@ EC=$(printf '%s' "$IN" | jq -r '.tool_response.exit_code // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 [ -z "$SID" ] && exit 0
 rm -f "/tmp/claude-reviewed-$SID" "/tmp/claude-docsync-$SID" \
-  "/tmp/claude-review-snap-$SID" "/tmp/claude-rereview-ok-$SID"
+  "/tmp/claude-review-snap-$SID" "/tmp/claude-rereview-ok-$SID" "$(review_round_file "$SID")"
 # rule-trim-gate.sh: one trim approval = one commit
 rm -f "$(rule_trim_marker "$SID")"
 # cleanup pass: one cleanup = one commit
