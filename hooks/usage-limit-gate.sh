@@ -23,10 +23,10 @@ MARKER_DIR="${USAGE_LIMIT_MARKER_DIR:-/tmp}"
 
 # DRY: JSON shape lives in hook-lib pretool_decision; lib missing → fail open
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
-SNAP="${USAGE_LIMIT_SNAPSHOT:-$USAGE_SNAP_DEFAULT}"
 deny() { pretool_decision deny "$1"; }
 
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"' 2>/dev/null) || exit 0
+SNAP=$(usage_snap "$SID") # this session's own account usage, never another chat's
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty' 2>/dev/null)
 MARKER="$MARKER_DIR/claude-usage-override-$SID"
 CKPT="$RESUME_DIR/$SID.md"
@@ -179,6 +179,7 @@ if [ "$MODE" = "prompt" ]; then
   STATE_DIR="${USAGE_LIMIT_STATE_DIR:-$HOME/.claude/state}"
   if mkdir -p "$STATE_DIR" 2>/dev/null; then
     find "$STATE_DIR" -name 'usage-warned-*' -mtime +8 -delete 2>/dev/null
+    find "$STATE_DIR/rate-limits" -name '*.json' -mtime +8 -delete 2>/dev/null # dead sessions' snapshots
     WARN=$(printf '%s\n' "$WINDOWS" | while read -r label pct reset secs; do
       [ "$pct" -ge 100 ] && continue
       flag="$STATE_DIR/usage-warned-$label-$reset"

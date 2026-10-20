@@ -244,7 +244,10 @@ review_needs_opus() {
 # DRY: Usage Limit snapshot reader (usage-limit-gate + usage-resume-wait). $1 = snapshot, $2 = min %.
 # One line per window at >= $2 with reset in the future: "<label> <pct> <resets_at> <secs-left>",
 # e.g. "7d 92 1790000000 5400". Unreadable/bad JSON → non-zero, nothing printed.
-USAGE_SNAP_DEFAULT="$HOME/.claude/state/rate-limits.json"
+# Snapshot path for session $1: cc-statusline writes rate-limits/<sid>.json from THAT session's
+# rate_limits. The shared rate-limits.json was last-writer-wins across sessions on different accounts
+# (old account's 98% after a switch). No file yet (first turn) → unreadable → fail open.
+usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-limits/$1.json}"; }
 usage_windows() {
   jq -r --argjson now "$(date +%s)" --argjson min "$2" '
     [["5h", .five_hour], ["7d", .seven_day]][]
@@ -263,7 +266,8 @@ usage_near_ok_marker() {
 # and hotfix-sync-gate (Stop yields while the model cannot act). No/bad snapshot → false (gate fails open).
 # Env seams: USAGE_LIMIT_SNAPSHOT, USAGE_LIMIT_MARKER_DIR.
 usage_tools_blocked() {
-  local sid=$1 snap="${USAGE_LIMIT_SNAPSHOT:-$USAGE_SNAP_DEFAULT}" label pct reset secs
+  local sid=$1 snap label pct reset secs
+  snap=$(usage_snap "$sid")
   [ -r "$snap" ] || return 1
   [ -e "${USAGE_LIMIT_MARKER_DIR:-/tmp}/claude-usage-override-$sid" ] && return 1
   while read -r label pct reset secs; do

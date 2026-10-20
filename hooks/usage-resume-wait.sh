@@ -8,7 +8,7 @@
 set -u
 SID="${1:?usage: usage-resume-wait.sh <session_id>}"
 . "$(dirname "$0")/hook-lib.sh" # usage_windows + RESUME_DIR
-SNAP="${USAGE_LIMIT_SNAPSHOT:-$USAGE_SNAP_DEFAULT}"
+SNAP=$(usage_snap "$SID") # this session's own snapshot (per-account, see hook-lib)
 TICK="${RESUME_TICK_SEC:-60}"
 BUFFER="${RESUME_BUFFER_SEC:-60}"
 CKPT="$RESUME_DIR/$SID.md"
