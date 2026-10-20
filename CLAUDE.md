@@ -16,6 +16,13 @@ User question (incl. mid-task) → answer right away, then END of final report (
 
 Code edited this turn → final report has `**Cách làm:**` section (VN, before `Summary:`): per change, idea/technique chosen + why (flex vs grid, Map vs find, hook vs rule text…) and what the code does — plain words, no code dump. Enforced `approach-note-gate.sh` (Stop: edit-dirty marker + reply lacks `Cách làm:` → block once).
 
+## Existing Work Check (before any change)
+
+User asks to add/change/fix X → BEFORE deciding or editing, look for what already exists and report it first:
+- Code: current implementation of X (`rg`/`Explore`), incl. config/flags that already do it.
+- Others' work: `git fetch origin --prune` → recent commits on base touching X (`git log origin/<base> --since=30.days -- <paths>`, `git log --all -S<keyword>`), remote branches/MRs on X (`git branch -r --sort=-committerdate | rg <keyword>`); ticket → Linear issue + related/duplicate issues.
+Reply opens with `**Đã có:**` (what, where `file:line`, who/when commit/branch) or "chưa có" in one line. X already done (fully/partly) or someone's in-flight branch overlaps → STOP before editing, show it, ASK (dùng lại / mở rộng / thay thế). Existing code has a confirmed bug → still report `Đã có`, then fix it in place (no ask; Confirmed bug rule). Nothing found → proceed.
+
 ## AskUserQuestion Dialog
 
 Main-loop AskUserQuestion → `ask-dialog.sh` macOS dialog: every dialog has an "Answer in chat" button (→ normal chat UI) + "Other" text field (typed = answer; picking an option instead ignores it) and always waits for the user (no timeouts); 2+ questions = ONE tabbed dialog (tab = `header`); no GUI → normal chat UI. User away from Mac (idle or screen locked, also while a dialog is open) → NO dialogs anywhere (this, Usage Limit): everything asked in chat (remote-friendly). "(Recommended)" only sets the Return-key default.
