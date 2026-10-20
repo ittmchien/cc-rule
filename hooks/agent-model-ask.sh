@@ -2,7 +2,8 @@
 # PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Model + effort are the main
 # loop's call (haiku|sonnet|opus); this hook only enforces floors. Forced opus: risky review / [sdd] /
 # [opus] (rule-named opus step) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line
-# or critical-path pending diff; [cleanup] otherwise ≥ sonnet. No model chosen → sonnet.
+# or critical-path pending diff; [cleanup] otherwise ≥ sonnet. No model/effort picked, or haiku on judgment
+# work → deny (pick again).
 # A reroute keeps the chosen effort (grid suffix or `effort` param). `[model:user] ` passes through. Fails open.
 set -u
 IN=$(cat)
@@ -12,8 +13,8 @@ is_subagent "$IN" && exit 0
 [ "$(jq -r '.tool_name // empty' <<< "$IN")" = Agent ] || exit 0
 TOOL_IN=$(jq -c '.tool_input // empty' <<< "$IN") && [ -n "$TOOL_IN" ] || exit 0
 STYPE=$(jq -r '.subagent_type // empty' <<< "$TOOL_IN")
-# Fixed model: fork = parent model; browser-tester / tdd-tester = sonnet frontmatter.
-case "$STYPE" in fork | browser-tester | tdd-tester) exit 0 ;; esac
+# Fixed model: fork = parent model; browser-tester / tdd-tester / tdd-coder = sonnet frontmatter.
+case "$STYPE" in fork | browser-tester | tdd-tester | tdd-coder) exit 0 ;; esac
 DESC=$(jq -r '.description // empty' <<< "$TOOL_IN")
 # The user named the model: skip everything.
 case "$DESC" in "[model:user]"*) exit 0 ;; esac
@@ -79,6 +80,19 @@ if REASON=$(review_needs_opus "$IN"); then
   if [ -e "$SONNET_OK" ]; then rm -f "$SONNET_OK"; else keep_or_route opus "risky review ($REASON)"; fi
 fi
 
-# Main loop's own pick stands; nothing chosen (general-purpose / no `model`) → sonnet.
-case "$MODEL" in haiku | sonnet | opus) keep_or_route "$MODEL" "chosen" ;; esac
-route sonnet "default"
+# Guard against skipping the Subagent Model table: no silent default — an unpicked model/effort, or haiku on
+# judgment work, is denied so the main loop picks consciously. ponytail: keyword match on the description;
+# a mechanical task worded "fix typo" trips it once (reword or use sonnet).
+deny_pick() {
+  pretool_decision deny "CLAUDE.md Subagent Model: $1. Pick model + effort for THIS task: haiku = read-only/mechanical with checkable output (locate, gather data, run commands, clear-spec text edit/rename; effort ≤ high); sonnet = normal coding, debug, test/lint fix, non-risky review, cleanup, browser; opus = risky review/verify, docs/spec/plan, hard multi-file/architecture. Effort low|medium|high|xhigh|max sized to difficulty. General type → subagent_type '<model>-<effort>'; specialized (Explore, cavecrew-*…) → model + effort params. Retry."
+  exit 0
+}
+HAIKU_NO_RE='(^|[^a-z])(review|debug|fix(es|ing)?|bugs?|verify|refactor|implement|clean ?up|browser|tests?|design|architect)([^a-z]|$)'
+case "$MODEL" in
+  haiku) grep -qiE "$HAIKU_NO_RE" <<< "$DESC" && deny_pick "haiku picked for judgment work ('$DESC') — use sonnet or opus" ;;
+  sonnet | opus) ;;
+  *) deny_pick "no model picked" ;;
+esac
+# Specialized types carry effort only via the param (grid names always carry it).
+[[ "$STYPE" =~ $GRID_RE ]] || [ -n "$(jq -r '.effort // empty' <<< "$TOOL_IN")" ] || deny_pick "no effort picked"
+keep_or_route "$MODEL" "chosen"
