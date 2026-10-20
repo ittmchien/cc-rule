@@ -37,6 +37,21 @@ case "$TOOL" in
     CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
     [ -z "$CMD" ] && exit 0
     CMD_NORM=$(normalize_cmd "$CMD")
+    # Cache wipe right after this gate stopped the server: refused/down is NOT a crash → restart and keep
+    # the Turbopack/turbo cache (agents read "connection refused" as a panic and wiped .next every edit).
+    # ponytail: root = session cwd's repo; an absolute path into another repo isn't resolved.
+    if printf '%s' "$CMD_NORM" | grep -qE 'rm[[:space:]]+-[a-zA-Z]*[rR][a-zA-Z]*[[:space:]]+[^;&|]*\.(next|turbo)([[:space:]/]|$|[;&|])'; then
+      RM_ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
+      if [ -n "$RM_ROOT" ] && [ -f "$(next_kill_mark "$RM_ROOT")" ]; then
+        RM_OK="/tmp/claude-next-rm-ok-$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')"
+        if [ -f "$RM_OK" ]; then
+          rm -f "$RM_OK"
+        else
+          pretool_decision deny "Next-server gate stopped the server in $RM_ROOT on purpose ($(cat "$(next_kill_mark "$RM_ROOT")")) — connection refused/down is NOT a crash. Do NOT wipe .next/.turbo: just start the server again (cache = fast warm start). Real panic/stale code AFTER a fresh start (server log shows it) → main loop: touch $RM_OK (own call), retry; subagent → report BLOCKED: next-rm-ok."
+          exit 0
+        fi
+      fi
+    fi
     if printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)git[[:space:]]+(checkout|switch)[[:space:]]+[^-.[:space:]]'; then
       TRIGGER="branch switch"
     elif printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE"; then
@@ -65,7 +80,10 @@ KILLED=""
 # by-pid kill only, never pattern pkill
 if [ -n "${NPIDS// /}" ]; then
   kill $NPIDS 2>/dev/null
-  KILLED="auto-killed Next server pids:$NPIDS."
+  KILLED="auto-killed Next server pids:$NPIDS (on purpose — not a crash, keep .next)."
+  # Mark the purposeful stop so a later "refused → crash → wipe cache" misread is denied
+  KILL_MARK=$(next_kill_mark "$ROOT")
+  mkdir -p "${KILL_MARK%/*}" && printf '%s at %s\n' "$TRIGGER" "$(date '+%F %T')" > "$KILL_MARK"
 fi
 if [ -n "${TPIDS// /}" ] && ! printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh'; then
   # DRY: shared decision JSON (hook-lib)
