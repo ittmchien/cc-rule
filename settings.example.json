@@ -248,6 +248,11 @@
             "command": "/Users/comchientrung/.claude/hooks/ui-doc-gate.sh",
             "timeout": 5,
             "type": "command"
+          },
+          {
+            "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
+            "timeout": 5,
+            "type": "command"
           }
         ],
         "matcher": "Edit|Write|MultiEdit"
