@@ -5,7 +5,9 @@ description: Code Review Before Commit/Push procedure from global CLAUDE.md (dep
 
 # Code Review Before Commit/Push
 
-Order: sync → install ∥ (cleanup → review → fix → re-review → loop until pass, ≤3 rounds) → commit (install finished) → push.
+Order: sync → install ∥ cleanup → (review ∥ checks) → fix → re-review → loop until pass, ≤3 rounds → commit (install + checks finished) → push.
+
+- Checks ∥ review (only place typecheck/test suites run — `heavy-queue-guard.sh` denies them outside a commit-type skill turn): right after cleanup, same message as the review start, ONE queue slot `run_in_background`: `TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh 'yarn typecheck && yarn test'` at repo root (no `test` script → typecheck only; no typecheck script → skip; queue runs it after a pending install). Pass + review needs no code fix → stamp → husky skips typecheck at commit. Review fix touched code → husky retypechecks at commit; rerun tests only if the fix touched tested code. Failure = finding → fix. Trivial/skipped review → still run checks unless diff has no code.
 
 - Sync FIRST: `git fetch origin --prune` → `git rev-list --count HEAD..@{u}` = 0 / no upstream → skip. Remote ahead → tree clean → `git pull`; dirty → `git stash push -u -m "pre-pull <branch>" -- <all pending paths>` → `git pull` (merge; conflict → skill `merge-branch`) → `git stash pop` → continue (deps step catches pulled deps). Pop conflict → git keeps stash; resolve per skill `merge-branch` conflict rules (logic/critical → STOP, ASK), `git restore --staged <files>`, then `git stash drop` (destroy marker).
 

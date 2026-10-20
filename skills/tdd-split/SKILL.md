@@ -11,5 +11,5 @@ S. SDD first, ALWAYS opus: main loop if opus, else Agent description `[sdd] …`
 1. `tdd-tester` (spec + interface + opus case list) → RED, right reason.
 2. Heavy logic/business → `opus` checks test diff (main loop if opus, else Agent `[opus] test check`): all cases, real asserts; gap → SendMessage tester, 2nd fail → fresh `tdd-tester` with `model: "opus"`. Then `git status` tests → `git hash-object`.
 3. `opus` implementation plan for the slice (main loop if opus, else Agent `[opus] plan`) (files, functions, minimal approach, edge handling) → `tdd-coder` (spec + test paths + plan) → GREEN → refactor. Spawn with `model: "sonnet"` (user names a model → `[model:user] `, Subagent Model).
-4. Main: hashes unchanged (else reject, redo) + rerun tests. Done → full suite via queue wrapper (CLAUDE.md Heavy Run Queue).
+4. Main: hashes unchanged (else reject, redo) + rerun the slice's test files (path args). Full suite → commit/push flow only (CLAUDE.md Heavy Run Queue).
 Roles enforced `tdd-role-guard.sh`.

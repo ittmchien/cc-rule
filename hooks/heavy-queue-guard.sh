@@ -49,6 +49,21 @@ if is_subagent "$IN"; then
     fi
     ;;
   esac
+# --- main loop: typecheck / test suites only inside a commit/push flow (user rule 2026-10-20: self-started
+# checks cost minutes of waiting each turn). Flag = commit-type skill loaded this turn (skill-trigger-gate);
+# user asked for a check THIS message → one-shot check-ok marker.
+elif printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" ||
+     { printf '%s' "$CMD_SCAN" | grep -qE "$TEST_RE" && ! has_target_arg; }; then
+  SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
+  CHECK_OK="/tmp/claude-check-ok-$SID"
+  if [ ! -e "$(commit_turn_flag "$SID")" ]; then
+    if [ -e "$CHECK_OK" ]; then
+      rm -f "$CHECK_OK"
+    else
+      deny "Typecheck/test suite runs ONLY in a commit/push flow (global CLAUDE.md Heavy Run Queue) — not on your own initiative. Skip it; the commit flow runs it (single test file with a path arg stays free). User explicitly asked for this check THIS message → touch $CHECK_OK (own call), retry."
+      exit 0
+    fi
+  fi
 fi
 
 # Repo of the COMMAND, not just the session cwd: `git -C <path> commit` and

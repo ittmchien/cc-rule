@@ -62,7 +62,7 @@ if [ "$MODE" = stop ]; then
 fi
 
 if [ "$MODE" = prompt ]; then
-  rm -f "$STATE" "$SKIP" # a new prompt starts a fresh turn
+  rm -f "$STATE" "$SKIP" "$(commit_turn_flag "$SID")" # a new prompt starts a fresh turn
   DUE=$(due_skills "$PROMPT")
   [ -n "$DUE" ] || exit 0
   mkdir -p "$(dirname "$STATE")" && printf '%s\n' "$DUE" > "$STATE"
@@ -73,8 +73,14 @@ if [ "$MODE" = prompt ]; then
 fi
 
 # gate
-[ -s "$STATE" ] || exit 0
 is_subagent "$IN" && exit 0
+# Commit-type skill loading (prompt-triggered or rule-invoked) opens the commit/push flow for this turn —
+# heavy-queue-guard lets typecheck/test suites run only then. Kept till the next user prompt (a Stop-hook
+# block continues the same turn).
+if [ "$TOOL" = Skill ] && [[ "$(jq -r '.tool_input.skill // empty' <<< "$IN" | sed 's/.*://')" =~ ^($COMMIT_FLOW_SKILLS)$ ]]; then
+  mkdir -p "$(dirname "$(commit_turn_flag "$SID")")" && touch "$(commit_turn_flag "$SID")"
+fi
+[ -s "$STATE" ] || exit 0
 case "$TOOL" in ToolSearch|AskUserQuestion) exit 0 ;; esac
 if [ -e "$SKIP" ]; then rm -f "$SKIP" "$STATE"; exit 0; fi
 if [ "$TOOL" = Skill ]; then

@@ -252,6 +252,12 @@ usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-lim
 # DRY: "Next server stopped on purpose" mark for repo root $1 — next-server-gate writes it on kill
 # (blocks a `.next`/`.turbo` wipe that treats the stop as a crash), dev-server-port-gate clears it on start.
 next_kill_mark() { printf '%s/next-killed/%s' "${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}" "$(printf '%s' "$1" | shasum | cut -c1-16)"; }
+
+# DRY: "commit/push flow running this turn" flag for session $1 — skill-trigger-gate sets it when a
+# commit-type skill loads, clears it on the next user prompt; heavy-queue-guard only lets typecheck /
+# test suites run while it exists (user rule 2026-10-20: no self-started checks outside commit/push).
+COMMIT_FLOW_SKILLS='commit-flow|merge-branch|deploy-prod|sync-release|hotfix-flow|mr-prep'
+commit_turn_flag() { printf '%s/commit-turn-%s' "${SKILL_TRIGGER_STATE_DIR:-$HOME/.claude/hooks/state/skill-trigger}" "$1"; }
 usage_windows() {
   jq -r --argjson now "$(date +%s)" --argjson min "$2" '
     [["5h", .five_hour], ["7d", .seven_day]][]
@@ -335,7 +341,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
