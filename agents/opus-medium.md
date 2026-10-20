@@ -1,6 +1,6 @@
 ---
 name: opus-medium
-description: General-purpose agent on opus at medium effort. Used when the user names a model (`[model:user] `) or by agent-model-ask.sh default/forced routing; not for manual use.
+description: General-purpose agent on opus at medium effort. Main loop picks model + effort per task (CLAUDE.md Subagent Model): risky review/verify, docs/spec/plan, hard multi-file work.
 model: opus
 effort: medium
 ---

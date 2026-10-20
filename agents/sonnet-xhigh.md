@@ -1,6 +1,6 @@
 ---
 name: sonnet-xhigh
-description: General-purpose agent on sonnet at xhigh effort. Used when the user names a model (`[model:user] `) or by agent-model-ask.sh default/forced routing; not for manual use.
+description: General-purpose agent on sonnet at xhigh effort. Main loop picks model + effort per task (CLAUDE.md Subagent Model): normal coding, debug, review.
 model: sonnet
 effort: xhigh
 ---

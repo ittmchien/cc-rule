@@ -1,7 +1,9 @@
 #!/bin/bash
-# PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Forced opus: risky review / [sdd] /
-# [opus] (rule-named opus step) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line or critical-path pending diff; else default sonnet.
-# Explicit sonnet and `[model:user] ` pass through. Fails open.
+# PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Model + effort are the main
+# loop's call (haiku|sonnet|opus); this hook only enforces floors. Forced opus: risky review / [sdd] /
+# [opus] (rule-named opus step) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line
+# or critical-path pending diff; [cleanup] otherwise ≥ sonnet. No model chosen → sonnet.
+# A reroute keeps the chosen effort (grid suffix or `effort` param). `[model:user] ` passes through. Fails open.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -24,44 +26,59 @@ emit() {
 }
 
 # General types get the model+effort grid agent (agents/<model>-<effort>.md); specialized types only get `model`
-# (their effort is fixed by their own agent file).
-case "$STYPE" in '' | general-purpose | opus-* | sonnet-*) IS_GENERAL=1 ;; *) IS_GENERAL=0 ;; esac
-DEFAULT_EFFORT=high
+# (their effort: own agent file, or the `effort` param the main loop passed).
+GRID_RE='^(haiku|sonnet|opus)-(low|medium|high|xhigh|max)$'
+case "$STYPE" in '' | general-purpose | haiku-* | opus-* | sonnet-*) IS_GENERAL=1 ;; *) IS_GENERAL=0 ;; esac
+# Main loop's choices: model = `model` param, else grid prefix; effort = `effort` param, else grid suffix → high.
+MODEL=$(jq -r '.model // empty' <<< "$TOOL_IN")
+EFFORT=$(jq -r '.effort // empty' <<< "$TOOL_IN")
+if [[ "$STYPE" =~ $GRID_RE ]]; then
+  [ -n "$MODEL" ] || MODEL=${BASH_REMATCH[1]}
+  [ -n "$EFFORT" ] || EFFORT=${BASH_REMATCH[2]}
+fi
+[[ "$EFFORT" =~ ^(low|medium|high|xhigh|max)$ ]] || EFFORT=high
+# Haiku grid only goes up to high (agents/haiku-{low,medium,high}).
+[ "$MODEL" = haiku ] && [[ "$EFFORT" =~ ^(xhigh|max)$ ]] && EFFORT=high
 
 # DRY: route to model $1 ($2 = context) — general → grid agent, specialized → `model`. Exits.
 route() {
-  [ "$IS_GENERAL" = 1 ] && emit "del(.model) | .subagent_type = \"$1-$DEFAULT_EFFORT\"" "$2 → $1-$DEFAULT_EFFORT"
-  emit ".model = \"$1\"" "$2 → $1"
+  local e=$EFFORT
+  [ "$1" = haiku ] && [[ "$e" =~ ^(xhigh|max)$ ]] && e=high
+  local eff="if .effort then .effort = \"$e\" else . end" # keep a passed effort param in sync with the clamp
+  [ "$IS_GENERAL" = 1 ] && emit "del(.model) | .subagent_type = \"$1-$e\" | $eff" "$2 → $1-$e"
+  emit ".model = \"$1\" | $eff" "$2 → $1"
 }
 
-# DRY: keep an already-sonnet spawn as is, else route to sonnet ($1 = context). Exits.
-sonnet_or_keep() {
-  [ "$(jq -r '.model // empty' <<< "$TOOL_IN")" = sonnet ] && exit 0
-  case "$STYPE" in sonnet-*) exit 0 ;; esac
-  route sonnet "$1"
+# DRY: keep the chosen model when it already sits in a grid agent / `model` param, else route ($1 = model,
+# $2 = context). Exits.
+keep_or_route() {
+  [ "$MODEL" = "$1" ] && { [[ "$STYPE" =~ $GRID_RE ]] || [ "$IS_GENERAL" = 0 ]; } && exit 0
+  route "$1" "$2"
 }
 
 # `[sdd]` (tdd-split spec writer/reviewer), `[opus]` (any other rule-named opus step) → always opus.
-case "$DESC" in "[sdd]"* | "[opus]"*) route opus "SDD/opus" ;; esac
+case "$DESC" in "[sdd]"* | "[opus]"*) keep_or_route opus "SDD/opus" ;; esac
 
-# `[cleanup]` (commit-flow pass): opus only for a big (>300 code lines) or critical-path pending diff, else sonnet.
+# `[cleanup]` (commit-flow pass): opus only for a big (>300 code lines) or critical-path pending diff, else
+# the chosen model with a sonnet floor (cleanup must understand the code to call it dead).
 # Exits before the doc/review checks below: a cleanup description is neither doc work nor a review agent.
 case "$DESC" in "[cleanup]"*)
-  if REASON=$(pending_diff_opus_reason "$IN"); then route opus "cleanup ($REASON)"; fi
-  sonnet_or_keep "cleanup (small, non-critical diff)" ;;
+  if REASON=$(pending_diff_opus_reason "$IN"); then keep_or_route opus "cleanup ($REASON)"; fi
+  case "$MODEL" in sonnet | opus) keep_or_route "$MODEL" "cleanup" ;; esac
+  route sonnet "cleanup (sonnet floor)" ;;
 esac
 
 # Doc/spec/plan work → opus (user rule): Plan agent, or doc/spec/plan named in the description.
-[ "$STYPE" = Plan ] && route opus "plan agent"
-grep -qiE '(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr)([^a-z]|$)' <<< "$DESC" && route opus "doc/spec/plan"
+[ "$STYPE" = Plan ] && keep_or_route opus "plan agent"
+grep -qiE '(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr)([^a-z]|$)' <<< "$DESC" && keep_or_route opus "doc/spec/plan"
 
 # Code Review rule: risky review/verify → opus. The user's one-shot sonnet-ok marker skips the force.
 SID=$(jq -r '.session_id // empty' <<< "$IN")
 SONNET_OK="${REVIEW_SONNET_MARK_DIR:-/tmp}/claude-review-sonnet-ok-$SID"
 if REASON=$(review_needs_opus "$IN"); then
-  if [ -e "$SONNET_OK" ]; then rm -f "$SONNET_OK"; else route opus "risky review ($REASON)"; fi
+  if [ -e "$SONNET_OK" ]; then rm -f "$SONNET_OK"; else keep_or_route opus "risky review ($REASON)"; fi
 fi
 
-# Default sonnet (user overrides via the `[model:user] ` prefix); already sonnet (small spec-only edit,
-# small/mechanical review, normal tdd-coder slice) stays as is — after the risky-review force.
-sonnet_or_keep "default"
+# Main loop's own pick stands; nothing chosen (general-purpose / no `model`) → sonnet.
+case "$MODEL" in haiku | sonnet | opus) keep_or_route "$MODEL" "chosen" ;; esac
+route sonnet "default"

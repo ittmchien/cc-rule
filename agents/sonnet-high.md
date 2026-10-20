@@ -1,6 +1,6 @@
 ---
 name: sonnet-high
-description: General-purpose agent on sonnet at high effort. Used when the user names a model (`[model:user] `) or by agent-model-ask.sh default/forced routing; not for manual use.
+description: General-purpose agent on sonnet at high effort. Main loop picks model + effort per task (CLAUDE.md Subagent Model): normal coding, debug, review.
 model: sonnet
 effort: high
 ---

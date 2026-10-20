@@ -78,7 +78,7 @@ Auto-route; no inline work where dedicated agent fits better.
 | Task | Route |
 |---|---|
 | Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output) |
-| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs test/lint → `sonnet-high`) |
+| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs test/lint → `sonnet-<effort>`) |
 | Review diff / PR / file | diff/branch → `codex-review.sh` (skill `commit-flow`); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
 | Big multi-file feature | plan (as above) → agent per Edit Model Routing |
@@ -86,19 +86,23 @@ Auto-route; no inline work where dedicated agent fits better.
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first; UI docs read per agent before UI edits + no new raw form tags/hardcoded colors (`ui-doc-gate.sh`); browser-tester runs `bin/ui-audit.js` (contrast, row height) |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 
-User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`. Task needs much of this conversation → `fork` (shares main cache) over a long brief. Models: sonnet + opus only (no haiku).
+User model override → obey. Never swap own main-loop model mid-session — delegate to subagents. Long sessions → prefer `cavecrew-*`. Task needs much of this conversation → `fork` (shares main cache) over a long brief. Models: haiku/sonnet/opus per Subagent Model.
 Skill triggers ("load skill X FIRST" sections) → enforced `skill-trigger-gate.sh`: matched user prompt (harness notifications ignored) → all tools denied except Skill(X)/ToolSearch/AskUserQuestion until loaded; words only mentioned → skip marker from deny msg (one-shot).
 
 ## Subagent Model
 
-No model dialog; default sonnet. `agent-model-ask.sh` rewrites a main-loop Agent spawn to `sonnet-high` (general types; grid agent `<model>-<effort>` in `agents/`, effort low|medium|high|xhigh|max) or `model: sonnet` (specialized: Explore, cavecrew-*…); spawns already sonnet (small spec-only edits, small/mechanical reviewer, `tdd-tester`, `tdd-coder`) untouched. Mechanical spawn (clear-spec text edit, run commands, gather data) → spawn `sonnet-medium` explicitly (hook passes `sonnet-*`). User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-high` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only), `Plan` agent or doc/spec/plan in description (doc/spec/plan work = opus), no skip; `[cleanup] ` → opus only when pending diff >300 code lines or critical path, else sonnet. `fork`/`browser-tester` untouched; Workflow → Workflow table.
+No model dialog. Model + effort = MY call per spawn, sized to task:
+- `haiku` — read-only/mechanical, output checkable: text locate, gather data/run commands, clear-spec text edit/rename/i18n key list. Never review/debug/logic/cleanup/browser.
+- `sonnet` — default: normal coding, debug, test/lint fixes, non-risky review, cleanup, browser test.
+- `opus` — risky review/verify, docs/spec/plan, hard multi-file/architecture/ambiguous.
+Effort: low (lookup/mechanical), medium (clear-spec edit, gather), high (normal logic/debug/review), xhigh|max (hard/adversarial; haiku ≤ high). General types → grid agent `<model>-<effort>` (`agents/`); specialized (Explore, cavecrew-*…) → Agent `model` + `effort` params. `agent-model-ask.sh` keeps my pick, only raises floors below (none chosen → sonnet, effort high). User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-<my effort>` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only), `Plan` agent or doc/spec/plan in description (doc/spec/plan work = opus), no skip; `[cleanup] ` → opus only when pending diff >300 code lines or critical path, else ≥ sonnet. `fork`/`browser-tester` untouched; Workflow → Workflow table.
 
 ## Edit Model Routing
 
 Before edit, main loop picks the path itself (no classify agent). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit (no ack-once-then-batch-inline); non-project paths (/tmp, ~/.claude) and `.md` (doc/spec/plan = opus = main writes inline; Completion Check still re-verifies) exempt — but `~/.claude/CLAUDE.md`/`hooks` symlink into the cc-rule repo → gated like project files. Bash writes count as edits (`>`/`>>`, `tee`, python/node literal-path writes) → same marker. One marker = one edit command; never batch many edits into one script to dodge it. In-place `sed -i`/`perl -i` on project files or unresolvable targets (loop var, xargs, `bash -c '…'`) → DENIED main loop + subagents (can prompt even in bypass → unattended run stalls) → Edit tool per file; literal /tmp targets OK.
 Shared/called code → impact check first (callers via LSP references, then `rg`-confirm — LSP can miss dynamic callers); breaks callers → widen scope, re-assess.
 - Code known (exact change decided, no more reading to confirm; any size) → inline; `touch` marker per edit (path in deny message). Cheaper: delegating re-pays the same code in the prompt + agent context load.
-- Spec/plan only (still needs reading/exploring/drafting) → agent: small (1-2 file logic) → `sonnet-high`; multi-file/nontrivial/architecture/ambiguous → model per Subagent Model.
+- Spec/plan only (still needs reading/exploring/drafting) → agent: small (1-2 file logic) → `sonnet-<effort>`; multi-file/nontrivial/architecture/ambiguous → model per Subagent Model.
 
 Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
 
@@ -245,10 +249,10 @@ Change alters logic/business rules/architecture/API contracts/conventions → up
 
 ## Workflow Subagent Models
 
-Workflow scripts: model per stage, no session-model inherit. Effort ALWAYS `high`, every stage/agent. Enforced `workflow-model-gate.sh` (literal `model` + `effort: 'high'` per `agent()`).
+Workflow scripts: model per stage, no session-model inherit. Effort = my call per stage (low…max, sized to difficulty). Enforced `workflow-model-gate.sh` (literal `model` + literal `effort` per `agent()`).
 
 | Stage | model |
 |---|---|
-| Mechanical (extract/transform/dedup/label) | `sonnet` |
+| Mechanical (extract/transform/dedup/label, gather) | `haiku` |
 | Content (drafting, finding, single-dimension review) | `sonnet` |
 | Hard (adversarial verify, judge, synthesis; verify agents; Claude review agents per Code Review risk rule) | `opus` |

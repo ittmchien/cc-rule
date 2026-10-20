@@ -429,7 +429,7 @@
       {
         "hooks": [
           {
-            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: rg (never grep -r). Facts: verify, else label guess. Code: keep outside deps working; internal-only old -> ask, default keep + compat: note. Sonnet-default agent routes -> model sonnet (no dialog). Hook tests: fake session id + literal scratch paths.'; cat \"$HOME/.claude/persona.md\" 2>/dev/null; true",
+            "command": "echo 'Reply VIETNAMESE; work output English. Check CLAUDE.md rules first. Code search: rg (never grep -r). Facts: verify, else label guess. Code: keep outside deps working; internal-only old -> ask, default keep + compat: note. Agents: I pick model (haiku mechanical / sonnet normal / opus risky+docs) + effort per task (no dialog). Hook tests: fake session id + literal scratch paths.'; cat \"$HOME/.claude/persona.md\" 2>/dev/null; true",
             "timeout": 5,
             "type": "command"
           },
