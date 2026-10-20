@@ -1,9 +1,9 @@
 #!/bin/bash
-# CLAUDE.md "Answer Questions": a user question gets its answer repeated at the END
-# of the final report, labelled `Trả lời:`.
+# CLAUDE.md "Answer Questions": a user question gets a short summary of the answer at the END
+# of the final report, labelled `Summary:`.
 #   answer-repeat-gate.sh prompt  UserPromptSubmit: prompt looks like a question → flag sid
 #   answer-repeat-gate.sh stop    Stop (main loop): flagged and the reply tail lacks
-#                                 `Trả lời:` → block once; flag cleared either way
+#                                 `Summary:` → block once; flag cleared either way
 # ponytail: question = `?` or a sentence ending in a Vietnamese question particle;
 # a task phrased "…không" may be flagged — costs one extra line, accepted.
 set -u
@@ -32,5 +32,6 @@ is_subagent "$IN" && exit 0
 [ -f "$FLAG" ] || exit 0
 rm -f "$FLAG"
 [ "$(printf '%s' "$IN" | jq -r '.stop_hook_active // false')" = true ] && exit 0
-printf '%s' "$IN" | jq -r '.last_assistant_message // empty' | tail -c 2000 | grep -q 'Trả lời:' && exit 0
-jq -cn '{decision:"block",reason:"Answer Questions rule (global CLAUDE.md): the user asked a question this turn. End the final report with a `**Trả lời:**` line repeating the answer (Vietnamese)."}'
+# compat: `Trả lời:` still passes for chats that loaded the old rule text before the rename
+printf '%s' "$IN" | jq -r '.last_assistant_message // empty' | tail -c 2000 | grep -qE 'Summary:|Trả lời:' && exit 0
+jq -cn '{decision:"block",reason:"Answer Questions rule (global CLAUDE.md): the user asked a question this turn. End the final report with a `**Summary:**` line: short summary of the answer (Vietnamese)."}'

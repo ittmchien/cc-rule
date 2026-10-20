@@ -10,11 +10,11 @@ Personal chat persona (per user, local, not in repo; missing file → none): @~/
 
 ## Answer Questions
 
-User question (incl. mid-task) → answer right away, then repeat the answer at END of final report (user never scrolls up) as a `**Trả lời:**` line. Enforced `answer-repeat-gate.sh` (prompt has `?`/VN question particle → Stop blocks once if reply tail lacks `Trả lời:`).
+User question (incl. mid-task) → answer right away, then END of final report (user never scrolls up) = `**Summary:**` line: short summary of the answer (VN). Enforced `answer-repeat-gate.sh` (prompt has `?`/VN question particle → Stop blocks once if reply tail lacks `Summary:`).
 
 ## Approach Note
 
-Code edited this turn → final report has `**Cách làm:**` section (VN, before `Trả lời:`): per change, idea/technique chosen + why (flex vs grid, Map vs find, hook vs rule text…) and what the code does — plain words, no code dump. Enforced `approach-note-gate.sh` (Stop: edit-dirty marker + reply lacks `Cách làm:` → block once).
+Code edited this turn → final report has `**Cách làm:**` section (VN, before `Summary:`): per change, idea/technique chosen + why (flex vs grid, Map vs find, hook vs rule text…) and what the code does — plain words, no code dump. Enforced `approach-note-gate.sh` (Stop: edit-dirty marker + reply lacks `Cách làm:` → block once).
 
 ## AskUserQuestion Dialog
 
