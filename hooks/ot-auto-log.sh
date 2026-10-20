@@ -5,12 +5,13 @@
 # workday (22:00->02:00 is one session). The first prompt of a different workday flushes.
 # State in ot-log/: open-session "start,last-seen" (shared; stop refreshes last-seen = real end),
 #   turn-start-<sid> (per chat), turn-<sid> (track targets), ot-type ("sid,start,type" lines),
-#   intervals.csv (one prompt->stop turn: turn_start,turn_end,repo,branch,ticket,ot_type;
-#   old 2-column rows stay valid).
+#   ot-type-asker ("sid,start,epoch": the one chat asking), intervals.csv (one prompt->stop turn:
+#   turn_start,turn_end,repo,branch,ticket,ot_type; old 2-column rows stay valid).
 # OT type per OT session (one answer covers every chat): bug = fix bug/release (self-initiated OT),
 #   adhoc = specifically requested task, none = personal work (recorded in intervals, never flushed).
-#   Until set, each OT prompt asks, `gate` denies every tool but AskUserQuestion/ToolSearch/`type`,
-#   `stop` blocks once.
+#   Until set, ONE chat (first to claim ot-type-asker) asks: its prompts ask, `gate` denies every tool
+#   but AskUserQuestion/ToolSearch/`type`, `stop` blocks once. Other chats work on; their untyped
+#   turns take the session type at flush.
 # `track` logs a turn as none when all its explicit targets are outside ~/company.
 # Flush writes one CSV row per ot_type (span of that type's turns).
 # ponytail: one global marker, no per-repo split.
@@ -24,6 +25,9 @@ STATE="$HOME/.claude/hooks/state/ot-log"
 MARKER="$STATE/open-session"
 INTERVALS="$STATE/intervals.csv"
 TYPE_FILE="$STATE/ot-type"
+ASKER="$STATE/ot-type-asker"
+# ponytail: claim expires after 30 min so a closed asker chat can't silence the ask forever
+ASKER_TTL=1800
 
 IFS='|' read -r NOW DOW HM < <(date '+%Y-%m-%d %H:%M:%S|%u|%H%M')
 in_ot() { [ "$DOW" -gt 5 ] || [ "$HM" -ge 1800 ] || [ "$HM" -lt 800 ]; }
@@ -53,6 +57,7 @@ if [ "$MODE" = type ]; then
   [ -n "$START" ] || { echo "no open OT session" >&2; exit 1; }
   # One atomic rename: a parallel chat's stop never sees the session without a type.
   { awk -F, -v v="$START" '$2!=v' "$TYPE_FILE" 2>/dev/null; echo "$3,$START,$2"; } > "$TYPE_FILE.$$" && mv "$TYPE_FILE.$$" "$TYPE_FILE"
+  rm -f "$ASKER"
   echo "OT type for OT session $START (all chats, set by $3) set to $2"
   exit 0
 fi
@@ -104,13 +109,29 @@ fi
 
 # True while the open OT session has no type chosen yet (fails open without a sid).
 needs_type() { in_ot && [ -n "$START" ] && [ -n "$SID" ] && [ -z "$(session_type "$START")" ]; }
+# True when this chat is (or now becomes) the one asking: parallel chats must not each pop the ask.
+# Another chat's claim on this OT session younger than ASKER_TTL wins; a lost noclobber race re-reads.
+claim_asker() {
+  local s="" st="" ts=""
+  if [ -f "$ASKER" ]; then
+    IFS=, read -r s st ts < "$ASKER"
+    [ "$s" = "$SID" ] && return 0
+    [[ "$ts" =~ ^[0-9]+$ ]] || ts=0
+    [ "$st" = "$START" ] && [ $(( $(date +%s) - ts )) -lt "$ASKER_TTL" ] && return 1
+    rm -f "$ASKER"
+  fi
+  mkdir -p "$STATE"
+  ( set -C; printf '%s,%s,%s\n' "$SID" "$START" "$(date +%s)" > "$ASKER" ) 2>/dev/null && return 0
+  IFS=, read -r s _ _ < "$ASKER"; [ "$s" = "$SID" ]
+}
+must_ask() { needs_type && claim_asker; }
 # The one ask text, reused by prompt/gate/stop (third option none = personal work, not OT).
 ask_msg() { printf 'OT type not set for this OT session (one answer covers every chat). AskUserQuestion (VN) "OT này tự làm hay được yêu cầu?" options "Tự OT / Fix bug/release" (bug) / "Được yêu cầu — Additional adhoc task, specifically requested OT" (adhoc) / "Việc cá nhân — không tính OT" (none), then run ~/.claude/hooks/ot-auto-log.sh type <bug|adhoc|none> %s in its own Bash call.' "$SID"; }
 TYPE_CMD_RE='^[[:space:]]*[^[:space:];&|$`]*ot-auto-log\.sh[[:space:]]+type[[:space:]]+(bug|adhoc|none)[[:space:]]+[A-Za-z0-9_-]+[[:space:]]*$'
 
 # Gate (PreToolUse): until the type is set only the ask, ToolSearch and the main loop's type command run.
 if [ "$MODE" = gate ]; then
-  needs_type || exit 0
+  must_ask || exit 0
   case "$TOOL" in AskUserQuestion|ToolSearch) exit 0 ;; esac
   CMD=$(jq -r '.tool_input.command // empty' <<< "$IN" 2>/dev/null)
   if is_subagent "$IN"; then
@@ -134,7 +155,7 @@ ensure_header() {
 # Stop = the turn just ended; that is the real end of work.
 if [ "$MODE" = stop ]; then
   # Type unset: block the main loop once to ask; record nothing, the continued turn is recorded on the real stop.
-  if ! is_subagent "$IN" && needs_type && [ "$STOP_ACTIVE" != true ]; then
+  if ! is_subagent "$IN" && [ "$STOP_ACTIVE" != true ] && must_ask; then
     jq -cn --arg r "$(ask_msg)" '{decision:"block",reason:$r}'
     exit 0
   fi
@@ -167,22 +188,23 @@ rm -f "$TURN"
 # Different workday → flush the session, one row per ot_type.
 if [ -n "$START" ] && [ "$(workday "$NOW")" != "$(workday "$START")" ]; then
   ensure_header "$LOG" "start,end" "start,end,ot_type"
-  # Per-type span from 6-column data rows (not the header) in this session.
-  ALL=$(awk -F, -v s="$START" 'NF==6 && $1 ~ /^[0-9]/ && $1>=s { if (!($6 in lo) || $1<lo[$6]) lo[$6]=$1; if ($2>hi[$6]) hi[$6]=$2 } END { for (t in lo) print lo[t] "," hi[t] "," t }' "$INTERVALS" 2>/dev/null | sort)
+  # Per-type span from 6-column data rows (not the header) in this session; untyped turns (non-asker
+  # chats that stopped before the answer) take the session type.
+  ALL=$(awk -F, -v s="$START" -v T="$(session_type "$START")" 'NF==6 && $1 ~ /^[0-9]/ && $1>=s { t=($6=="" ? T : $6); if (!(t in lo) || $1<lo[t]) lo[t]=$1; if ($2>hi[t]) hi[t]=$2 } END { for (t in lo) print lo[t] "," hi[t] "," t }' "$INTERVALS" 2>/dev/null | sort)
   # none = personal work: never flushed (all-none session → no row); no typed turns at all → one untyped row.
   ROWS=$(grep -v ',none$' <<< "$ALL")
   [ -n "$ALL" ] || ROWS="$START,$LAST,"
   [ -z "$ROWS" ] || echo "$ROWS" >> "$LOG"
   filter_types "$START" '$2!=v'
-  rm -f "$MARKER" "$STATE"/turn-start-*; START=""  # the evening is closed: every chat's open turn goes too
+  rm -f "$MARKER" "$ASKER" "$STATE"/turn-start-*; START=""  # the evening is closed: every chat's open turn goes too
 fi
 
 in_ot || exit 0
 START="${START:-$NOW}"
 save "$START"
 [ -n "$TURN_START_FILE" ] && echo "$NOW" > "$TURN_START_FILE"  # a prompt during an open turn restarts it
-# No OT type for this OT session yet: ask on every prompt (any chat) until `type` is run once.
-if needs_type; then
+# No OT type for this OT session yet: only the asking chat is told to ask, on every prompt until `type` runs.
+if must_ask; then
   jq -cn --arg c "$(ask_msg)" '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:$c}}'
 fi
 exit 0
