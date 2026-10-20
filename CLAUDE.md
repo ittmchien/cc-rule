@@ -190,7 +190,7 @@ Direction: `origin/release` → task branch = OK. Task branch → `release` = NE
 
 "Base from `<base>`" = checkout local `<base>`, branch FROM it — never track/upstream `<base>` (`checkout -b <new> origin/<base>` / `--track` banned; enforced `git-rules-guard.sh`). Flow: `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).
 
-Before ANY git work sync: `fetch --prune`; behind → `pull`; unpushed → push per rules. Local branches only, no detached HEAD/origin refs.
+Before ANY git work sync: `fetch --prune`; behind → `pull` (dirty tree → stash, pull, pop: skill `commit-flow` Sync); unpushed → push per rules. Local branches only, no detached HEAD/origin refs.
 
 ## Hotfix Flow
 
