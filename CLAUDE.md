@@ -78,7 +78,7 @@ Auto-route; no inline work where dedicated agent fits better.
 | Task | Route |
 |---|---|
 | Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output) |
-| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs test/lint → `sonnet-<effort>`) |
+| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs Bash (scoped lint/single test file) → `sonnet-<effort>`) |
 | Review diff / PR / file | diff/branch → `codex-review.sh` (skill `commit-flow`); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
 | Big multi-file feature | plan (as above) → agent per Edit Model Routing |
@@ -114,6 +114,8 @@ Trigger user asks TDD or SDD → load skill `tdd-split` (Skill tool) FIRST and f
 ## Completion Check
 
 After work, re-verify WHOLE task before report — `rg` every call site/sibling case, not just named spot. Missed → fix, re-check, loop till clean. Same pass DRY check: new/edited code duplicates existing helper/util/logic (search first) → reuse or extract shared, no copy-paste. Enforced `completion-check-gate.sh` (Stop hook): code edited this turn (Edit/Write, or Bash via `bash-edit-guard.sh` bashEditDiff) → blocks stop until re-check + `touch` verified marker; defers while subagent/workflow tasks run (Stop `background_tasks`) — never touch verified marker just to stop while agents run.
+
+Delegated work: agents never run typecheck/test suites (single test file OK; TDD agents exempt; enforced `heavy-queue-guard.sh`) → main runs typecheck (husky repo: commit covers it) + tests ONCE after the last agent finishes, before report.
 
 Fix re-test: every UI/flow fix (incl. sweep twins) → browser re-test (`browser-tester` agent per Browser MCP; repo dev server: reuse, else start mine) BEFORE report/commit — original case + each twin, OLD data/path AND new (fix stays backward-compatible per Code Quality; can't → STOP, ASK). Report `file:line` → steps → pass/fail; fail → loop. No UI → scoped unit test or say why; never claim fixed untested.
 

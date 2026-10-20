@@ -23,6 +23,33 @@ CMD_NORM=$(normalize_cmd "$CMD")
 # Scan form for lint/build/typecheck detection: CMD_NORM (quoted search patterns
 # already blanked) minus `turbo … --dry` segments (hash only, no run).
 CMD_SCAN=$(printf '%s' "$CMD_NORM" | sed -E 's/[^;&|]*turbo[^;&|]*[[:space:]]--dry[^;&|]*//g')
+# Spawns a typecheck? Command-position only — `grep typecheck` / `echo "typecheck done"` must not
+# trigger. Covers bare tsc, path tsc (node_modules/.bin/tsc), and pm runners (yarn/npm/pnpm/bun/npx/turbo).
+TC_RE='(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?tsc([[:space:]]|$)|(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+(tsc([^a-zA-Z]|$)|[^;&|]*type-?check)'
+# Any test run (pm test script or runner binary); scoped vs suite decided by has_target_arg.
+TEST_RE='(yarn|npm|pnpm|bun|turbo)([[:space:]]+run)?[[:space:]]+([a-z-]+:)?test[:a-z-]*([[:space:]]|$)|(^|[;&|/[:space:]])(jest|vitest|mocha|playwright[[:space:]]+test|cypress[[:space:]]+run|cargo[[:space:]]+test)([[:space:]]|$)'
+# A path/file arg after build/test/jest/vitest = one target, not the whole repo → light.
+has_target_arg() {
+  local t
+  for t in $(printf '%s' "$CMD_NORM" | sed -nE 's/.*(build|test|jest|vitest)[:a-z-]*[[:space:]]+(.*)/\2/p'); do
+    case "$t" in */*|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.json) return 0 ;; esac
+  done
+  return 1
+}
+
+# --- delegated work: typecheck + test suites run ONCE by the main loop after every agent finished ---
+# (user rule 2026-10-20: per-agent runs repeat the same heavy check N times). Scoped single-file test
+# stays free (debug repro). TDD agents exempt — red/green runs are their job.
+if is_subagent "$IN"; then
+  case "$(printf '%s' "$IN" | jq -r '.agent_type // empty')" in tdd-tester | tdd-coder) ;; *)
+    if printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" ||
+       { printf '%s' "$CMD_SCAN" | grep -qE "$TEST_RE" && ! has_target_arg; }; then
+      deny "Subagent: do NOT run typecheck or a test suite (global CLAUDE.md Completion Check) — the main loop runs them ONCE after all agents finish. A single test file (path arg) is fine. Finish your edits, then say in your report: typecheck/test suite not run, left to main."
+      exit 0
+    fi
+    ;;
+  esac
+fi
 
 # Repo of the COMMAND, not just the session cwd: `git -C <path> commit` and
 # `cd <path> && git commit` from a non-repo cwd resolved to empty ROOT, so
@@ -145,7 +172,7 @@ fi
 # Same CPU+RAM class as typecheck; these slipped the gate and raced queued
 # typechecks. Scoped single-file test runs stay free (a path arg = scoped).
 is_heavy_build() {
-  local hit="" t
+  local hit=""
   # pm script: `yarn build`, `yarn build:web`, `npm run test`, `yarn test:unit`.
   # Runner required here so the `test` shell builtin (`test -f x`) stays free.
   printf '%s' "$CMD_SCAN" | grep -qE '(yarn|npm|pnpm|bun|turbo)([[:space:]]+run)?[[:space:]]+([a-z-]+:)?(build|test)[:a-z-]*([[:space:]]|$)' && hit=1
@@ -159,10 +186,7 @@ is_heavy_build() {
   printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?deps-install\.sh[[:space:]]*($|[;&|])' && hit=1
   [ -n "$hit" ] || return 1
   # a path/file arg means one target, not the whole repo → light, let it through
-  for t in $(printf '%s' "$CMD_NORM" | sed -nE 's/.*(build|test|jest|vitest)[:a-z-]*[[:space:]]+(.*)/\2/p'); do
-    case "$t" in */*|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.json) return 1 ;; esac
-  done
-  return 0
+  ! has_target_arg
 }
 if is_heavy_build; then
   printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh' && exit 0
@@ -170,10 +194,8 @@ if is_heavy_build; then
   exit 0
 fi
 
-# does this command spawn a typecheck? Command-position only — `grep typecheck`
-# / `echo "typecheck done"` must not trigger. Covers bare tsc, path tsc
-# (node_modules/.bin/tsc), and pm runners (yarn/npm/pnpm/bun/npx/turbo).
-printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?tsc([[:space:]]|$)|(yarn|npm|pnpm|bun|npx|turbo)([[:space:]]+run)?[[:space:]]+(tsc([^a-zA-Z]|$)|[^;&|]*type-?check)' || exit 0
+# does this command spawn a typecheck? (TC_RE above)
+printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" || exit 0
 
 # hard block: husky pre-commit already typechecks → commit covers it
 if ! printf '%s' "$CMD" | grep -q 'TYPECHECK_FORCE=1' && husky_typechecks; then
