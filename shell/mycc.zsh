@@ -18,9 +18,11 @@ mycc() {
   if (( force_update )) || [[ ! -r "$stamp" || "$(<"$stamp")" != "$today" ]]; then
     brew upgrade --cask claude-code@latest && print -r -- "$today" > "$stamp"
   fi
-  # Remote Control only for the work account (email read from Claude Code's login state)
+  # Remote Control only for the work account (email read from Claude Code's login state), only inside
+  # ~/company, never on a --local gateway run (not the work login)
   local rc_email="chien.tm@devtify.com" repo
-  if [[ "$(jq -r '.oauthAccount.emailAddress // empty' "$HOME/.claude.json" 2>/dev/null)" == "$rc_email" ]]; then
+  if (( ! ${#gw} )) && [[ "$PWD/" == "$HOME/company/"* ]] &&
+     [[ "$(jq -r '.oauthAccount.emailAddress // empty' "$HOME/.claude.json" 2>/dev/null)" == "$rc_email" ]]; then
     repo=$(command git rev-parse --show-toplevel 2>/dev/null)
     extra+=(--remote-control --remote-control-session-name-prefix "${${repo:-$PWD}:t}")
   fi
