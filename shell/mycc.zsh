@@ -1,7 +1,7 @@
-# mycc: run Claude Code with default model/effort + Remote Control everywhere (sourced from ~/.zshrc)
+# mycc: run Claude Code with default model/effort + Remote Control on the work account (sourced from ~/.zshrc)
 
 mycc() {
-  # Always enable Remote Control; session name prefixed by repo (git toplevel,
+  # Remote Control (work account only); session name prefixed by repo (git toplevel,
   # else cwd name) so multiple chats in same repo stay unique
   local extra=() gw=() args=() force_update=0
   # --local / -l: route THIS run through the devtify gateway; default is the official Claude login
@@ -18,9 +18,12 @@ mycc() {
   if (( force_update )) || [[ ! -r "$stamp" || "$(<"$stamp")" != "$today" ]]; then
     brew upgrade --cask claude-code@latest && print -r -- "$today" > "$stamp"
   fi
-  local repo
-  repo=$(command git rev-parse --show-toplevel 2>/dev/null)
-  extra+=(--remote-control --remote-control-session-name-prefix "${${repo:-$PWD}:t}")
+  # Remote Control only for the work account (email read from Claude Code's login state)
+  local rc_email="chien.tm@devtify.com" repo
+  if [[ "$(jq -r '.oauthAccount.emailAddress // empty' "$HOME/.claude.json" 2>/dev/null)" == "$rc_email" ]]; then
+    repo=$(command git rev-parse --show-toplevel 2>/dev/null)
+    extra+=(--remote-control --remote-control-session-name-prefix "${${repo:-$PWD}:t}")
+  fi
   # Default to opus everywhere. User-passed --model always wins.
   if [[ "${args[*]}" != *"--model"* ]]; then
     extra+=(--model opus)
