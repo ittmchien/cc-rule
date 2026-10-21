@@ -30,6 +30,9 @@ case "$MODE" in
   review|adversarial-review) shift ;;
   *) echo "usage: codex-review.sh review|adversarial-review [args...] | --check" >&2; exit 2 ;;
 esac
+# House rule (CLAUDE.md Code Quality) always rides in the adversarial focus; native `review` takes no
+# focus text → ~/.codex/AGENTS.md carries the same rule there.
+[ "$MODE" = adversarial-review ] && set -- "$@" "Also check house rule: each collection's structure fits its use — looked up by key/id (e.g. API entity lists) → Map/object, membership → Set, ordered display only → array, both → array + Map index; array lookup inside a loop/array callback (other.includes/find/indexOf per item = O(n*m)) is a mismatch. Report mismatches."
 
 # ponytail: line-based TOML read (no inline tables/multiline values); real parser if a config needs it.
 toml_field() { # <section, "" = top level> <key> → first string value
