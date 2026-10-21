@@ -26,6 +26,8 @@ printf '%s' "$CMD_N" | grep -qE "$ANCHOR$ENVS($BIN|$SCRIPT)" || exit 0
 # Server (re)start → the purposeful-stop mark from next-server-gate is over; a later panic is real.
 START_ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
 [ -n "$START_ROOT" ] && rm -f "$(next_kill_mark "$START_ROOT")"
+# A server paused on code edit still serves this dir → resume it (reuse rule below then applies to a live one).
+[ -n "$START_ROOT" ] && next_resume "$START_ROOT"
 printf '%s' "$CMD" | grep -q 'DEV_PORT_SKIP=1' && exit 0
 # Sessions opened before 2026-10-14 still carry the old "rm -rf .next on every start" rule in context
 # (CLAUDE.md loads at session start; this hook is live) → tell them. A real cache symptom → own command.

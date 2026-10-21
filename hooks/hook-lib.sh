@@ -251,7 +251,24 @@ usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-lim
 
 # DRY: "Next server stopped on purpose" mark for repo root $1 — next-server-gate writes it on kill
 # (blocks a `.next`/`.turbo` wipe that treats the stop as a crash), dev-server-port-gate clears it on start.
-next_kill_mark() { printf '%s/next-killed/%s' "${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}" "$(printf '%s' "$1" | shasum | cut -c1-16)"; }
+root_key() { printf '%s' "$1" | shasum | cut -c1-16; }
+next_kill_mark() { printf '%s/next-killed/%s' "${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}" "$(root_key "$1")"; }
+
+# Next server on code edit — mode file (`/next-mode`, next-edit-mode.sh): absent/`kill` = kill (default,
+# start again later; frees RAM), `pause` = next-server-gate SIGSTOPs the process tree, records pids per repo
+# root; next-resume.sh SIGCONTs them (turn end, browser test, server start, session start) → one reload.
+NEXT_EDIT_MODE_FILE="${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}/next-edit-mode"
+NEXT_PAUSE_DIR="${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}/next-paused"
+proc_tree() { local p; echo "$1"; for p in $(pgrep -P "$1"); do proc_tree "$p"; done; } # pid + descendants
+# $1 = repo root, empty = every paused repo. Stale pids are harmless (kill fails silently).
+next_resume() {
+  local f p
+  for f in "$NEXT_PAUSE_DIR"/${1:+$(root_key "$1")}*; do
+    [ -f "$f" ] || continue
+    for p in $(cat "$f"); do kill -CONT "$p" 2>/dev/null; done
+    rm -f "$f"
+  done
+}
 
 # DRY: "commit/push flow running this turn" flag for session $1 — skill-trigger-gate sets it when a
 # commit-type skill loads, clears it on the next user prompt; heavy-queue-guard only lets typecheck /

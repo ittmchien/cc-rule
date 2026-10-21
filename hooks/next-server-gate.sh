@@ -1,8 +1,9 @@
 #!/bin/bash
 # PreToolUse hook (Bash + Edit|Write|MultiEdit): Next-server gate (global CLAUDE.md). Branch switch
-# rewrites the tree, commit runs husky typecheck, a code edit hot-reloads into a long-running
-# Turbopack that panics — either way a Next server in the SAME repo is killed in-hook, no ask
-# (consented 2026-07-16 for switch/commit, 2026-10-20 for code edits), tool proceeds.
+# rewrites the tree, commit runs husky typecheck → a Next server in the SAME repo is killed in-hook,
+# no ask (consented 2026-07-16). A code edit would hot-reload into a long-running Turbopack that
+# panics → killed too (default), or PAUSED (SIGSTOP, resumed by next-resume.sh) in `pause` mode
+# (`/next-mode`, hook-lib NEXT_EDIT_MODE_FILE).
 # Heavy run (typecheck/lint) in the same repo on switch/commit: never killed — deny once so the
 # command reruns through typecheck-queue.sh, which waits it out. Other repos ignored.
 # ponytail: skips -/. first arg (create/restore forms); `git -C`, `cd x &&`,
@@ -76,9 +77,22 @@ if [ "$TRIGGER" != "code edit" ]; then
     in_root "$tpid" && TPIDS="$TPIDS $tpid"
   done
 fi
+# Code edit in `pause` mode → SIGSTOP the whole tree instead of kill: no hot-reload churn mid-edit,
+# Turbopack's in-memory cache survives; next-resume.sh SIGCONTs later → every edit, one reload.
+# Default mode (`kill`) falls through to the kill below, like switch/commit.
+if [ "$TRIGGER" = "code edit" ] && [ "$(cat "$NEXT_EDIT_MODE_FILE" 2>/dev/null)" = pause ]; then
+  [ -n "${NPIDS// /}" ] || exit 0
+  PAUSE_PIDS=$(for p in $NPIDS; do proc_tree "$p"; done)
+  kill -STOP $PAUSE_PIDS 2>/dev/null
+  PAUSE_FILE="$NEXT_PAUSE_DIR/$(root_key "$ROOT")"
+  mkdir -p "$NEXT_PAUSE_DIR" && { cat "$PAUSE_FILE" 2>/dev/null; printf '%s\n' $PAUSE_PIDS; } | sort -u > "$PAUSE_FILE.$$" && mv "$PAUSE_FILE.$$" "$PAUSE_FILE"
+  exit 0
+fi
 KILLED=""
 # by-pid kill only, never pattern pkill
 if [ -n "${NPIDS// /}" ]; then
+  # A paused (SIGSTOPped) server holds SIGTERM until continued → resume it first, then kill.
+  next_resume "$ROOT"
   kill $NPIDS 2>/dev/null
   KILLED="auto-killed Next server pids:$NPIDS (on purpose — not a crash, keep .next)."
   # Mark the purposeful stop so a later "refused → crash → wipe cache" misread is denied
