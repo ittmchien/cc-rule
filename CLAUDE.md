@@ -215,6 +215,13 @@ After `-test` flow, back on `hotfix/*` → AUTO merge release ref + push before 
 Review fixes (any branch with `-test`): fix+commit+push on `<branch>`, AUTO merge into `<branch>-test` + push, checkout back. `git-rules-guard.sh`: `hotfix/*` deny dev-merge, `*-test`/`*_test` exempt; `*-test` merges origin/dev ONLY; commit/push OK on `<orig>-test`. Non-hotfix work branches unguarded → I hold line.
 Every `-test` touch → `fetch --prune` first; origin copy gone → recreate per skill `hotfix-flow` "`-test` freshness".
 
+## Read Task → Bug Auto-Fix
+
+"đọc/xem task <ticket>" (or Linear link) → fresh `get_issue` (desc + comments + attachments) → summarize. Bug (Bug type/label, or desc = broken behavior) → AUTO, no ask (counts as user-asked branch: touch branch marker), Existing Work Check first (fix already on a branch/MR → show + ASK):
+- Live on prod (issue says prod/live/customer, or buggy code already in `origin/release`) → skill `hotfix-flow` (`hotfix/<ticket>`).
+- Else (only dev/unreleased feature) → `fix/dp-xxxx-<short-kebab>` per Branch Base, same repro → fix → re-verify loop as `hotfix-flow`; no commit until asked.
+Not a bug (feature/task/question) → summarize only, wait.
+
 ## MR Title & Description (user creates MR manually)
 
 Trigger ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — branch = target `<base>`) → load skill `mr-prep` (Skill tool) FIRST and follow it exactly.
