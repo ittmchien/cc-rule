@@ -1,11 +1,11 @@
-# clearjs + helper: được source từ ~/.zshrc (lưu trong repo cc-rule)
+# clearjs + helper: sourced from ~/.zshrc (stored in the cc-rule repo)
 
-# _clearjs_pick: checkbox picker thuần zsh (không cần fzf/gum).
-# Nhận list nhãn làm arg, vẽ UI ra stderr, in ra stdout INDEX (1-based) của các mục được chọn.
-# Arg đầu là chuỗi các index tick sẵn, cách nhau bởi dấu phẩy ("" = không tick gì).
-# Arg 2: số dòng tùy chọn ở cuối list (vẽ tách riêng, không tính vào a/n/đã chọn).
-# Trả 1 nếu người dùng hủy (q / ESC).
-# ponytail: tự vẽ vì máy không có fzf; có fzf thì thay bằng `fzf -m` là đủ.
+# _clearjs_pick: pure-zsh checkbox picker (no fzf/gum needed).
+# Takes the label list as args, draws the UI to stderr, prints the 1-based INDEX of each selected item to stdout.
+# First arg is a comma-separated list of pre-ticked indexes ("" = nothing ticked).
+# Arg 2: number of option rows at the end of the list (drawn separately, not counted in a/n/selected).
+# Returns 1 if the user cancels (q / ESC).
+# ponytail: hand-drawn because this machine has no fzf; with fzf, `fzf -m` is enough.
 _clearjs_pick() {
   local preset="$1" n_opts="$2"; shift 2
   local -a items=("$@")
@@ -17,8 +17,8 @@ _clearjs_pick() {
   for (( i = 1; i <= n; i++ )); do checked[i]=0; done
   for i in ${(s:,:)preset}; do checked[$i]=1; done
 
-  # terminal mặc định ở canonical mode -> read -k phải chờ Enter. Bật raw để bắt từng phím.
-  # (stdin vẫn là tty kể cả khi hàm chạy trong $(...), chỉ stdout bị bắt)
+  # terminal defaults to canonical mode -> read -k waits for Enter. Enable raw mode to catch each key.
+  # (stdin is still a tty even when the function runs inside $(...); only stdout is captured)
   local saved_stty=""
   if [[ -t 0 ]]; then
     saved_stty=$(stty -g)
@@ -26,7 +26,7 @@ _clearjs_pick() {
   fi
 
   while true; do
-    # vẽ lại từ đầu màn hình phụ (không dùng alt screen thì cứ in nối tiếp)
+    # redraw from the top of the alternate screen (without alt screen, just print sequentially)
     [[ -n "$saved_stty" ]] && print -nu2 $'\e[H\e[2J'
     print -u2 "clearjs: chọn loại thư mục cần xóa"
     print -u2 "  ↑/↓ di chuyển · Space bật/tắt · a chọn hết · n bỏ hết · Enter xóa · q hủy"
@@ -72,22 +72,22 @@ _clearjs_pick() {
   return 0
 }
 
-# _clearjs_alt_off: rời alternate screen (nếu đang ở đó) để in kết quả ra màn hình chính.
+# _clearjs_alt_off: leave the alternate screen (if on it) to print results on the main screen.
 _clearjs_alt_off() {
   [[ -n "$alt" ]] && print -n $'\e[?1049l'
   alt=""
   return 0
 }
 
-# _clearjs_summary: in lại số liệu quét ra màn hình chính (alt screen nuốt mất khi thoát).
+# _clearjs_summary: reprint scan stats on the main screen (alt screen swallows them on exit).
 _clearjs_summary() {
   echo "clearjs: quét thấy ${#matches[@]} thư mục."
   (( ${#skipped[@]} > 0 )) && echo "clearjs: bỏ qua ${#skipped[@]} thư mục không nằm trong .gitignore (dùng -a để xóa hết)."
   return 0
 }
 
-# _clearjs_progress: vẽ màn hình xóa tại chỗ trên alt screen: tiêu đề, progress bar %, log path bên dưới.
-# Arg: total, file log (mỗi job xóa xong ghi 1 dòng), tiêu đề. Chỉ hiện các dòng log cuối vừa màn hình.
+# _clearjs_progress: draw the in-place delete screen on the alt screen: title, % progress bar, path log below.
+# Args: total, log file (one line written per finished delete job), title. Shows only the last log lines that fit.
 _clearjs_progress() {
   [[ -n "$alt" ]] || return 0
   local -i total=$1 done_count pct width filled max_log start
@@ -98,9 +98,9 @@ _clearjs_progress() {
   width=$(( COLUMNS - 20 )); (( width > 50 )) && width=50; (( width < 10 )) && width=10
   filled=$(( total ? width * done_count / total : width ))
   max_log=$(( LINES - 4 )); (( max_log < 1 )) && max_log=1
-  # zsh: lines[-n,-1] ra rỗng khi n > số phần tử, nên tính index bắt đầu thủ công
+  # zsh: lines[-n,-1] is empty when n > element count, so compute the start index manually
   start=$(( done_count > max_log ? done_count - max_log + 1 : 1 ))
-  # \e[K xóa phần thừa cuối dòng, \e[J xóa phần dưới: ghi đè tại chỗ, không nháy như \e[2J
+  # \e[K clears the rest of the line, \e[J clears below: overwrite in place, no flicker like \e[2J
   print -n $'\e[H'
   print -r -- "$title"$'\e[K'
   print -r -- "[${(l:filled::█:)}${(l:width-filled::░:)}] $pct% ($done_count/$total)"$'\e[K'
@@ -110,11 +110,11 @@ _clearjs_progress() {
   return 0
 }
 
-# clearjs: quét đệ quy từ thư mục hiện tại, xóa các thư mục build/dependency của JS/TS
-# (node_modules, .next, dist, build, ...). Dùng -prune để không lặn vào bên trong
-# các thư mục đã match (tránh quét node_modules lồng nhau, chậm và thừa).
-# Nếu đang trong git repo: chỉ xóa thư mục nằm trong .gitignore (dùng "git check-ignore",
-# tool này tự đọc .gitignore gốc lẫn .gitignore ở thư mục con, không tự parse lại).
+# clearjs: scan recursively from the current directory and delete JS/TS build/dependency directories
+# (node_modules, .next, dist, build, ...). Uses -prune to avoid descending into
+# already-matched directories (avoids scanning nested node_modules, slow and redundant).
+# Inside a git repo: only delete directories listed in .gitignore (uses "git check-ignore",
+# which reads the root .gitignore and nested ones itself, so we don't re-parse them).
 clearjs() {
   local auto_yes=0 all=0
   for arg in "$@"; do
@@ -131,7 +131,7 @@ clearjs() {
     esac
   done
 
-  # cả quá trình quét + chọn chạy trên alternate screen, xong trả màn hình chính về sạch
+  # the whole scan + select flow runs on the alternate screen, leaving the main screen clean afterwards
   local alt=""
   if [[ -t 1 ]]; then
     alt=1
@@ -177,7 +177,7 @@ clearjs() {
     targets_to_delete=("${matches[@]}")
   fi
 
-  # còn thư mục ngoài .gitignore thì vẫn mở picker: người dùng tick dòng tùy chọn để xóa chúng
+  # directories outside .gitignore still open the picker: the user ticks the option row to delete them
   if (( ${#targets_to_delete[@]} == 0 && ( auto_yes || ${#skipped[@]} == 0 ) )); then
     _clearjs_alt_off
     _clearjs_summary
@@ -185,8 +185,9 @@ clearjs() {
     return 0
   fi
 
-  # gom theo tên thư mục (node_modules, .next, ...) rồi cho chọn bằng checkbox (-y bỏ qua, xóa hết).
-  # thư mục ngoài .gitignore gom riêng (group_extra), chỉ xóa khi tick dòng tùy chọn cuối (= -a).
+  # group by directory name (node_modules, .next, ...) then pick via checkbox (-y skips it, deletes all).
+  # directories outside .gitignore are grouped separately (group_extra),
+  # deleted only if the last option row is ticked (= -a).
   if (( ! auto_yes )); then
     local -A group_paths group_extra
     local -a group_names=() labels=() preset=()
@@ -235,7 +236,7 @@ clearjs() {
     (( include_extra )) && skipped=()
     if (( ${#targets_to_delete[@]} == 0 )); then
       _clearjs_alt_off
-      # nhóm đã tick chỉ còn thư mục ngoài .gitignore -> nói rõ lý do, không báo chung chung
+      # ticked groups only have directories outside .gitignore -> state the reason, no generic message
       if (( ${#picked_names[@]} > 0 )); then
         echo "clearjs: nhóm đã chọn (${(j:, :)picked_names}) chỉ có thư mục ngoài .gitignore, tick dòng tùy chọn cuối để xóa. Đã hủy."
       else
@@ -248,21 +249,22 @@ clearjs() {
     title="clearjs: đang xóa ${#targets_to_delete[@]} thư mục..."
   fi
 
-  # fix "Directory not empty": tiến trình khác (dev server, watcher, Finder tạo .DS_Store)
-  # ghi file mới vào thư mục đúng lúc rm đang xóa -> rmdir fail. Retry vài lần, còn sót thì báo.
-  # xóa song song: rm -rf vẫn phải unlink từng inode, nên nhiều node_modules = IO-bound,
-  # chạy song song nhanh hơn tuần tự nhiều lần. maxjobs=4 (APFS quá nhiều job không nhanh thêm).
-  # tắt job control trong hàm: không in "[5] - done ( local attempt; ...)" mỗi job xong.
-  # đếm job qua $jobstates vì $(jobs -rp) chạy trong subshell luôn ra 0 -> maxjobs không có tác dụng.
-  # giữ alt screen lúc xóa: job ghi kết quả vào file log, vòng chờ vẽ progress bar + log path;
-  # xóa xong mới về màn hình chính in tổng kết.
+  # fix "Directory not empty": another process (dev server, watcher, Finder creating .DS_Store)
+  # writes a new file into the directory while rm is deleting it -> rmdir fails. Retry a few times, report leftovers.
+  # parallel delete: rm -rf still has to unlink every inode, so many node_modules = IO-bound,
+  # running in parallel is several times faster than sequential. maxjobs=4 (more jobs don't help on APFS).
+  # disable job control in the function: avoids printing "[5] - done ( local attempt; ...)" per finished job.
+  # count jobs via $jobstates because $(jobs -rp) runs in a subshell and always yields 0
+  # -> maxjobs would have no effect.
+  # keep the alt screen while deleting: jobs write results to a log file, the wait loop draws progress bar + path log;
+  # only after deletion return to the main screen and print the summary.
   setopt local_options no_monitor no_notify local_traps
   zmodload zsh/parameter
   local -a failed=()
   local f logf
   logf=$(mktemp -t clearjs) || { _clearjs_alt_off; echo "clearjs: không tạo được file log tạm."; return 1; }
   local -i maxjobs=4 total=${#targets_to_delete[@]}
-  # Ctrl-C: hiện lại con trỏ, về màn hình chính, dọn file log
+  # Ctrl-C: show the cursor again, return to the main screen, clean up the log file
   trap "print -n '\e[?25h'; _clearjs_alt_off; rm -f -- ${(q)logf}; return 130" INT
   if [[ -n "$alt" ]]; then
     print -n $'\e[?25l\e[H\e[2J'
