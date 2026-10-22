@@ -24,7 +24,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/review-mark-clear.sh",
+            "command": "$HOME/.claude/hooks/review-mark-clear.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -34,7 +34,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/edit-dirty-mark.sh",
+            "command": "$HOME/.claude/hooks/edit-dirty-mark.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -44,7 +44,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/lookup-in-loop-remind.sh",
+            "command": "$HOME/.claude/hooks/lookup-in-loop-remind.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -56,12 +56,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/bash-edit-guard.sh",
+            "command": "$HOME/.claude/hooks/bash-edit-guard.sh",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/deploy-push-status-remind.sh",
+            "command": "$HOME/.claude/hooks/deploy-push-status-remind.sh",
             "timeout": 5
           }
         ]
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh track",
+            "command": "$HOME/.claude/hooks/ot-auto-log.sh track",
             "timeout": 5
           }
         ]
@@ -80,7 +80,7 @@
         "matcher": "Read",
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/ui-doc-gate.sh read",
+            "command": "$HOME/.claude/hooks/ui-doc-gate.sh read",
             "timeout": 5,
             "type": "command"
           }
@@ -91,7 +91,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh",
+            "command": "$HOME/.claude/hooks/usage-limit-gate.sh",
             "timeout": 600,
             "type": "command"
           }
@@ -101,7 +101,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh gate",
+            "command": "$HOME/.claude/hooks/ot-auto-log.sh gate",
             "timeout": 5,
             "type": "command"
           }
@@ -111,85 +111,85 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/marker-guard.sh",
+            "command": "$HOME/.claude/hooks/marker-guard.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/repo-lock-guard.sh",
+            "command": "$HOME/.claude/hooks/repo-lock-guard.sh",
             "statusMessage": "Checking repo lock...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/commit-gates.sh",
+            "command": "$HOME/.claude/hooks/commit-gates.sh",
             "statusMessage": "Checking commit gates (review + docs sync)...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/rule-trim-gate.sh",
+            "command": "$HOME/.claude/hooks/rule-trim-gate.sh",
             "statusMessage": "Checking rule-repo trim...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/git-rules-guard.sh",
+            "command": "$HOME/.claude/hooks/git-rules-guard.sh",
             "statusMessage": "Checking git rules...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/commit-msg-length-gate.sh",
+            "command": "$HOME/.claude/hooks/commit-msg-length-gate.sh",
             "statusMessage": "Checking commit subject length...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/commit-file-count-gate.sh",
+            "command": "$HOME/.claude/hooks/commit-file-count-gate.sh",
             "statusMessage": "Checking commit file count...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/mr-size-gate.sh",
+            "command": "$HOME/.claude/hooks/mr-size-gate.sh",
             "statusMessage": "Checking MR size...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
+            "command": "$HOME/.claude/hooks/next-server-gate.sh",
             "statusMessage": "Checking Next server before branch switch...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/dev-server-port-gate.sh",
+            "command": "$HOME/.claude/hooks/dev-server-port-gate.sh",
             "statusMessage": "Checking dev server port...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/heavy-queue-guard.sh",
+            "command": "$HOME/.claude/hooks/heavy-queue-guard.sh",
             "statusMessage": "Checking heavy process queue...",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/rg-prefer-gate.sh",
+            "command": "$HOME/.claude/hooks/rg-prefer-gate.sh",
             "statusMessage": "Checking grep vs ripgrep...",
             "timeout": 5,
             "type": "command"
           },
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/i18n-parity-gate.sh",
+            "command": "$HOME/.claude/hooks/i18n-parity-gate.sh",
             "statusMessage": "Checking i18n key parity...",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/env-example-gate.sh",
+            "command": "$HOME/.claude/hooks/env-example-gate.sh",
             "timeout": 10,
             "statusMessage": "Checking .env.example for new env vars..."
           }
@@ -199,7 +199,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/edit-routing-gate.sh",
+            "command": "$HOME/.claude/hooks/edit-routing-gate.sh",
             "statusMessage": "Checking edit routing...",
             "timeout": 5,
             "type": "command"
@@ -210,7 +210,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/tdd-role-guard.sh",
+            "command": "$HOME/.claude/hooks/tdd-role-guard.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -220,22 +220,22 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/next-resume.sh",
+            "command": "$HOME/.claude/hooks/next-resume.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/browser-domain-gate.sh",
+            "command": "$HOME/.claude/hooks/browser-domain-gate.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh",
+            "command": "$HOME/.claude/hooks/browser-delegate-gate.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/dev-server-idle-kill.sh touch",
+            "command": "$HOME/.claude/hooks/dev-server-idle-kill.sh touch",
             "timeout": 5,
             "type": "command"
           }
@@ -245,7 +245,7 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/worktree-gate.sh",
+            "command": "$HOME/.claude/hooks/worktree-gate.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -255,17 +255,17 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/type-safety-gate.sh",
+            "command": "$HOME/.claude/hooks/type-safety-gate.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/ui-doc-gate.sh",
+            "command": "$HOME/.claude/hooks/ui-doc-gate.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/next-server-gate.sh",
+            "command": "$HOME/.claude/hooks/next-server-gate.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -277,7 +277,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/review-snapshot.sh",
+            "command": "$HOME/.claude/hooks/review-snapshot.sh",
             "timeout": 10
           }
         ]
@@ -287,7 +287,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/agent-model-ask.sh",
+            "command": "$HOME/.claude/hooks/agent-model-ask.sh",
             "timeout": 600
           }
         ]
@@ -297,7 +297,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/ask-dialog.sh",
+            "command": "$HOME/.claude/hooks/ask-dialog.sh",
             "timeout": 600
           }
         ]
@@ -307,7 +307,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh gate",
+            "command": "$HOME/.claude/hooks/skill-trigger-gate.sh gate",
             "timeout": 10
           }
         ]
@@ -317,7 +317,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/workflow-model-gate.sh",
+            "command": "$HOME/.claude/hooks/workflow-model-gate.sh",
             "timeout": 5,
             "statusMessage": "Checking workflow agent models..."
           }
@@ -328,7 +328,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/old-project-readonly-gate.sh",
+            "command": "$HOME/.claude/hooks/old-project-readonly-gate.sh",
             "timeout": 5
           }
         ]
@@ -343,7 +343,7 @@
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/next-resume.sh",
+            "command": "$HOME/.claude/hooks/next-resume.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -354,52 +354,52 @@
       {
         "hooks": [
           {
-            "command": "/Users/comchientrung/.claude/hooks/completion-check-gate.sh",
+            "command": "$HOME/.claude/hooks/completion-check-gate.sh",
             "timeout": 10,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/hotfix-sync-gate.sh",
+            "command": "$HOME/.claude/hooks/hotfix-sync-gate.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/subagent-blocked-gate.sh",
+            "command": "$HOME/.claude/hooks/subagent-blocked-gate.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/repo-lock-clear.sh",
+            "command": "$HOME/.claude/hooks/repo-lock-clear.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh stop",
+            "command": "$HOME/.claude/hooks/ot-auto-log.sh stop",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
+            "command": "$HOME/.claude/hooks/terminal-title.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/browser-close-stop.sh",
+            "command": "$HOME/.claude/hooks/browser-close-stop.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh stop",
+            "command": "$HOME/.claude/hooks/usage-limit-gate.sh stop",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/mr-desc-copy.sh",
+            "command": "$HOME/.claude/hooks/mr-desc-copy.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/browser-delegate-gate.sh stop",
+            "command": "$HOME/.claude/hooks/browser-delegate-gate.sh stop",
             "timeout": 5,
             "type": "command"
           }
@@ -409,7 +409,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/stop-language-gate.sh",
+            "command": "$HOME/.claude/hooks/stop-language-gate.sh",
             "timeout": 5
           }
         ]
@@ -418,12 +418,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/answer-repeat-gate.sh stop",
+            "command": "$HOME/.claude/hooks/answer-repeat-gate.sh stop",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/approach-note-gate.sh",
+            "command": "$HOME/.claude/hooks/approach-note-gate.sh",
             "timeout": 5
           }
         ]
@@ -432,11 +432,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh stop",
+            "command": "$HOME/.claude/hooks/skill-trigger-gate.sh stop",
             "timeout": 10
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/next-resume.sh",
+            "command": "$HOME/.claude/hooks/next-resume.sh",
             "timeout": 5,
             "type": "command"
           }
@@ -464,22 +464,22 @@
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/edit-routing-clear.sh",
+            "command": "$HOME/.claude/hooks/edit-routing-clear.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/terminal-title.sh",
+            "command": "$HOME/.claude/hooks/terminal-title.sh",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/ot-auto-log.sh prompt",
+            "command": "$HOME/.claude/hooks/ot-auto-log.sh prompt",
             "timeout": 5,
             "type": "command"
           },
           {
-            "command": "/Users/comchientrung/.claude/hooks/usage-limit-gate.sh prompt",
+            "command": "$HOME/.claude/hooks/usage-limit-gate.sh prompt",
             "timeout": 600,
             "type": "command"
           }
@@ -489,7 +489,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/answer-repeat-gate.sh prompt",
+            "command": "$HOME/.claude/hooks/answer-repeat-gate.sh prompt",
             "timeout": 5
           }
         ]
@@ -498,7 +498,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/comchientrung/.claude/hooks/skill-trigger-gate.sh prompt",
+            "command": "$HOME/.claude/hooks/skill-trigger-gate.sh prompt",
             "timeout": 10
           }
         ]
@@ -507,7 +507,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "/Users/comchientrung/.nvm/versions/node/v22.22.3/bin/node /Users/comchientrung/.claude/cc-statusline/index.js",
+    "command": "$HOME/.nvm/versions/node/v22.22.3/bin/node $HOME/.claude/cc-statusline/index.js",
     "refreshInterval": 1
   },
   "enabledPlugins": {

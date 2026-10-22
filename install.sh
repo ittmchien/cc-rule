@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# install: symlink repo's CLAUDE.md/rules/hooks/commands/agents/shell into ~/.claude
+# install: symlink repo's CLAUDE.md/rules/hooks/commands/agents/shell/bin into ~/.claude
 # Existing real files/dirs are backed up to <name>.bak-<timestamp>, never deleted.
+# Links are absolute → repo moved / home renamed: re-run to re-point.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="$HOME/.claude"
-ITEMS=(CLAUDE.md rules hooks commands agents shell)
+# bin: agents reach repo scripts (ui-audit.js) via ~/.claude/bin, no repo path
+ITEMS=(CLAUDE.md rules hooks commands agents shell bin)
 
 mkdir -p "$CLAUDE_DIR"
 mkdir -p "$REPO_DIR/hooks/state" # runtime state, gitignored, hooks expect it
@@ -59,9 +61,8 @@ for t in jq git node rg; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING
 
 # settings.json is NOT symlinked: it holds machine-local keys (plugins, theme,
 # model) this repo has no business owning. Only `.hooks` is installed from the
-# example, and the example's absolute paths are rewritten for this machine —
-# it was dumped on another account, so /Users/<someone> and the nvm node path
-# do not exist here.
+# example. Hook commands use literal `$HOME` (shell expands per run) → survives a
+# home rename; leftover /Users/<someone> paths are rewritten for this machine.
 # ponytail: sed over the JSON text, not a jq walk — one line, same result.
 install_settings() {
   local src="$REPO_DIR/settings.example.json" dst="$CLAUDE_DIR/settings.json"
@@ -97,7 +98,9 @@ install_settings() {
     ln -sfn "$sl_repo" "$sl_link"
   fi
   if [ -n "$node_bin" ] && [ -f "$sl_link/index.js" ]; then
-    printf '%s' "$(jq --arg c "$node_bin $sl_link/index.js" \
+    # Portable statusLine: home prefix → literal $HOME
+    local sl_cmd="${node_bin/#$HOME/\$HOME} \$HOME/.claude/cc-statusline/index.js"
+    printf '%s' "$(jq --arg c "$sl_cmd" \
       '.statusLine = {type:"command", command:$c, refreshInterval:1}' "$dst")" > "$dst"
     echo "wire statusLine -> $sl_link/index.js"
   else
