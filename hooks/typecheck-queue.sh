@@ -114,6 +114,7 @@ done
 # Lock serializes sessions, but one slot can still fan out: turbo defaults to
 # concurrency 10 → husky `turbo typecheck` spawned 6+ tsc at once on 16GB RAM,
 # swap filled (19/20GB) and runs took 50min+ (2026-09-25). Cap unless caller set it.
+# Bigger machine → TURBO_CONCURRENCY in ~/.claude/settings.json "env".
 export TURBO_CONCURRENCY="${TURBO_CONCURRENCY:-2}"
 
 run_cmd "$@"

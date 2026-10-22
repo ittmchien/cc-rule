@@ -395,6 +395,7 @@ is_same_app() {
   return 1
 }
 # Dev-server cap (Spawned Process Cleanup): max DEV_SERVER_MAX app dirs served machine-wide.
+# Default fits 16GB RAM; bigger machine → ~/.claude/settings.json "env".
 # "vite( |$)|bin/vite" so a vitest watcher is not mistaken for a dev server.
 DEV_SERVER_PAT='next dev|vite( |$)|bin/vite|expo start|next-server'
 DEV_SERVER_MAX=${DEV_SERVER_MAX:-2}
