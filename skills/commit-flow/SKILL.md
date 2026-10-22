@@ -1,6 +1,6 @@
 ---
 name: commit-flow
-description: Code Review Before Commit/Push procedure from global CLAUDE.md (deps install only when stale ∥ cleanup pass, Codex review + Claude reviewer on risky diffs, fix → re-review loop (max 3 rounds, delta-only, typed, no repeats), scope = own changes, trivial-diff skip, commit-gate / review-snapshot markers). Trigger - user asks commit/push ("commit", "push", "commit push", "đẩy"), or another rule/skill needs a pre-commit review (mr-prep step 3, hotfix-flow). Use before any commit/push the user asked for.
+description: Code Review Before Commit/Push procedure from global CLAUDE.md (deps install only when stale ∥ cleanup pass, Codex review + Claude reviewer on risky diffs, fix → re-review loop (max 3 rounds, delta-only, typed, no repeats), scope = own changes, trivial-diff skip, commit-gate / review-snapshot markers). Trigger - user asks commit/push ("commit push", "push đi/lên", "commit dần", "commit/push code", "đẩy code/dev", "commit all", or a typo/paraphrase; bare word in prose is not a trigger), or another rule/skill needs a pre-commit review (mr-prep step 3, hotfix-flow). Use before any commit/push the user asked for.
 ---
 
 # Code Review Before Commit/Push

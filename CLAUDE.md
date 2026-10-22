@@ -155,7 +155,7 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 
 ## Code Review Before Commit/Push
 
-Trigger ONLY user asks commit/push ("commit"/"push"/"đẩy"), or a rule/skill needs a pre-commit review → load skill `commit-flow` (Skill tool) FIRST and follow it exactly. Enforced `skill-trigger-gate.sh`.
+Trigger ONLY user asks commit/push (phrases in `skill-trigger-gate.sh`; typo/paraphrase → self-load; bare word in prose ≠ trigger), or a rule/skill needs a pre-commit review → load skill `commit-flow` (Skill tool) FIRST and follow it exactly. Enforced `skill-trigger-gate.sh`.
 
 Always-on (not trigger-bound):
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).

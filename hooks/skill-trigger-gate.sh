@@ -13,7 +13,9 @@ export LC_ALL=en_US.UTF-8 # UTF-8 so -i folds Vietnamese capitals (CHUẨN BỊ)
 # every regex must match, a leading `!` = must NOT match.
 # ponytail: substring regexes — prose like "an MR dev" or "code review rule" is a false positive (skip marker);
 # NFD-typed Vietnamese (decomposed diacritics) misses the literals; add words per real miss.
-TRIGGERS='commit-flow :: \b(commit|push)\b|(^|[[:space:]])đẩy([[:space:]]|$) :: !push notification
+# commit-flow: request phrases only — bare word in prose ("push notification", "đẩy nút lên header") isn't one;
+# typos/paraphrases ("comiit push") → model self-loads from the skill description.
+TRIGGERS='commit-flow :: \bcommit\W+((and|và|rồi)\W+)?push\b|\b(commit|push)\W+(code|lên|đi|di|hết|dần|all)\b|\bđẩy\W+(code|dev|lên dev)\b
 merge-branch :: \bpull [a-z0-9]|\bfix conflict|\bconflict [a-z0-9] :: !pull request
 daily-report :: daily report
 deploy-prod :: \b(chuẩn bị|deploy) :: \b(prod|release) :: !chuẩn bị mr
