@@ -12,6 +12,10 @@ Personal chat persona (per user, local, not in repo; missing file → none): @~/
 
 User question (incl. mid-task) → answer right away, then END of final report (user never scrolls up) = `**Summary:**` line: short summary of the answer (VN). Enforced `answer-repeat-gate.sh` (prompt has `?`/VN question particle → Stop blocks once if reply tail lacks `Summary:`).
 
+## Linear Ticket Links
+
+Chat reply naming a Linear ticket ID → clickable markdown link `[DP-XXXX](https://linear.app/diaflow/issue/DP-XXXX)`, never bare ID (tables, lists, Summary too). Bare stays: commit footers (Commit Messages), copy-paste text (daily-report, Linear desc writes).
+
 ## Approach Note
 
 Code edited this turn → final report has `**Cách làm:**` section (VN, before `Summary:`): per change, idea/technique chosen + why (flex vs grid, Map vs find, hook vs rule text…) and what the code does — plain words, no code dump. Enforced `approach-note-gate.sh` (Stop: edit-dirty marker + reply lacks `Cách làm:` → block once).
