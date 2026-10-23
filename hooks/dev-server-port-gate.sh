@@ -124,7 +124,8 @@ case "$TARGET/" in */apps/admin-portal/*)
 esac
 
 # Port override marker: explicit free port wins over declared/fallback port
-if [ -n "$GIVEN" ] && [ -f "$PORT_MARK" ] && [ -n "$(free_from "$GIVEN" "$GIVEN")" ]; then
+# one-shot port override, TTL (hook-lib marker_fresh)
+if [ -n "$GIVEN" ] && marker_fresh "$PORT_MARK" && [ -n "$(free_from "$GIVEN" "$GIVEN")" ]; then
   rm -f "$PORT_MARK"
   exit 0
 fi

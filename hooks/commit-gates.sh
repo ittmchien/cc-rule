@@ -45,7 +45,8 @@ if [ "$MERGING" -eq 0 ]; then
     /^@@/{split($3,a,","); ln=substr(a[1],2)+0; next}
     /^\+/{if (code && ($0 ~ /console\.log\(/ || $0 ~ /^\+[[:space:]]*debugger;?[[:space:]]*$/)) print f ":" ln ": " substr($0,2,60); ln++}' | head -5)
   if [ -n "$DEBUG_HITS" ]; then
-    [ -f "$DEBUGOK" ] || deny "CLAUDE.md Code Quality: no debug leftovers (console.log/debugger) in commits — remove them. Intentional (CLI output etc.) → \`touch $DEBUGOK\`, retry (covers one commit). Found:
+    # one-shot debug-ok, TTL (hook-lib marker_fresh)
+    marker_fresh "$DEBUGOK" || deny "CLAUDE.md Code Quality: no debug leftovers (console.log/debugger) in commits — remove them. Intentional (CLI output etc.) → \`touch $DEBUGOK\`, retry (covers one commit). Found:
 $DEBUG_HITS"
     # marker consumed only if this hook ends up allowing the commit
     trap 'rm -f "$DEBUGOK"' EXIT
@@ -69,7 +70,8 @@ SNAP="/tmp/claude-review-snap-$SID"
 REREVIEWOK="/tmp/claude-rereview-ok-$SID"
 # Code Review rule reviewer flow (Codex A, Claude B/fallback), shared by both denies.
 REVIEW_HOW="Codex: \`~/.claude/hooks/codex-review.sh review --wait --scope working-tree\` (Bash run_in_background); risky (logic/state/async/multi-file, >300 code lines, critical area) → \`adversarial-review --wait --scope working-tree <focus>\` + Claude review agent in parallel (risk-rule model); Codex exit 3 or failed → Claude reviewer only (/code-review or review agent, risk-rule model)"
-if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && [ ! -f "$REREVIEWOK" ]; then
+# rereview-ok = one-shot approval → TTL (hook-lib marker_fresh); reviewed/snap live until the commit.
+if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && ! marker_fresh "$REREVIEWOK"; then
   IFS=$'\t' read -r SNAP_ROOT SNAP_HASH < "$SNAP"
   if [ "$SNAP_ROOT" = "$REPO_ROOT" ] && [ "$(pending_code_hash "$REPO_ROOT")" != "$SNAP_HASH" ]; then
     deny "Code changed after the last review (post-review fixes). Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-review now (new snapshot): $REVIEW_HOW; Claude agent again only if the fix is risky; fix, retry; non-risky (mechanical/rename/comment/format/test-only/i18n text) → \`touch $REREVIEWOK\` (own Bash call) and retry, stating in one line why it's non-risky."

@@ -84,7 +84,7 @@ if [ "$TOOL" = Skill ] && [[ "$(jq -r '.tool_input.skill // empty' <<< "$IN" | s
 fi
 [ -s "$STATE" ] || exit 0
 case "$TOOL" in ToolSearch|AskUserQuestion) exit 0 ;; esac
-if [ -e "$SKIP" ]; then rm -f "$SKIP" "$STATE"; exit 0; fi
+if marker_fresh "$SKIP"; then rm -f "$SKIP" "$STATE"; exit 0; fi # one-shot, TTL (hook-lib)
 if [ "$TOOL" = Skill ]; then
   NAME=$(jq -r '.tool_input.skill // empty' <<< "$IN")
   NAME=${NAME##*:} # plugin:skill → skill

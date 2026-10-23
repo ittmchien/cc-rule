@@ -12,8 +12,9 @@ set -u
 . "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
 AGENT_TYPE=$(printf '%s' "$IN" | jq -r '.agent_type // empty')
-[ -z "$AGENT_TYPE" ] && exit 0
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
+# Main loop flows free except hook-only proof markers (HOOK_ONLY_MARKER_NAMES, checked below).
+[ -z "$AGENT_TYPE" ] && ! printf '%s' "$CMD" | grep -qE "claude-($HOOK_ONLY_MARKER_NAMES)-" && exit 0
 # cheap pre-filter: nothing marker-ish anywhere → allow
 printf '%s' "$CMD" | grep -qE "$MARKER_CMD_RE" || exit 0
 
@@ -42,9 +43,9 @@ strip_data_heredocs() {
 CHK=$(printf '%s\n' "$CMD" | strip_data_heredocs)
 
 # (c) cwd-relative write of a bare marker name: destination of `>`/`>>`, any arg of
-# touch/tee, last arg of cp/mv/ln/install. Exit 0 = found.
+# touch/tee, last arg of cp/mv/ln/install. Exit 0 = found. $1 = marker names (default MARKER_NAMES).
 has_bare_marker_write() {
-  awk -v names="$MARKER_NAMES" -v q="'" '
+  awk -v names="${1:-$MARKER_NAMES}" -v q="'" '
     function bare(w) {
       sub("^[\"" q "(]+", "", w)
       return w ~ ("^claude-(" names ")-") && w !~ /\//
@@ -79,6 +80,16 @@ is_read_only_cmd() {
   done <<< "$segs"
   return 0
 }
+
+# Main loop: hook-only proof (rule-trim-done) — real /tmp location or bare relative write, not read-only → deny.
+# Fake markers under other dirs (hook tests) pass, like (b)/(c).
+if [ -z "$AGENT_TYPE" ]; then
+  if { printf '%s' "$CHK" | grep -qE "/tmp/claude-($HOOK_ONLY_MARKER_NAMES)-" && ! is_read_only_cmd "$CHK"; } ||
+     printf '%s\n' "$CHK" | has_bare_marker_write "$HOOK_ONLY_MARKER_NAMES"; then
+    pretool_decision deny 'Hook-only proof marker (rule-trim-done): only the SubagentStop hook writes it when a `[trim]` agent finishes — never create, copy or touch it yourself. Spawn the `[trim]` agent the rule-trim gate names, wait for it, retry the commit.'
+  fi
+  exit 0
+fi
 
 # (b) absolute real marker location (checked after (a)), not read-only → deny
 if printf '%s' "$CHK" | grep -qE "$MARKER_RE"; then

@@ -57,7 +57,7 @@ elif printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" ||
   SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
   CHECK_OK="/tmp/claude-check-ok-$SID"
   if [ ! -e "$(commit_turn_flag "$SID")" ]; then
-    if [ -e "$CHECK_OK" ]; then
+    if marker_fresh "$CHECK_OK"; then # one-shot, TTL (hook-lib)
       rm -f "$CHECK_OK"
     else
       deny "Typecheck/test suite runs ONLY in a commit/push flow (global CLAUDE.md Heavy Run Queue) — not on your own initiative. Skip it; the commit flow runs it (single test file with a path arg stays free). User explicitly asked for this check THIS message → touch $CHECK_OK (own call), retry."

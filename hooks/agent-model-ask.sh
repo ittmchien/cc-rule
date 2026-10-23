@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Model + effort are the main
 # loop's call (haiku|sonnet|opus); this hook only enforces floors. Forced opus: risky review / [sdd] /
-# [opus] (rule-named opus step) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line
+# [opus] (rule-named opus step) / [trim] (rule-repo trim) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line
 # or critical-path pending diff; [cleanup] otherwise ≥ sonnet. No model/effort picked, or haiku on judgment
 # work → deny (pick again).
 # A reroute keeps the chosen effort (grid suffix or `effort` param). `[model:user] ` passes through. Fails open.
@@ -57,8 +57,9 @@ keep_or_route() {
   route "$1" "$2"
 }
 
-# `[sdd]` (tdd-split spec writer/reviewer), `[opus]` (any other rule-named opus step) → always opus.
-case "$DESC" in "[sdd]"* | "[opus]"*) keep_or_route opus "SDD/opus" ;; esac
+# `[sdd]` (tdd-split spec writer/reviewer), `[opus]` (any other rule-named opus step), `[trim]` (rule-repo
+# trim pass, doc work; rule-trim-gate.sh) → always opus.
+case "$DESC" in "[sdd]"* | "[opus]"* | "[trim]"*) keep_or_route opus "SDD/opus/trim" ;; esac
 
 # `[cleanup]` (commit-flow pass): opus only for a big (>300 code lines) or critical-path pending diff, else
 # the chosen model with a sonnet floor (cleanup must understand the code to call it dead).
@@ -77,7 +78,8 @@ grep -qiE '(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr)([^a-z]|$)' <<< "$
 SID=$(jq -r '.session_id // empty' <<< "$IN")
 SONNET_OK="${REVIEW_SONNET_MARK_DIR:-/tmp}/claude-review-sonnet-ok-$SID"
 if REASON=$(review_needs_opus "$IN"); then
-  if [ -e "$SONNET_OK" ]; then rm -f "$SONNET_OK"; else keep_or_route opus "risky review ($REASON)"; fi
+  # one-shot sonnet-ok, TTL (hook-lib marker_fresh)
+  if marker_fresh "$SONNET_OK"; then rm -f "$SONNET_OK"; else keep_or_route opus "risky review ($REASON)"; fi
 fi
 
 # Guard against skipping the Subagent Model table: no silent default — an unpicked model/effort, or haiku on

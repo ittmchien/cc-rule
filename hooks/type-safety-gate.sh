@@ -41,7 +41,7 @@ esac
 
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 MARK="/tmp/claude-type-ok-$SID"
-if [ -f "$MARK" ]; then
+if marker_fresh "$MARK"; then # one-shot, TTL (hook-lib)
   rm -f "$MARK"
   exit 0
 fi

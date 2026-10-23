@@ -47,7 +47,7 @@ is_project_path "$FP" || exit 0
 case "$FP" in *.md) exit 0 ;; esac
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 MARK="/tmp/claude-edit-routing-$SID"
-[ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
+marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
 # DRY: shared decision JSON (hook-lib) — jq also escapes FP (old heredoc didn't)
 pretool_decision deny "EDIT ROUTING (main-loop$( [ "$TOOL" = Bash ] && printf ', Bash write to %s' "$FP")). Shared/called code → impact check FIRST (LSP references / rg callers). Code known (exact change decided, no more reading to confirm; any size) → 'touch $MARK' then retry; ack covers ONE edit. Spec/plan only (still needs reading/exploring/drafting) → agent: small→sonnet; multi-file/nontrivial/ambiguous→default sonnet (user names opus → [model:user] prefix). Delegated subagent edits need no ack."

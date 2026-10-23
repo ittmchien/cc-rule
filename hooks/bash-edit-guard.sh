@@ -29,5 +29,5 @@ done < <(printf '%s' "$DIFF" | jq -r '.files[]? | [.filePath,
   ([.hunks[]?.lines[]? | select(startswith("-"))] | join(" "))] | @tsv')
 [ -n "$BAD" ] || exit 0
 TYPE_MARK="$MARK_DIR/claude-type-ok-$SID"
-[ -f "$TYPE_MARK" ] && { rm -f "$TYPE_MARK"; exit 0; }
+marker_fresh "$TYPE_MARK" && { rm -f "$TYPE_MARK"; exit 0; } # one-shot, TTL (hook-lib)
 jq -cn --arg f "${BAD% }" --arg m "$TYPE_MARK" '{decision:"block",reason:("CLAUDE.md Type Safety: Bash edit added `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as` in " + $f + ". Revert it and use precise type > generic > `unknown`+narrow > targeted `as`. Truly unavoidable → ASK user; user OK → `touch " + $m + "` (covers ONE edit).")}'

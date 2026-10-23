@@ -43,7 +43,7 @@ CMD="$BCMD" # gate-lib resolves `cd <repo> && codex-review.sh …` to that repo
 # Cleanup gate: review needs the cleanup leftover pass first (marker lives until the commit, so re-reviews pass).
 CLEANUP_DONE=$(cleanup_marker done "$SID"); CLEANUP_SKIP=$(cleanup_marker skip "$SID")
 if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && [ -n "$(pending_code_files "$REPO_ROOT")" ]; then
-  if [ ! -e "$CLEANUP_SKIP" ]; then
+  if ! marker_fresh "$CLEANUP_SKIP"; then # skip = one-shot user waiver, TTL (hook-lib); done lives until commit
     # Token cost: small diff is already in main context — cleanup inline, an agent would re-read it.
     if [ "$(pending_code_lines "$REPO_ROOT")" -le "$CLEANUP_INLINE_MAX_LINES" ]; then
       pretool_decision deny "Commit flow: small diff (≤$CLEANUP_INLINE_MAX_LINES code lines) → cleanup pass inline, no agent: remove leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff (behavior kept), then \`touch $CLEANUP_DONE\` (own Bash call), retry."

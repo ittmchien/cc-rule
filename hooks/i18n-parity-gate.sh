@@ -47,7 +47,7 @@ while read -r f; do
   done
 done < <(git diff --cached --name-only --diff-filter=AM | grep -E '/(i18n|locales?)/.*\.json$')
 [ -n "$MISSING" ] || exit 0
-[ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
+marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
 # DRY: decision JSON from hook-lib pretool_decision
 pretool_decision deny "CLAUDE.md i18n Mandatory: keys added in this commit are missing from sibling locale files — ${MISSING%; }. Add them to EVERY locale (translate; reuse existing keys first), stage, retry. Only if the user explicitly OKs skipping → touch $MARK (one commit)."

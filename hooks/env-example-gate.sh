@@ -44,6 +44,6 @@ while read -r name file; do
   grep -qwF -- "$name" <<< "$DOCUMENTED" || MISSING+="$name ($file), "
 done <<< "$ADDED"
 [ -n "$MISSING" ] || exit 0
-[ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
+marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
 pretool_decision deny "CLAUDE.md Code Quality: new env var(s) in this commit are missing from .env.example — ${MISSING%, }. Add each to the matching file ($(paste -sd' ' - <<< "$EXAMPLES")) with a placeholder value, stage it, retry. Not a configurable var (false positive) and the user OKs skipping → touch $MARK (one commit)."

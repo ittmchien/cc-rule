@@ -26,12 +26,12 @@ decide() { pretool_decision "$1" "$2"; exit 0; }
 # the user's explicit "rebase" / "force-push" request through.
 RB_MARK="/tmp/claude-rebase-ok-$SID"
 rebase_gate() { # $1 = what was matched
-  if [ -f "$RB_MARK" ]; then rm -f "$RB_MARK"; return 0; fi
+  if marker_fresh "$RB_MARK"; then rm -f "$RB_MARK"; return 0; fi # one-shot, TTL (hook-lib)
   decide deny "CLAUDE.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for it THIS message -> touch $RB_MARK ; retry (no re-ask)."
 }
 # Match against a copy with quoted segments blanked: `git commit -m "... git
 # rebase ..."` is prose, not an invocation, and the raw regex denied it.
-RB_CMD=$(printf '%s' "$CMD" | sed "s/'[^']*'/''/g; s/\"[^\"]*\"/\"\"/g")
+RB_CMD=$(printf '%s' "$CMD" | blank_quotes) # one pass (hook-lib): mixed quotes pair correctly
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}rebase([[:space:]]|$)" &&
    ! printf '%s' "$RB_CMD" | grep -qE 'rebase[^;&|]*[[:space:]]--(abort|quit|continue|skip)([[:space:]]|$)'; then
   rebase_gate "'git rebase' rewrites history"
@@ -73,7 +73,7 @@ fi
 # drop/clear need a user-confirmed marker, consumed here — one command each
 DESTROY_MARK="/tmp/claude-destroy-ok-$SID"
 destroy_gate() { # $1 = deny reason
-  if [ -f "$DESTROY_MARK" ]; then rm -f "$DESTROY_MARK"; return 0; fi
+  if marker_fresh "$DESTROY_MARK"; then rm -f "$DESTROY_MARK"; return 0; fi # one-shot, TTL (hook-lib)
   decide deny "$1 Then: touch $DESTROY_MARK (own call) ; retry. Marker covers ONE command."
 }
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}branch[^;&|]*[[:space:]](-[a-zA-Z]*[dD][a-zA-Z]*|--delete)([[:space:]]|$)" ||
@@ -144,10 +144,11 @@ if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]
   NMARK="/tmp/claude-branch-name-ok-$SID"
   BMARK="/tmp/claude-branch-ok-$SID"
   if [ -n "$NEW_BRANCH" ]; then
-    [ -f "$NMARK" ] || decide deny "CLAUDE.md Branch Naming: '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/<ticket> via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
+    # one-shot branch-name-ok, TTL (hook-lib marker_fresh)
+    marker_fresh "$NMARK" || decide deny "CLAUDE.md Branch Naming: '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/<ticket> via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
     rm -f "$NMARK"; touch "$BMARK"
   fi
-  if [ -f "$BMARK" ]; then
+  if marker_fresh "$BMARK"; then # one-shot, TTL (hook-lib)
     rm -f "$BMARK"
   else
     decide deny "Branch gate: user requested this branch -> touch $BMARK ; retry (no re-ask). Your own idea -> ask user first, then touch + retry."
@@ -245,7 +246,7 @@ if [[ "$BRANCH" == deploy/* ]] && [ -n "$DM_USER" ] &&
     done < <(printf '%s\n' "$DM_ARGS" | tr -s ' \t' '\n\n')
   done < <(printf '%s' "$RB_CMD" | grep -oE "${GIT_SUB}merge([[:space:]][^;&|]*)?")
   if [ -n "$DM_BAD" ]; then
-    if [ -f "$DM_MARK" ]; then
+    if marker_fresh "$DM_MARK"; then # one-shot, TTL (hook-lib)
       rm -f "$DM_MARK"
     else
       decide deny "CLAUDE.md Deploy Prod rule: merge into '$BRANCH' denied —${DM_BAD}: branch has no commit of yours outside origin/release → not your task, never merge into deploy (it must also have your Linear activity). User explicitly confirmed this merge -> touch $DM_MARK ; retry. Marker covers ONE command."

@@ -45,7 +45,7 @@ case "$TOOL" in
       RM_ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
       if [ -n "$RM_ROOT" ] && [ -f "$(next_kill_mark "$RM_ROOT")" ]; then
         RM_OK="/tmp/claude-next-rm-ok-$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')"
-        if [ -f "$RM_OK" ]; then
+        if marker_fresh "$RM_OK"; then # one-shot, TTL (hook-lib)
           rm -f "$RM_OK"
         else
           pretool_decision deny "Next-server gate stopped the server in $RM_ROOT on purpose ($(cat "$(next_kill_mark "$RM_ROOT")")) — connection refused/down is NOT a crash. Do NOT wipe .next/.turbo: just start the server again (cache = fast warm start). Real panic/stale code AFTER a fresh start (server log shows it) → main loop: touch $RM_OK (own call), retry; subagent → report BLOCKED: next-rm-ok."

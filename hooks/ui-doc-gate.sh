@@ -66,5 +66,5 @@ HITS=""
 [ -n "$HITS" ] || exit 0
 
 MARK="/tmp/claude-ui-ok-$SID"
-[ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
+marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 pretool_decision deny "UI docs (repo docs/standards): edit to $FP adds $HITS. Fix per the repo UI docs. Genuinely needed (no library equivalent, user OK) → main loop: touch $MARK (one edit); subagent → stop, report BLOCKED."

@@ -35,8 +35,12 @@ strip_data() {
       term = substr($0, RSTART, RLENGTH); sub(".*<<-?[[:space:]]*[\"" q "]?", "", term) }
   ' | paste -sd ';' - |
     sed -E "s/\"([^\"[:space:];&|\\\\]*)\"/\1/g; s/'([^'[:space:];&|]*)'/\1/g" |
-    sed -E "s/\"([^\"\\\\]|\\\\.)*\"/Q/g; s/'[^']*'/Q/g"
+    blank_quotes
 }
+
+# Quoted text → $1 (default Q), ONE left-to-right pass: the first quote opens the span, so a `"`
+# inside '…' (or `'` inside "…") can't pair with a later quote and swallow real args (rg path).
+blank_quotes() { perl -0pe "s/\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*'/${1:-Q}/g"; }
 
 # Data stripped (strip_data), quotes dropped, queue-wrapper path and `sh -c`/
 # eval → `;`, env prefixes (`HUSKY=0 git commit`) dropped, so a payload
@@ -50,10 +54,22 @@ normalize_cmd() {
 # DRY: the one git-commit test for all commit gates ($1 = raw command).
 is_git_commit() { normalize_cmd "$1" | grep -qE "$GIT_COMMIT_RE"; }
 
-# Rule-repo trim marker path ($1 = sid), shared by rule-trim-gate.sh (checks) and
-# review-mark-clear.sh (clears after a successful commit). RULE_TRIM_MARKER_DIR = test seam.
+# Rule-repo trim markers ($1 = sid, $2 = ok (default) | done). ok = main-loop one-shot for non-rule-text
+# commits (rule-trim-gate.sh checks, review-mark-clear.sh clears per commit). done = hook-only proof that a
+# `[trim]` agent finished (rule-trim-done.sh stamps at SubagentStop; mtime = finish time). RULE_TRIM_MARKER_DIR = test seam.
 rule_trim_marker() {
-  printf '%s/claude-rule-trim-ok-%s' "${RULE_TRIM_MARKER_DIR:-/tmp}" "$1"
+  printf '%s/claude-rule-trim-%s-%s' "${RULE_TRIM_MARKER_DIR:-/tmp}" "${2:-ok}" "$1"
+}
+
+# One-shot approval markers expire: a touch from an earlier task must not silently pass a gate.
+# $1 = marker path, $2 = ttl secs (default MARKER_TTL_SECS, 900 = 15 min). Exists + younger → true;
+# stale → deleted, false. Turn/commit/session-scoped state (reviewed, review-snap, worktree-ok…) never uses it.
+MARKER_TTL_SECS=${MARKER_TTL_SECS:-900}
+marker_fresh() {
+  [ -e "$1" ] || return 1
+  [ $(( $(date +%s) - $(mtime "$1") )) -lt "${2:-$MARKER_TTL_SECS}" ] && return 0
+  rm -f "$1"
+  return 1
 }
 
 # Cleanup-pass markers ($1 = done|skip, $2 = sid): review-snapshot.sh writes done on a `[cleanup]` spawn, gates
@@ -358,12 +374,15 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|rule-trim-done|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok|ui-ok|deploy-merge-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
 # marker-guard: bare marker name too — `cd /tmp && touch claude-reviewed-x` / `find -name` skip the /tmp/ prefix.
 MARKER_CMD_RE="claude-($MARKER_NAMES)-|$MARKER_STATE_RE"
+# Hook-only proofs (subset of MARKER_NAMES): written by hooks alone — marker-guard.sh denies Bash writes by the
+# main loop too (it would self-approve the gate, e.g. skip the `[trim]` agent).
+HOOK_ONLY_MARKER_NAMES='rule-trim-done'
 
 # Subagent denies never reach the main loop: log them for subagent-blocked-gate.sh
 # (Stop hook). One TSV line per block: ts, agent_type, tag, cmd (one line, ≤200).

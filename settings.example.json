@@ -455,6 +455,18 @@
         "matcher": "*"
       }
     ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/rule-trim-done.sh",
+            "timeout": 5
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [

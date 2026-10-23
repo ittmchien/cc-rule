@@ -19,7 +19,7 @@ flatten_cmd() {
   if printf '%s' "$flat" | grep -qE 'typecheck-queue\.sh|(^|[[:space:];&|(])(ba|z)?sh[[:space:]]+-c'; then
     normalize_cmd "$flat"
   else
-    printf '%s' "$flat" | sed -E "s/\"([^\"\\\\]|\\\\.)*\"/Q/g; s/'[^']*'/Q/g"
+    printf '%s' "$flat" | blank_quotes # one pass: `"` inside '…' must not eat the path
   fi
 }
 NORM=$(flatten_cmd "$CMD")
@@ -94,7 +94,7 @@ GREP_HIT=0; printf '%s' "$NORM" | grep -qE -- "$RECURSIVE_RE|$FANOUT_RE" && GREP
 
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"' 2>/dev/null)
 MARK="${RG_SKIP_MARKER_DIR:-/tmp}/claude-rg-skip-$SID"
-if [ -f "$MARK" ]; then
+if marker_fresh "$MARK"; then # one-shot, TTL (hook-lib)
   rm -f -- "$MARK"
   exit 0
 fi

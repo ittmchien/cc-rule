@@ -89,7 +89,7 @@ COUNT=$(printf '%s\n' "$FILES" | grep -c .)
 [ "$COUNT" -le "$MAX" ] && exit 0
 
 # Single-use override: this oversized push passes, the next one asks again
-[ -f "$MARK" ] && { rm -f "$MARK"; exit 0; }
+marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
 # DRY: decision JSON from hook-lib pretool_decision
 pretool_decision deny "CLAUDE.md MR step 2b: '$NAME' MR would carry $COUNT files vs $BASE — max $MAX. Split into stacked MRs: ${STEM}-1 -> $DEV_BASE, ${STEM}-2 built on -1 (MR -> -1), ..., each <=$MAX files, grouped by related files. User explicitly OKs pushing it as ONE MR -> main loop: touch /tmp/claude-mr-size-ok-$SID (own call) ; retry."

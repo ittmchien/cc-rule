@@ -14,7 +14,7 @@ bash_write_targets() {
   case "$cmd" in git\ *|*typecheck-queue.sh*|*"ot-auto-log.sh type"*) return 0 ;; esac
   {
     bash_strip_heredocs "$cmd" \
-      | perl -0pe "s/'[^']*'/Q/g; s/\"[^\"]*\"/Q/g" \
+      | blank_quotes \
       | grep -oE '(^|[^0-9&>=-])>>?[[:space:]]*[^[:space:]&;|<>()]+|tee([[:space:]]+-a)?[[:space:]]+[^[:space:]&;|<>()-][^[:space:]&;|<>()]*|(sed|perl)[[:space:]][^;&|]*-i[^;&|]*' \
       | sed -E 's/^[^>]*>>?[[:space:]]*//; s/^tee([[:space:]]+-a)?[[:space:]]+//; s/^(sed|perl)[[:space:]].*[[:space:]]//'
     printf '%s\n' "$cmd" | grep -oE "(open\(|writeFileSync\(|writeFile\(|Path\()[[:space:]]*['\"][^'\"]+['\"][[:space:]]*(,[[:space:]]*['\"][wa]|\)\.write_)" \
@@ -35,7 +35,7 @@ bash_inplace_edit_blocked() {
   local cmd=$1 cwd=$2 code blanked t
   case "$cmd" in git\ *|*typecheck-queue.sh*) return 1 ;; esac
   code=$(bash_strip_heredocs "$cmd")
-  blanked=$(printf '%s\n' "$code" | perl -0pe "s/'[^']*'/Q/g; s/\"[^\"]*\"/Q/g")
+  blanked=$(printf '%s\n' "$code" | blank_quotes) # one-pass quote blanking (hook-lib)
   if ! printf '%s\n' "$blanked" | grep -qE "$INPLACE_EDIT_RE"; then
     # In-place edit inside `bash -c '…'` / eval → target unresolvable → block.
     printf '%s\n' "$blanked" | grep -qE '(^|[;&|([:space:]])((ba|z)?sh[[:space:]]+-c|eval)([[:space:]]|$)' &&

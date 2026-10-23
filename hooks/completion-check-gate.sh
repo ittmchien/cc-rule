@@ -13,10 +13,10 @@ VERIFIED="/tmp/claude-verified-$SID"
 
 # No code edited this turn -> nothing to check (conversational/read-only turn).
 [ -f "$DIRTY" ] || exit 0
-# Already re-checked -> allow the stop.
-[ -f "$VERIFIED" ] && exit 0
 
 . "$(dirname "$0")/hook-lib.sh" || exit 0
+# Already re-checked -> allow the stop. TTL (hook-lib marker_fresh): a re-check long before this Stop is stale.
+marker_fresh "$VERIFIED" && exit 0
 has_running_agents "$IN" && exit 0
 
 cat <<EOF
