@@ -5,7 +5,7 @@ mycc() {
   # else cwd name) so multiple chats in same repo stay unique
   local extra=() gw=() args=() force_update=0
   # --local / -l: route THIS run through the devtify gateway; default is the official Claude login
-  # --update / -u: upgrade claude-code now, even if today's daily upgrade already ran
+  # --update / -u: upgrade claude-code before launching (no automatic upgrade)
   for a in "$@"; do
     case "$a" in
       --local | -l) gw=(env ANTHROPIC_BASE_URL="https://j97.devtify.com/gw" ANTHROPIC_AUTH_TOKEN="$DEVTIFY_API_KEY") ;;
@@ -13,10 +13,13 @@ mycc() {
       *) args+=("$a") ;;
     esac
   done
-  # Upgrade claude-code at most once per day (or when forced); stamp only written on success so a failed run retries
-  local stamp="$HOME/.cache/mycc-brew-upgrade" today=$(date +%F)
-  if (( force_update )) || [[ ! -r "$stamp" || "$(<"$stamp")" != "$today" ]]; then
-    brew upgrade --cask claude-code@latest && print -r -- "$today" > "$stamp"
+  # Upgrade path picked from the resolved binary: brew cask lives under Caskroom, else native installer
+  if (( force_update )); then
+    if [[ "${$(command -v claude):A}" == */Caskroom/* ]]; then
+      brew upgrade --cask claude-code@latest
+    else
+      claude update
+    fi
   fi
   # Remote Control only for the work account (email read from Claude Code's login state), only inside
   # ~/company, never on a --local gateway run (not the work login)
