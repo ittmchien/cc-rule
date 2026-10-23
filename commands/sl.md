@@ -2,27 +2,27 @@
 description: Toggle a cc-statusline section, or set a numeric interval — no restart needed
 argument-hint: '[folder|git|funny|jokeapi|model|context|session|rolling|ratelimits|tokens|cacheTtlMs|jokeTtlMs|jokeRotateMs] [on|off|<number>]'
 ---
-Run this and report the one-line result back to the user, terse, no extra explanation:
+Run, report the one-line result to the user, terse, no explanation:
 
 ```bash
 bash ~/.claude/cc-statusline/toggle.sh $ARGUMENTS
 ```
 
-Boolean keys (on/off, or omit the value to flip):
-- `folder` — the 📁 cwd path
-- `git` — the branch name (with gitmoji-by-prefix icon)
-- `funny` — the joke line (local list + JokeAPI, alternating)
-- `jokeapi` — the JokeAPI half of the rotation specifically (off = local jokes only, no network calls)
-- `model` — the ◆ model name
-- `context` — the 🧠 context-window usage bar
-- `session` — the 💰 current-session cost
-- `rolling` — the 7d / 30d rolling cost totals
-- `ratelimits` — the 5h / 7d rate-limit bars
-- `tokens` — the 🪙 token counts shown next to the session / 7d / 30d costs
+Boolean keys (on/off; no value = flip):
+- `folder` — 📁 cwd path
+- `git` — branch name (gitmoji-by-prefix icon)
+- `funny` — joke line (local list + JokeAPI, alternating)
+- `jokeapi` — JokeAPI half of the rotation (off = local jokes only, no network)
+- `model` — ◆ model name
+- `context` — 🧠 context-window usage bar
+- `session` — 💰 current-session cost
+- `rolling` — 7d / 30d rolling cost totals
+- `ratelimits` — 5h / 7d rate-limit bars
+- `tokens` — 🪙 token counts next to session / 7d / 30d costs
 
-Numeric keys (pass a millisecond value):
-- `cacheTtlMs` — how long the 7d/30d cost scan is cached (default 30000)
-- `jokeTtlMs` — how long a JokeAPI batch is cached before refetching (default 900000)
-- `jokeRotateMs` — how often the joke line changes / alternates source (default 30000)
+Numeric keys (ms):
+- `cacheTtlMs` — 7d/30d cost scan cache (default 30000)
+- `jokeTtlMs` — JokeAPI batch cache before refetch (default 900000)
+- `jokeRotateMs` — joke line change / source alternation interval (default 30000)
 
-Usage: `/sl funny` (flips it), `/sl funny off` (explicit on/off), `/sl jokeRotateMs 60000` (set a number).
+Usage: `/sl funny` (flip), `/sl funny off`, `/sl jokeRotateMs 60000`.

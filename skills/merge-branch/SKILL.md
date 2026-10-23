@@ -1,6 +1,6 @@
 ---
 name: merge-branch
-description: Merge Branch into Current Branch procedure from global CLAUDE.md (pull current, merge origin/<branch> into current, never the reverse, protected-branch skip, conflict handling - read both sides, stop on user logic/critical areas, install + conflict commit in one queue slot). Trigger - "pull <branch>", "fix conflict", "conflict <branch>" (e.g. "pull dev"), or another rule/skill invoking it (mr-prep step 1, sync-release, hotfix-flow, deploy-prod step 5). Never after an ordinary commit+push.
+description: Merge Branch into Current Branch (pull current, merge origin/<branch> into current, never the reverse, protected-branch skip, conflict handling - read both sides, stop on user logic/critical areas, install + conflict commit in one queue slot). Trigger - "pull <branch>", "fix conflict", "conflict <branch>" (e.g. "pull dev"), or another rule/skill invoking it (mr-prep step 1, sync-release, hotfix-flow, deploy-prod step 5). Never after an ordinary commit+push.
 ---
 
 # Merge Branch into Current Branch
