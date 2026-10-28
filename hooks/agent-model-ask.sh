@@ -4,7 +4,7 @@
 # [opus] (rule-named opus step) / [trim] (rule-repo trim) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line
 # or critical-path pending diff; [cleanup] otherwise ≥ sonnet. No model/effort picked, or haiku on judgment
 # work → deny (pick again).
-# A reroute keeps the chosen effort (grid suffix or `effort` param). `[model:user] ` passes through. Fails open.
+# A reroute keeps the chosen effort (grid suffix or `effort` param), clamped to the user effort cap. `[model:user] ` passes through. Fails open.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
@@ -38,13 +38,19 @@ if [[ "$STYPE" =~ $GRID_RE ]]; then
   [ -n "$EFFORT" ] || EFFORT=${BASH_REMATCH[2]}
 fi
 [[ "$EFFORT" =~ ^(low|medium|high|xhigh|max)$ ]] || EFFORT=high
+ORIG_EFFORT=$EFFORT
 # Haiku grid only goes up to high (agents/haiku-{low,medium,high}).
 [ "$MODEL" = haiku ] && [[ "$EFFORT" =~ ^(xhigh|max)$ ]] && EFFORT=high
+# User effort cap (CLAUDE.md Subagent Model): max → xhigh; xhigh only for Plan/[sdd]/[trim]/doc/review work,
+# else → high. ponytail: description keyword match, like the doc/opus checks below.
+DOC_RE='(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr)([^a-z]|$)'
+XHIGH_RE='^\[(sdd|trim)\]|(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr|review(s|er|ers|ing)?|verif(y|ying|ication)|audit(s|ed|ing)?)([^a-z]|$)'
+[ "$EFFORT" = max ] && EFFORT=xhigh
+[ "$EFFORT" = xhigh ] && [ "$STYPE" != Plan ] && ! grep -qiE "$XHIGH_RE" <<< "$DESC" && EFFORT=high
 
 # DRY: route to model $1 ($2 = context) — general → grid agent, specialized → `model`. Exits.
 route() {
-  local e=$EFFORT
-  [ "$1" = haiku ] && [[ "$e" =~ ^(xhigh|max)$ ]] && e=high
+  local e=$EFFORT # already capped above (haiku ≤ high, user cap)
   local eff="if .effort then .effort = \"$e\" else . end" # keep a passed effort param in sync with the clamp
   [ "$IS_GENERAL" = 1 ] && emit "del(.model) | .subagent_type = \"$1-$e\" | $eff" "$2 → $1-$e"
   emit ".model = \"$1\" | $eff" "$2 → $1"
@@ -53,7 +59,9 @@ route() {
 # DRY: keep the chosen model when it already sits in a grid agent / `model` param, else route ($1 = model,
 # $2 = context). Exits.
 keep_or_route() {
-  [ "$MODEL" = "$1" ] && { [[ "$STYPE" =~ $GRID_RE ]] || [ "$IS_GENERAL" = 0 ]; } && exit 0
+  # Clamped effort → reroute so it lands; grid kept only when its suffix already equals the final effort
+  # (sonnet-max + effort param 'high' must still leave the max agent).
+  [ "$MODEL" = "$1" ] && [ "$EFFORT" = "$ORIG_EFFORT" ] && { [ "$STYPE" = "$1-$EFFORT" ] || [ "$IS_GENERAL" = 0 ]; } && exit 0
   route "$1" "$2"
 }
 
@@ -72,7 +80,7 @@ esac
 
 # Doc/spec/plan work → opus (user rule): Plan agent, or doc/spec/plan named in the description.
 [ "$STYPE" = Plan ] && keep_or_route opus "plan agent"
-grep -qiE '(^|[^a-z])(docs?|specs?|plans?|planning|readme|adr)([^a-z]|$)' <<< "$DESC" && keep_or_route opus "doc/spec/plan"
+grep -qiE "$DOC_RE" <<< "$DESC" && keep_or_route opus "doc/spec/plan"
 
 # Code Review rule: risky review/verify → opus. The user's one-shot sonnet-ok marker skips the force.
 SID=$(jq -r '.session_id // empty' <<< "$IN")
@@ -86,7 +94,7 @@ fi
 # judgment work, is denied so the main loop picks consciously. ponytail: keyword match on the description;
 # a mechanical task worded "fix typo" trips it once (reword or use sonnet).
 deny_pick() {
-  pretool_decision deny "CLAUDE.md Subagent Model: $1. Pick model + effort for THIS task: haiku = read-only/mechanical with checkable output (locate, gather data, run commands, clear-spec text edit/rename; effort ≤ high); sonnet = normal coding, debug, test/lint fix, non-risky review, cleanup, browser; opus = risky review/verify, docs/spec/plan, hard multi-file/architecture. Effort low|medium|high|xhigh|max sized to difficulty. General type → subagent_type '<model>-<effort>'; specialized (Explore, cavecrew-*…) → model + effort params. Retry."
+  pretool_decision deny "CLAUDE.md Subagent Model: $1. Pick model + effort for THIS task: haiku = read-only/mechanical with checkable output (locate, gather data, run commands, clear-spec text edit/rename; effort ≤ high); sonnet = normal coding, debug, test/lint fix, non-risky review, cleanup, browser; opus = risky review/verify, docs/spec/plan, hard multi-file/architecture. Effort low|medium|high|xhigh sized to difficulty (code work ≤ high; xhigh only planning/spec/doc/review; never max). General type → subagent_type '<model>-<effort>'; specialized (Explore, cavecrew-*…) → model + effort params. Retry."
   exit 0
 }
 HAIKU_NO_RE='(^|[^a-z])(review|debug|fix(es|ing)?|bugs?|verify|refactor|implement|clean ?up|browser|tests?|design|architect)([^a-z]|$)'

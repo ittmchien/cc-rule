@@ -107,7 +107,7 @@ No model dialog. Model + effort = MY call per spawn, sized to task:
 - `sonnet` — default: normal coding, debug, test/lint fixes, non-risky review, cleanup, browser test.
 - `opus` — risky review/verify, docs/spec/plan, hard multi-file/architecture/ambiguous.
 haiku only for single-step or complete-spec work (multi-step prose task → ≥ sonnet). Agent stuck after 2 rounds → re-dispatch one tier up (haiku → sonnet → opus).
-Effort: low (lookup/mechanical), medium (clear-spec edit, gather), high (normal logic/debug/review), xhigh|max (hard/adversarial; haiku ≤ high). General types → grid agent `<model>-<effort>` (`agents/`); specialized (Explore, cavecrew-*…) → Agent `model` + `effort` params. `agent-model-ask.sh` keeps my pick, only raises floors below; no model/effort picked or haiku on review/debug/fix/test… → denied, pick again. User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-<my effort>` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only) / `[trim] ` (rule-repo trim), `Plan` agent or doc/spec/plan in description (doc/spec/plan work = opus), no skip; `[cleanup] ` → opus only when pending diff >300 code lines or critical path, else ≥ sonnet. `fork`/`browser-tester` untouched; Workflow → Workflow table.
+Effort: low (lookup/mechanical), medium (clear-spec edit, gather), high (normal logic/debug/review), xhigh (hard planning/spec/doc/review/verify only). CAP (user): code work (edit/fix/debug/test/cleanup/browser) ≤ high; `max` never; haiku ≤ high. General types → grid agent `<model>-<effort>` (`agents/`); specialized (Explore, cavecrew-*…) → Agent `model` + `effort` params. `agent-model-ask.sh` keeps my pick, clamps effort to CAP (xhigh kept only for `Plan` / `[sdd]`/`[trim]` / doc·spec·plan·review·verify·audit in description), only raises model floors below; no model/effort picked or haiku on review/debug/fix/test… → denied, pick again. User names a model (+ effort) → `<model>-<effort>` (or `model` for specialized) + description prefix `[model:user] ` (hook skips). Forced opus (`opus-<my effort>` / `model: opus`): risky review/verify (verify, critical path; >300 code lines only when Codex unavailable; `~/company/`; `claude-review-sonnet-ok-<sid>` skips once); description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only) / `[trim] ` (rule-repo trim), `Plan` agent or doc/spec/plan in description (doc/spec/plan work = opus), no skip; `[cleanup] ` → opus only when pending diff >300 code lines or critical path, else ≥ sonnet. `fork`/`browser-tester` untouched; Workflow → Workflow table.
 
 ## Edit Model Routing
 
@@ -202,7 +202,7 @@ Trigger: new task while uncommitted/unpushed WIP exists.
 
 Default base = `release` for ALL new branches (feat/fix/hotfix/chore); user-named base wins; no ask. Does NOT change MR target — MR rule still asks.
 
-Name = `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/<ticket>` via skill `hotfix-flow`; no ticket → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it. Enforced `git-rules-guard.sh` (prefix check; user-named → marker from deny msg).
+Name = `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/dp-XXXX-<short-kebab>` = urgent prod bug only (Read Task rule), skill `hotfix-flow`; no ticket → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it. Enforced `git-rules-guard.sh` (prefix check; user-named → marker from deny msg).
 
 Direction: `origin/release` → task branch = OK. Task branch → `release` = NEVER by me (deploy-owned; only via deploy MR). `origin/dev` → task branch = NEVER; dev merge only on `<branch>-test` (Hotfix Flow). Exception: `sync/*` (Sync Release Into Branch).
 
@@ -221,8 +221,8 @@ Every `-test` touch → `fetch --prune` first; origin copy gone → recreate per
 ## Read Task → Bug Auto-Fix
 
 "đọc/xem task <ticket>" (or Linear link) → fresh `get_issue` (desc + comments + attachments) → summarize. Bug (Bug type/label, or desc = broken behavior) → AUTO, no ask (counts as user-asked branch: touch branch marker), Existing Work Check first (fix already on a branch/MR → show + ASK):
-- Live on prod (issue says prod/live/customer, or buggy code already in `origin/release`) → skill `hotfix-flow` (`hotfix/<ticket>`).
-- Else (only dev/unreleased feature) → `fix/dp-xxxx-<short-kebab>` per Branch Base, same repro → fix → re-verify loop as `hotfix-flow`; no commit until asked.
+- Urgent prod (user says "hotfix", or issue explicitly says prod/live/customer broken, or priority Urgent) → skill `hotfix-flow` (`hotfix/dp-xxxx-<short-kebab>`). Code in `origin/release` alone ≠ hotfix.
+- Else → `fix/dp-xxxx-<short-kebab>` per Branch Base, same repro → fix → re-verify loop as `hotfix-flow`; no commit until asked.
 Not a bug (feature/task/question) → summarize only, wait.
 
 ## MR Title & Description (user creates MR manually)
@@ -269,7 +269,7 @@ Change alters logic/business rules/architecture/API contracts/conventions → up
 
 ## Workflow Subagent Models
 
-Workflow scripts: model per stage, no session-model inherit. Effort = my call per stage (low…max, sized to difficulty). Enforced `workflow-model-gate.sh` (literal `model` + literal `effort` per `agent()`).
+Workflow scripts: model per stage, no session-model inherit. Effort = my call per stage (low…xhigh, sized to difficulty; Subagent Model CAP; `max` denied). Enforced `workflow-model-gate.sh` (literal `model` + literal `effort` per `agent()`).
 
 | Stage | model |
 |---|---|

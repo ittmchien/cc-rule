@@ -145,7 +145,7 @@ if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]
   BMARK="/tmp/claude-branch-ok-$SID"
   if [ -n "$NEW_BRANCH" ]; then
     # one-shot branch-name-ok, TTL (hook-lib marker_fresh)
-    marker_fresh "$NMARK" || decide deny "CLAUDE.md Branch Naming: '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/<ticket> via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
+    marker_fresh "$NMARK" || decide deny "CLAUDE.md Branch Naming: '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/dp-XXXX-<short-kebab> only for urgent prod bug, via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
     rm -f "$NMARK"; touch "$BMARK"
   fi
   if marker_fresh "$BMARK"; then # one-shot, TTL (hook-lib)
