@@ -88,7 +88,7 @@ fi
 # MR Title & Description rule (step 6): NO MR/tag/release creation — text +
 # links only, no marker escape. Covers CLI, raw API (glab/gh api, curl) and git
 # tag creation/pushing so no route around the `mr create` block exists.
-MR_DENY="CLAUDE.md MR rule: never create MRs/PRs/tags/releases (CLI, API, git tag/push --tags) — output copy-paste-ready title + description + prefilled link (and tag link) instead; the user creates them manually."
+MR_DENY="CLAUDE.md MR rule: never create MRs/PRs/tags/releases (CLI, API, git tag/push --tags) — output copy-paste-ready title + description + prefilled link (and tag link: ref=<branch>, never a SHA) instead; the user creates them manually."
 if printf '%s' "$CMD" | grep -qE '(glab[[:space:]]+mr[[:space:]]+(create|new)|gh[[:space:]]+pr[[:space:]]+create|(glab|gh)[[:space:]]+release[[:space:]]+create)([[:space:]]|$)'; then
   decide deny "$MR_DENY"
 fi

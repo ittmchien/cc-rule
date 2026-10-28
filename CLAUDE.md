@@ -230,7 +230,7 @@ Not a bug (feature/task/question) → summarize only, wait.
 Trigger ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — branch = target `<base>`) → load skill `mr-prep` (Skill tool) FIRST and follow it exactly.
 
 Always-on (not trigger-bound):
-6. NO MR/tag creation (no glab/gh/API) — text + links only. Enforced `git-rules-guard.sh` (mr/pr/release create, glab/gh api + curl writes to MR/PR/tag/release endpoints, `git tag <name>`, push of tags).
+6. NO MR/tag creation (no glab/gh/API) — text + links only. Enforced `git-rules-guard.sh` (mr/pr/release create, glab/gh api + curl writes to MR/PR/tag/release endpoints, `git tag <name>`, push of tags). Tag ask anywhere ("đánh tag") → name per mr-prep 5b, link `ref=<branch>` (`release`/`<p>/release`), never SHA (head SHA = info only); `tag-link-gate.sh` (Stop).
 7. MR prepared this session → every later done-report on that branch ENDS with MR link (mr-prep step 5) + desc (auto-copied), refreshed from current diff.
 
 ## Deploy Prod Ticket (diaflow Linear)

@@ -425,6 +425,11 @@
             "type": "command",
             "command": "$HOME/.claude/hooks/approach-note-gate.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/tag-link-gate.sh",
+            "timeout": 5
           }
         ]
       },
