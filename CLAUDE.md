@@ -240,7 +240,7 @@ Trigger "chuẩn bị"/"deploy" + prod/release, or "merge … deploy" → load s
 Always-on:
 - ANY merge+push into `deploy/*` (incl. re-merge after fix, outside a skill run) → move each merged ticket to `In Progress Prod` (fresh `get_issue`; skip IPP/Prod/Done). Enforced `deploy-push-status-remind.sh` (PostToolUse reminder).
 - User-named branch → `deploy/*` → pre-merge check (skill `deploy-prod` 5a); flagged → ASK, never auto-merge.
-- Merge into `deploy/*` only own tickets (my Linear activity AND ≥1 own first-parent non-merge commit outside origin/release); others' sub-issues never merged/status-moved. Commit half enforced `git-rules-guard.sh`; Linear half = skill.
+- Merge into `deploy/*` only own tickets (my Linear activity AND ≥1 own first-parent non-merge commit outside origin/release), not blocked (`deploy-prod` Blocked gate; override = user's per-ticket OK only); others' sub-issues never merged/status-moved. Commit half enforced `git-rules-guard.sh`; Linear half = skill.
 
 ## Daily Report
 
