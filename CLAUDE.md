@@ -92,7 +92,8 @@ Auto-route; no inline work where dedicated agent fits better.
 | Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs Bash (scoped lint/single test file) → `sonnet-<effort>`) |
 | Review diff / PR / file | diff/branch → `codex-review.sh` (skill `commit-flow`); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
-| Big multi-file feature | plan (as above) → agent per Edit Model Routing |
+| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-xhigh`): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → main verifies + fixes, re-reviews changed parts till clean (≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
+| Big multi-file feature | plan + plan review (above) → agent per Edit Model Routing |
 | Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → fresh `[opus] ` agent, clean context |
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first; UI docs read per agent before UI edits + no new raw form tags/hardcoded colors (`ui-doc-gate.sh`); browser-tester runs `bin/ui-audit.js` (contrast, row height) |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |

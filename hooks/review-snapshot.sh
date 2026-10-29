@@ -63,7 +63,7 @@ R_ROOT="" R_HASH="" R_N=0 R_TREE=""
 [ "$R_ROOT" = "$REPO_ROOT" ] && [[ "$R_N" =~ ^[0-9]+$ ]] || R_N=0
 if [ "$R_N" -eq 0 ] || [ "$R_HASH" != "$HASH" ]; then
   if [ $((R_N + 1)) -gt "${REVIEW_MAX_ROUNDS:-3}" ] && ! is_subagent "$IN"; then
-    pretool_decision deny "Review cap: ${REVIEW_MAX_ROUNDS:-3} review rounds done for this commit — no more re-review. Fix remaining CONFIRMED findings yourself (verify by test/self-check), \`touch /tmp/claude-rereview-ok-$SID\` (own Bash call), commit; report unfixed findings grouped by type, note the cap."
+    pretool_decision deny "Review cap: ${REVIEW_MAX_ROUNDS:-3} review rounds done for this commit — no more re-review. Fix remaining CONFIRMED findings yourself (verify by test/self-check). Critical (Correctness/Security/Data loss) still open or its fix unverified → STOP, NO commit, report it + ASK the user. Else \`touch /tmp/claude-rereview-ok-$SID\` (own Bash call), commit; report unfixed findings grouped by type, note the cap."
     exit 0
   fi
   R_N=$((R_N + 1))

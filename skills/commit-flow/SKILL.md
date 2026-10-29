@@ -23,7 +23,7 @@ Order: sync → install ∥ cleanup → (review ∥ checks) → fix → re-revie
   - Round 1 = whole pending diff. Rounds 2-3 = ONLY code changed since previous round: `~/.claude/hooks/review-delta.sh` (in repo) → `path:start-end` lines → focus "review ONLY these ranges (fixes since last round); rest already reviewed".
   - Ledger in chat: every verified finding `[type] file:line — issue → fixed|rejected (why)`. Re-review focus appends "Already reported, do NOT repeat: <ledger>". Reviewer repeats one anyway (same file + issue) → drop, never re-report/re-fix.
   - Findings grouped by type, order: Correctness · Security · Data/compat · Types · Performance · i18n · UI conformance · Tests · Cleanup/style (empty omitted); focus asks reviewer for same grouping.
-  - Cap hit → no 4th review: confirmed findings still fixed (Confirmed bug → fix), verified by test/self-check → touch rereview-ok → commit; report notes cap + unfixed list.
+  - Cap hit → no 4th review: confirmed findings still fixed (Confirmed bug → fix), verified by test/self-check. Critical (Correctness/Security/Data loss) open or fix unverified → STOP, NO commit, report + ASK user. Else touch rereview-ok → commit; report cap + unfixed list.
 - Scope = user's OWN changes; exclude merged-in (`<base>`) hunks. Merge commit: I edited resolutions → review those only; nothing mine (auto-merge / `--ours|--theirs`) → NO review, commit straight (hook auto-skips both gates); deps changed → still install first (skill `merge-branch` 6).
 - Trivial diff (typo/comment/format/config) → say skipped + why, commit.
 - Rule repo (cc-rule) → CLAUDE.md Git Rules Scope exception; `[trim]` done → `git add` its edits; hooks-only commit → trim inline + `touch` rule-trim-ok from deny msg.
