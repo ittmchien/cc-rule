@@ -14,7 +14,8 @@
 #                                systemMessage warning once per window at >=90%
 #   usage-limit-gate.sh stop     Stop (main loop only): kill a live resume loop unless limit_ended_turn;
 #                                while any window >=90%, delete the shared near-ok markers (kept while
-#                                another chat is mid-turn) + THIS session's override marker
+#                                another chat is mid-turn); the override marker lasts until end of its day
+# Pretool also denies a nested `claude` that skips user hooks (--bare / --setting-sources w/o user).
 # Fails OPEN on any error (missing/bad snapshot) so it never bricks a session.
 set -u
 MODE="${1:-pretool}"
@@ -68,6 +69,33 @@ if [ "$MODE" = stop ] && ! is_subagent "$IN" && LOOP_PID=$(resume_loop_pid "$SID
   fi
 fi
 
+# Nested `claude` skipping user hooks (--bare, --setting-sources w/o `user`) bypasses this gate (2026-11-02
+# probe leak) → deny at any usage unless OK'd today; runs before the snapshot check so none can't pass it.
+# Only segments (split on ; & | ( ) newline) whose command word is `claude` count, so a commit message
+# or echo mentioning the flags never trips it. ponytail: skips leading VAR=x and env/nohup/exec/time/command
+# only; `bash -c '…'` or an alias/function wrapping claude is not seen.
+is_hookless_claude() {
+  local seg src i
+  local -a w
+  while IFS= read -r seg; do
+    read -r -a w <<< "$seg"
+    i=0
+    while [ -n "${w[i]:-}" ] && { [[ "${w[i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || [[ "${w[i]}" =~ ^(env|nohup|exec|time|command)$ ]]; }; do i=$((i + 1)); done
+    [ "${w[i]:-}" ] && [ "${w[i]##*/}" = claude ] || continue
+    printf '%s' "$seg" | grep -qE -- '(^|[[:space:]])--bare([[:space:]]|$)' && return 0
+    src=$(printf '%s' "$seg" | grep -oE -- '--setting-sources[= ]+[^[:space:]]+' | head -1)
+    [ -n "$src" ] && ! printf '%s' "$src" | grep -q user && return 0
+  done < <(printf '%s\n' "$1" | tr ';&|()' '\n\n\n\n\n')
+  return 1
+}
+if [ "$MODE" = pretool ] && [ "$TOOL" = Bash ] && ! usage_override_ok "$SID"; then
+  CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty' 2>/dev/null)
+  if is_hookless_claude "$CMD"; then
+    deny "Nested claude with user hooks skipped (--bare / --setting-sources without user) runs outside the usage gate and can bill extra usage unchecked. Prefer dropping the flag. Else ASK the user (VN); OK → main loop runs: touch $MARKER (valid until end of today), then retry."
+    exit 0
+  fi
+fi
+
 [ -r "$SNAP" ] || exit 0
 
 # Always-pass (pretool), exact shapes only so nothing chains past: override/near-OK touch (else
@@ -114,8 +142,8 @@ pass() {
 WINDOWS=$(usage_windows "$SNAP" 90) || pass # DRY: shared snapshot reader (hook-lib)
 [ -z "$WINDOWS" ] && pass
 
-# Stop: still >=90% after a finished turn → drop the shared OK + this session's override (user decides
-# again next prompt). Main loop only; never rm on an empty dir/sid prefix; prints nothing, never blocks.
+# Stop: still >=90% after a finished turn → drop the shared near OK (user decides again next prompt);
+# override kept (day-scoped). Main loop only; never rm on an empty dir/sid prefix; prints nothing, never blocks.
 if [ "$MODE" = "stop" ]; then
   is_subagent "$IN" && exit 0 # DRY: shared main-loop guard (hook-lib)
   case "$SID" in "" | nosession) exit 0 ;; esac
@@ -124,14 +152,15 @@ if [ "$MODE" = "stop" ]; then
   # session is truly idle — else the agents get denied the moment the main turn ends.
   # Resume loop excluded: it only idles until the reset.
   [ "$(printf '%s' "$IN" | jq -r '[.background_tasks // [] | .[] | select((.command // "") | contains("usage-resume-wait.sh") | not)] | length' 2>/dev/null)" -gt 0 ] 2>/dev/null && exit 0
-  # + dialog-shown flags, so the next turn's first denied tool shows the dialog again (not a chat ask).
-  rm -f -- "$MARKER" "$RESUME_DIR/$SID".dialog-*
+  # Dialog-shown flags, so the next turn's first denied tool shows the dialog again (not a chat ask).
+  rm -f -- "$RESUME_DIR/$SID".dialog-*
   other_turn_active || rm -f -- "$MARKER_DIR"/claude-usage-near-ok-*
   exit 0
 fi
 
-# Override marker lifts the HIT/NEAR gate (pretool/prompt); the arm still applies (pass).
-[ -e "$MARKER" ] && pass
+# Override marker (valid until end of the day it was touched) lifts the HIT/NEAR gate (pretool/prompt);
+# the arm still applies (pass).
+usage_override_ok "$SID" && pass
 
 # HIT = used >= 100. NEAR = 90 <= used < 100 without an OK marker for that window period
 # (keyed per label+resets_at so an OK never carries over to the next window or the other one).
@@ -168,7 +197,7 @@ near_dialog() {
   [ "$choice" = Continue ] && touch $NEAR_MARKERS 2>/dev/null
 }
 REASON=""
-[ -n "$SUMMARY" ] && REASON="Usage limit hit ($SUMMARY) — likely billing extra usage. STOP all work now: tell the user in Vietnamese which limit is hit and when it resets; do NOT continue or downgrade models. Continue only if the user explicitly says so → main loop runs: touch $MARKER"
+[ -n "$SUMMARY" ] && REASON="Usage limit hit ($SUMMARY) — likely billing extra usage. STOP all work now: tell the user in Vietnamese which limit is hit and when it resets; do NOT continue or downgrade models. Continue only if the user explicitly says so → main loop runs: touch $MARKER (valid until end of today)"
 NEAR_REASON=""
 [ -n "$NEAR_SUMMARY" ] && NEAR_REASON="Usage near limit ($NEAR_SUMMARY) — keep remaining quota for hotfixes. STOP and ASK the user in Vietnamese whether to continue. User says yes → main loop runs: touch $NEAR_MARKERS (own call), then retry. User says no/no answer → pause, do nothing more."
 

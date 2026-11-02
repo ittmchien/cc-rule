@@ -64,7 +64,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 ## Usage Limit
 
-`usage-limit-gate.sh` (5h/7d) owns it — every deny carries exact step + marker path; follow verbatim. ≥90% → ASK continue (VN) unless dialog answered; ≥100% → STOP, tell limit + reset, continue only on explicit OK; any window ≥95% → arm auto-resume (checkpoint + background `usage-resume-wait.sh`; both pass every usage deny).
+`usage-limit-gate.sh` (5h/7d) owns it — every deny carries exact step + marker path; follow verbatim. ≥90% → ASK continue (VN) unless dialog answered; ≥100% → STOP, tell limit + reset, continue only on explicit OK (lasts rest of that day); nested `claude --bare` / `--setting-sources` w/o `user` → denied any % unless OK'd today; any window ≥95% → arm auto-resume (checkpoint + background `usage-resume-wait.sh`; both pass every usage deny).
 Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line.
 
 ## Spawned Process Cleanup

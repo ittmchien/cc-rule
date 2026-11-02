@@ -304,6 +304,18 @@ usage_near_ok_marker() {
   printf '%s/claude-usage-near-ok-%s-%s' "${USAGE_LIMIT_MARKER_DIR:-/tmp}" "$1" "$2"
 }
 
+# Usage override (user OK'd extra usage) for session $1: valid only on the calendar day it was touched
+# (user rule 2026-11-02) — survives Stop, a stale day's marker is removed. True = override active.
+usage_override_ok() {
+  local f="${USAGE_LIMIT_MARKER_DIR:-/tmp}/claude-usage-override-$1" s day
+  [ -e "$f" ] || return 1
+  s=$(mtime "$f")
+  day=$(date -r "$s" +%F 2>/dev/null || date -d "@$s" +%F)
+  [ "$day" = "$(date +%F)" ] && return 0
+  rm -f -- "$f"
+  return 1
+}
+
 # True when the usage gate currently denies every tool for session $1: no override marker AND a window
 # is >=100%, or in [90,100) without its near-ok marker. Used by usage-limit-gate (limit_ended_turn)
 # and hotfix-sync-gate (Stop yields while the model cannot act). No/bad snapshot → false (gate fails open).
@@ -312,7 +324,7 @@ usage_tools_blocked() {
   local sid=$1 snap label pct reset secs
   snap=$(usage_snap "$sid")
   [ -r "$snap" ] || return 1
-  [ -e "${USAGE_LIMIT_MARKER_DIR:-/tmp}/claude-usage-override-$sid" ] && return 1
+  usage_override_ok "$sid" && return 1
   while read -r label pct reset secs; do
     [ -n "$label" ] || continue
     [ "$pct" -ge 100 ] && return 0
