@@ -1,0 +1,101 @@
+{
+  "mcpServers": {
+    "mxterm": {
+      "headers": {
+        "Authorization": "<secret>"
+      },
+      "type": "http",
+      "url": "${SWARMTERM_MCP_URL}"
+    },
+    "frontendchecklist": {
+      "type": "http",
+      "url": "https://mcp.frontendchecklist.io"
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "headers": {
+        "Authorization": "<secret>"
+      }
+    },
+    "onesignal": {
+      "type": "http",
+      "url": "https://api.onesignal.com/mcp/oauth"
+    },
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "$HOME/github/cc-rule/bin/browser-mcp.sh",
+      "args": [],
+      "env": {}
+    }
+  },
+  "agentSkills": {
+    "agents": [
+      "amp",
+      "cline",
+      "codex",
+      "cursor",
+      "droid",
+      "fx",
+      "gemini-cli",
+      "github-copilot",
+      "kilo",
+      "kimi-code-cli",
+      "opencode",
+      "pi",
+      "warp",
+      "zed",
+      "claude-code"
+    ],
+    "sources": {
+      "Leonxlnx/taste-skill": [
+        "design-taste-frontend"
+      ],
+      "mattpocock/skills": [
+        "ask-matt",
+        "caveman",
+        "codebase-design",
+        "decision-mapping",
+        "design-an-interface",
+        "diagnose",
+        "diagnosing-bugs",
+        "domain-modeling",
+        "edit-article",
+        "git-guardrails-claude-code",
+        "grill-me",
+        "grill-with-docs",
+        "grilling",
+        "handoff",
+        "implement",
+        "improve-codebase-architecture",
+        "loop-me",
+        "migrate-to-shoehorn",
+        "obsidian-vault",
+        "prototype",
+        "qa",
+        "request-refactor-plan",
+        "resolving-merge-conflicts",
+        "review",
+        "scaffold-exercises",
+        "setup-matt-pocock-skills",
+        "setup-pre-commit",
+        "tdd",
+        "teach",
+        "to-issues",
+        "to-prd",
+        "triage",
+        "ubiquitous-language",
+        "wizard",
+        "write-a-skill",
+        "writing-beats",
+        "writing-fragments",
+        "writing-great-skills",
+        "writing-shape",
+        "zoom-out"
+      ],
+      "vercel-labs/skills": [
+        "find-skills"
+      ]
+    }
+  }
+}

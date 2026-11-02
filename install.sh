@@ -127,6 +127,10 @@ install_mcp() {
 }
 install_mcp
 
+# Plugins, marketplaces, other MCP servers, npx skills: bin/stack.sh restores
+# whatever the snapshot lists and this machine lacks (after install_mcp, so the
+# repo-owned chrome-devtools entry wins). A failed restore never aborts install.
+"$REPO_DIR/bin/stack.sh" restore || echo "warn stack restore failed — rerun bin/stack.sh restore"
 
 # Shell functions (clearjs, mycc) live in shell/*.zsh; ~/.zshrc sources them all
 # through the ~/.claude/shell link with one loop line, appended once. An older
