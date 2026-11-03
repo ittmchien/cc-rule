@@ -1,11 +1,13 @@
 ---
 name: deploy-prod
-description: Deploy Prod Ticket (diaflow Linear - collect BA Verified DP tickets from my origin/dev commits, ticket-less branch sweep, deploy ticket description append, auto-merge sources into the deploy branch, pre-merge ticket check on user-named branches, skip blocked tickets, move to In Progress Prod). Trigger - "chuẩn bị"/"deploy" + prod/release (e.g. "chuẩn bị deploy prod", "deploy release"), or "merge … deploy" (user-named branch into a deploy branch); deploy ticket ID optional.
+description: Deploy Prod Ticket (diaflow Linear - collect BA Verified/Need Accept Release DP tickets from my origin/dev commits, ticket-less branch sweep, deploy ticket description append, auto-merge sources into the deploy branch, pre-merge ticket check on user-named branches, skip blocked tickets, move to In Progress Prod). Trigger - "chuẩn bị"/"deploy" + prod/release (e.g. "chuẩn bị deploy prod", "deploy release"), or "merge … deploy" (user-named branch into a deploy branch); deploy ticket ID optional.
 ---
 
 # Deploy Prod Ticket (diaflow Linear)
 
 Deploy ticket ID optional; user-given ID = the deploy ticket itself, authoritative (any title/label; its MR may be by others) — says nothing about its sub-issues.
+
+"BA Verified" below = status `BA Verified`/`Need Accept Release` (next DP status); both deployable.
 
 Ownership gate (every merge, every step): merge a ticket/branch into deploy ONLY if BOTH (a) my Linear activity on the ticket (assignee / comment / history / my linked MR) AND (b) its branch has ≥1 own first-parent non-merge commit not in origin/release (`git log origin/release..<branch> --first-parent --no-merges --author="$(git config user.email)" -1`; first-parent = commits only on a merged-in branch don't count; branch with no non-merge commit outside release = release sync, allowed). Deploy-ticket sub-issues by others (even BA Verified) → info list only: never merge, never change their Linear status. Enforced `git-rules-guard.sh` (b).
 
