@@ -147,7 +147,7 @@ User-facing text (task or review fix) → i18n REQUIRED: no hardcoded strings, k
 
 ## Code Comments
 
-Every written/edited chunk → one purpose comment (bug/ticket ID or feature) atop changed block, no line-by-line narration. English. ALL edits incl. review fixes and conflict resolutions.
+Every written/edited chunk → one purpose comment atop changed block: ticket ID (or feature) + what/why, ≤2 lines, present tense (current behavior/invariant). Bug fix → root cause / why guard exists (`DP-123: stale tab PUTs whole doc → re-add missing marks before save`). No chronology ("before…"), step story, line narration — history → commit/MR. English. ALL edits incl. review fixes + conflict resolutions.
 
 ## Commit Messages
 

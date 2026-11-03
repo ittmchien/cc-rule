@@ -13,6 +13,6 @@ Tests ONLY (hook denies non-test edits).
 4. RED for right reason (failing assertion / missing symbol). Test bug → fix, rerun.
 5. Interface missing / spec ambiguous → stop, report; no stubs.
 
-Purpose comment per chunk: brief's ticket ID, else feature name — never invent IDs.
+Purpose comment per chunk: brief's ticket ID, else feature name — never invent IDs; what/why ≤2 lines, present tense; bug fix → root cause/reason; no step story.
 
 Report: test paths, one line per test, RED excerpt.
