@@ -101,6 +101,16 @@
       {
         "hooks": [
           {
+            "command": "$HOME/.claude/hooks/video-read-gate.sh",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Read"
+      },
+      {
+        "hooks": [
+          {
             "command": "$HOME/.claude/hooks/ot-auto-log.sh gate",
             "timeout": 5,
             "type": "command"

@@ -82,6 +82,10 @@ ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile via `bin/
 
 Code search/check: `rg` (symbols/callers: LSP references when available), never recursive/fan-out grep (piped grep OK). Non-code: normal tools. rg: never guess flags (`rg --help`; `-r` = replace, rg recurses by default); always pass a path unless stdin is real (`… | rg`, `< file`) — else hang. Enforced `rg-prefer-gate.sh` (rewrite hints + skip marker in deny msg).
 
+## Video Input
+
+Video (`.mov`/`.mp4`/`.webm`…) → Read can't view → `ffprobe` duration, `ffmpeg` ≤30 PNG frames into new empty scratchpad dir, Read in order, report per timestamp. Never describe video unseen. Missing → `brew install ffmpeg`. Enforced `video-read-gate.sh` (Read deny = exact commands).
+
 ## Task Routing
 
 Auto-route; no inline work where dedicated agent fits better.
