@@ -209,7 +209,7 @@ Default base = `release` for ALL new branches (feat/fix/hotfix/chore); user-name
 
 Name = `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/dp-XXXX-<short-kebab>` = urgent prod bug only (Read Task rule), skill `hotfix-flow`; no ticket → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it. Enforced `git-rules-guard.sh` (prefix check; user-named → marker from deny msg).
 
-Direction: `origin/release` → task branch = OK. Task branch → `release` = NEVER by me (deploy-owned; only via deploy MR). `origin/dev` → task branch = NEVER; dev merge only on `<branch>-test` (Hotfix Flow). Exception: `sync/*` (Sync Release Into Branch).
+Direction: `origin/release` → task branch = OK. Task branch → `release` = NEVER by me (deploy-owned; only via deploy MR). `origin/dev` → task branch = NEVER; dev merge only on `<branch>-test` (Hotfix Flow). Exception: `sync/*` (Sync Release Into Branch). Work ON `dev` (merge into it, `…:dev` push) → only if user allows/asks THIS message: touch `dev-ok` marker from deny msg (one-shot); other protected bases never (`git-rules-guard.sh`).
 
 "Base from `<base>`" = branch FROM local `<base>`, never track/upstream it (`checkout -b <new> origin/<base>` / `--track` banned; enforced `git-rules-guard.sh`). Flow: `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).
 

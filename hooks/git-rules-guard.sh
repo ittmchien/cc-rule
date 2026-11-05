@@ -274,14 +274,39 @@ fi
 
 # Merge Branch rule: direction ALWAYS source -> current; never merge/push current into protected
 PROT='(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'
-# Sync Release rule: sync/* name carries release/<a> segments, not protection
-if [[ "$BRANCH" != sync/* ]] && printf '%s' "$BRANCH" | grep -qE "$PROT"; then
-  if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}merge([[:space:]]|$)"; then
-    decide deny "CLAUDE.md Merge Branch rule: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
-  fi
+# Work on dev the user allowed/asked → one-shot dev-ok marker unlocks it for the whole command (merge into a
+# dev-only branch, `<src>:dev` refspec pushes); any other protected base in the command stays denied.
+DEV_MARK="/tmp/claude-dev-ok-$SID"
+DEV_HINT="User allowed/asked this dev work → touch $DEV_MARK (own call, one-shot) and retry."
+is_dev_only() { # dev segment, no other protected segment (release/dev, main-dev stay protected)
+  printf '%s' "$1" | grep -qE '(^|[/_-])dev([/_-]|$)' &&
+    ! printf '%s' "$1" | grep -qE '(^|[/_-])(main|master|uat|staging|release)([/_-]|$)'
+}
+NEEDS_DEV_OK=0
+# One line per chained command, so each merge/push segment is judged on its own; escaped \; \& \| are
+# literal ref characters, not separators.
+SEGS=$(printf '%s' "$CMD_NORM" | sed -E 's/\\[;&|]/_/g' | tr ';&|' '\n\n\n')
+# Sync Release rule: sync/* name carries release/<a> segments, not protection.
+# A merge segment that is only --abort/--continue/--quit/--skip finishes/undoes a merge gated at its start.
+if [[ "$BRANCH" != sync/* ]] && printf '%s' "$BRANCH" | grep -qE "$PROT" &&
+   printf '%s\n' "$SEGS" | grep -E "${GIT_SUB}merge([[:space:]]|$)" |
+     grep -qvE "${GIT_SUB}merge[[:space:]]+--(abort|continue|quit|skip)"; then
+  is_dev_only "$BRANCH" || decide deny "CLAUDE.md Merge Branch rule: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
+  NEEDS_DEV_OK=1
 fi
-if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+:(dev|main|master|uat|staging|release)([[:space:]]|$)"; then
-  decide deny "CLAUDE.md Merge Branch rule: never push a branch into a protected base (dev/main/master/uat/staging/release) via refspec."
+# Every `<src>:[refs/heads/]<protected>` refspec of every push segment (multi-refspec, chained pushes);
+# scp-style remote URLs (`user@host.tld:path`) are the remote, not a refspec.
+PUSH_TARGETS=$(printf '%s\n' "$SEGS" | grep -E "${GIT_SUB}push([[:space:]]|$)" |
+  grep -oE "[^[:space:]]+:(refs/heads/)?(dev|main|master|uat|staging|release)([[:space:]]|$)" |
+  grep -vE '^[^:]*@[^:]*\.[^:]*:' | sed -E 's/.*://; s#^refs/heads/##; s/[[:space:]]+$//')
+for t in $PUSH_TARGETS; do
+  [ "$t" = dev ] || decide deny "CLAUDE.md Merge Branch rule: never push a branch into a protected base ($t) via refspec."
+  NEEDS_DEV_OK=1
+done
+# ponytail: marker spent here even if a later gate (branch rule below) denies the command; re-touch then.
+if [ "$NEEDS_DEV_OK" -eq 1 ]; then
+  marker_fresh "$DEV_MARK" || decide deny "CLAUDE.md Branch Base & Sync: work ON dev (merge into it / push :dev) needs the user's OK. $DEV_HINT"
+  rm -f "$DEV_MARK"
 fi
 
 # Task Hygiene branch rule: commit/push only on session's original branch,

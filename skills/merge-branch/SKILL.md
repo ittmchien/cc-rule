@@ -8,7 +8,7 @@ description: Merge Branch into Current Branch (pull current, merge origin/<branc
 1. `<branch>` named → use. Not named → ASK, never guess.
 2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
 3. Direction ALWAYS `<branch>` → current. NEVER merge/push current into `<branch>`.
-4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies anyway. Sync trigger → skill `sync-release`.
+4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies anyway. Exception `dev`: CLAUDE.md Branch Base & Sync (`dev-ok`). Sync trigger → skill `sync-release`.
 5. Clean merge → push, report. Merge brought `yarn.lock`/`package.json` changes → `~/.claude/hooks/deps-install.sh` (queue; stamps deps, later commits skip install) before next typecheck/commit (review runs in parallel, skill `commit-flow`).
 6. Conflicts: READ both sides, pick more correct logic or combine — never blind-"ours".
    - Touches logic user just added → STOP, show both sides + recommendation, wait.
