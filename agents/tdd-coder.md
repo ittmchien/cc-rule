@@ -13,6 +13,6 @@ Impl ONLY (hook denies test/snapshot/runner-config edits).
 4. REFACTOR (names, dupes, reuse helpers), rerun — stay GREEN.
 5. Test wrong / contradicts spec → stop, report which + why. Never weaken/skip/rewrite tests.
 
-Purpose comment per chunk: brief's ticket ID, else feature name — never invent IDs; what/why ≤2 lines, present tense; bug fix → root cause/reason; no step story.
+Purpose comment per chunk: what/why ≤2 lines, no ticket ID, present tense; bug fix → root cause/reason; no step story.
 
 Report: files changed, GREEN excerpt, spec gaps tests missed.
