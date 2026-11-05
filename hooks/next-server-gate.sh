@@ -62,6 +62,8 @@ case "$TOOL" in
     ;;
 esac
 [ -n "$TRIGGER" ] && [ -n "$ROOT" ] || exit 0
+# `live` mode: the user watches the dev server while code changes → edits never touch it.
+[ "$TRIGGER" = "code edit" ] && [ "$(cat "$NEXT_EDIT_MODE_FILE" 2>/dev/null)" = live ] && exit 0
 
 NPIDS=""; TPIDS=""
 for npid in $(pgrep -f "$NEXT_PAT"); do
