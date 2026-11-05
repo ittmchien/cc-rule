@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse hook (Bash git commit): enforce CLAUDE.md "Commit Messages" rule —
-# subject <100 chars (overflow -> body), body lines <=100, bare DP-XXXX ticket
-# footer. Company-repo scope via gate-lib.sh.
+# subject <100 chars (overflow -> body), body lines <=100, bare DP-XXXX or
+# CU-<id> ticket footer. Company-repo scope via gate-lib.sh.
 # Deterministic gate so the rule fires without relying on Claude recalling it
 # mid-session (mirrors why code-review gate "runs" but this rule got skipped).
 set -u
@@ -68,13 +68,26 @@ if [ -n "$LONG" ]; then
   decide deny "CLAUDE.md Commit Messages: body line over 100 chars (commitlint body-max-line-length fails). Wrap or split it into shorter bullets. $LONG"
 fi
 
-# Ticket footer: last non-empty line is bare DP-XXXX after a blank line, never
-# in the subject. Merge commits exempt (git-generated message).
-if [ "$IS_MERGE" -eq 0 ]; then
-  HAS_FOOTER=$(printf '%s\n' "$MSG" | awk '{l[NR]=$0} NF{n=NR} END{print (n>2 && l[n] ~ /^DP-[0-9]+$/ && l[n-1] !~ /[^[:space:]]/)}')
-  if [ "$HAS_FOOTER" != 1 ] || printf '%s' "$SUBJECT" | grep -qE 'DP-[0-9]+'; then
+# Ticket footer: last non-empty line is a bare ticket ID after a blank line, never
+# in the subject. DP = Linear "diaflow platform" → diaflow repos (origin remote
+# has "diaflow") only; other repos track work in ClickUp (CU-<id>, lowercase alnum).
+# Merge commits exempt (git-generated message). Repos the user said have no
+# tracker yet are listed (one root path per line) in ~/.claude/no-ticket-repos
+# (user config, not a marker) and skip the footer check.
+if git -C "$REPO_ROOT" remote get-url origin 2>/dev/null | grep -qi 'diaflow'; then
+  TICKET_RE='DP-[0-9]+'; TICKET_FMT='`DP-XXXX` (Linear, diaflow repo)'
+else
+  TICKET_RE='CU-[0-9a-z]+'; TICKET_FMT='`CU-<id>` (ClickUp, non-diaflow repo)'
+fi
+NO_TICKET_REPOS="$HOME/.claude/no-ticket-repos"
+IS_NO_TICKET_REPO=0
+grep -qxF "$REPO_ROOT" "$NO_TICKET_REPOS" 2>/dev/null && IS_NO_TICKET_REPO=1
+if [ "$IS_MERGE" -eq 0 ] && [ "$IS_NO_TICKET_REPO" -eq 0 ]; then
+  HAS_FOOTER=$(printf '%s\n' "$MSG" | awk -v re="^($TICKET_RE)\$" '{l[NR]=$0} NF{n=NR} END{print (n>2 && l[n] ~ re && l[n-1] !~ /[^[:space:]]/)}')
+  # Subject bans both trackers' IDs, not only this repo's.
+  if [ "$HAS_FOOTER" != 1 ] || printf '%s' "$SUBJECT" | grep -qE 'DP-[0-9]+|CU-[0-9a-z]+'; then
     HINT=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null | grep -oiE 'DP-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')
-    decide deny "CLAUDE.md Commit Messages: last line must be bare ticket ID \`DP-XXXX\` after a blank line, never in subject. Source: user's message > Linear issue being worked > branch name (task done on another task's branch → that task's ID); none → ASK user.${HINT:+ Branch suggests $HINT.}"
+    decide deny "CLAUDE.md Commit Messages: last line must be bare ticket ID $TICKET_FMT after a blank line, never in subject. Source: user's message > Linear/ClickUp task being worked > branch name (task done on another task's branch → that task's ID); none → ASK user.${HINT:+ Branch suggests $HINT.}"
   fi
 fi
 exit 0

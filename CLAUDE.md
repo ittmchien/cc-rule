@@ -14,7 +14,7 @@ User question (incl. mid-task) → answer right away, then END of final report =
 
 ## Linear Ticket Links
 
-Chat: Linear ID → `[DP-XXXX](https://linear.app/diaflow/issue/DP-XXXX)`, never bare (tables/lists/Summary too). Bare only: commit footers, copy-paste text (daily-report, Linear desc).
+Chat: Linear ID → `[DP-XXXX](https://linear.app/diaflow/issue/DP-XXXX)`, ClickUp → `[CU-<id>](https://app.clickup.com/t/<id>)`, never bare (tables/lists/Summary too). Bare only: commit footers, copy-paste text (daily-report, Linear desc).
 
 ## Approach Note
 
@@ -155,7 +155,7 @@ Every written/edited chunk → one purpose comment atop changed block: ticket ID
 
 ## Commit Messages
 
-Ticket ID MANDATORY: last line, bare `DP-XXXX`, blank line before, never in subject. Source: user's message FIRST > Linear issue being worked > branch name (task A done on branch B → A); none → ASK.
+Ticket ID MANDATORY: last line, bare, blank line before, never in subject — origin URL has `diaflow` → `DP-XXXX` (Linear), else `CU-<id>` (ClickUp, `[0-9a-z]+`); repo root listed in `~/.claude/no-ticket-repos` → none. Source: user's message FIRST > Linear/ClickUp task being worked > branch name (task A done on branch B → A); none → ASK.
 
 Subject: conventional, <100 chars — overflow → body. Body: changes only, one bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars (commitlint `body-max-line-length`) — split long bullets. Exception: MR review-fix commits embed score+findings (MR Review Feedback wins). Enforced `commit-msg-length-gate.sh` (ticket footer + length + conventional type; merge exempt; `Revert "…"` exempt from length/type).
 
@@ -225,7 +225,7 @@ Every `-test` touch → `fetch --prune` first; origin copy gone → recreate per
 
 ## Read Task → Bug Auto-Fix
 
-"đọc/xem task <ticket>" (or Linear link) → fresh `get_issue` (desc + comments + attachments) → summarize. Bug (Bug type/label, or desc = broken behavior) → AUTO, no ask (counts as user-asked branch: touch branch marker), Existing Work Check first (fix already on a branch/MR → show + ASK):
+"đọc/xem task <ticket>" (or link) → fresh fetch (desc + comments + attachments) → summarize: `DP-XXXX`/Linear link → `get_issue`; `CU-<id>`/bare ClickUp id/`app.clickup.com/t/<id>` → `clickup_get_task` + `clickup_get_task_comments`, then wait (no auto-fix); unsure which → ASK. DP bug (Bug type/label, or desc = broken behavior) → AUTO, no ask (counts as user-asked branch: touch branch marker), Existing Work Check first (fix already on a branch/MR → show + ASK):
 - Urgent prod (user says "hotfix", or issue explicitly says prod/live/customer broken, or priority Urgent) → skill `hotfix-flow` (`hotfix/dp-xxxx-<short-kebab>`). Code in `origin/release` alone ≠ hotfix.
 - Else → `fix/dp-xxxx-<short-kebab>` per Branch Base, same repro → fix → re-verify loop as `hotfix-flow`; no commit until asked.
 Not a bug (feature/task/question) → summarize only, wait.
