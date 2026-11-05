@@ -126,7 +126,9 @@ function runAlert(title, text, accessory, noReturnDefault, labels, onAlert) {
   if (img && !img.isNil()) alert.setIcon(img);
   else if (fm.fileExistsAtPath($('/Applications/Claude.app'))) alert.setIcon($.NSWorkspace.sharedWorkspace.iconForFile($('/Applications/Claude.app')));
   alert.setMessageText($(title));
-  alert.setInformativeText($(text));
+  // DIALOG_CONTEXT (ask-dialog.sh: folder + branch) sits right under the title, above the question text.
+  var ctx = ObjC.unwrap(env.objectForKey('DIALOG_CONTEXT')) || '';
+  alert.setInformativeText($(ctx && text ? ctx + '\n\n' + text : ctx || text));
   (labels || ['Answer in chat']).forEach(function (l) { alert.addButtonWithTitle($(l)); });
   if (noReturnDefault) alert.buttons.objectAtIndex(0).setKeyEquivalent($(''));
   if (accessory) alert.setAccessoryView(accessory);

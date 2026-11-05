@@ -13,6 +13,13 @@ COUNT=$(jq -r '.questions | length' <<< "$TOOL_IN") || exit 0
 case "$COUNT" in '' | 0 | *[!0-9]*) exit 0 ;; esac
 # Free-text "Other" field in every dialog (nsalert.js): typed text becomes the answer, like the chat UI's Other.
 export DIALOG_FREE_TEXT=1
+# Line under the dialog title (nsalert.js): session folder + git branch, so the user sees which chat is asking.
+CWD=$(jq -r '.cwd // empty' <<< "$IN")
+if [ -n "$CWD" ]; then
+  case "$CWD" in "$HOME"*) SHOWN_DIR="~${CWD#"$HOME"}" ;; *) SHOWN_DIR=$CWD ;; esac
+  BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
+  export DIALOG_CONTEXT="📁 $SHOWN_DIR${BRANCH:+  ·  🌿 $BRANCH}"
+fi
 
 # PRESET = one answer line per question when answers are known up front: DRY seam, or ONE tabbed dialog for 2+ questions.
 PRESET=$(printf '%s' "${ASK_DIALOG_DRY:-}" | tr '|' '\n')
