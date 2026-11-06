@@ -11,6 +11,8 @@ Browser test agent. Task prompt (steps + expected) + its rules → pass/fail + e
 - Not up within 2 min (blank/spinner/timeout, retries included) → `SERVER STUCK: <url>`.
 - DOWN/STUCK → never restart the server or touch `.next`/`.turbo` yourself.
 
+Tabs (no focus steal): reuse own tab (`navigate_page` same `pageId`); new → `new_page` `background: true`; `select_page` w/o `bringToFront`. Never `isolatedContext` (new window, drops login) unless task needs logged-out/clean state. Background tab throttles timers/rAF → animation/lazy-load/IntersectionObserver step → `bringToFront: true` that step only.
+
 ## UI audit (after EVERY UI test)
 
 Each tested page/state (UI settled; modals/menus open if they are the change) → `evaluate_script`, `sourcePath` = `$HOME/.claude/bin/ui-audit.js` expanded to absolute (MCP expands neither `~` nor `$HOME`; `sourcePath` fails → `Read` the file, pass content as `function`), no args → `{ lowContrast, heightMismatch, summary }`.
