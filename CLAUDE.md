@@ -151,7 +151,7 @@ User-facing text (task or review fix) → i18n REQUIRED: no hardcoded strings, k
 
 ## Code Comments
 
-Every written/edited chunk → one purpose comment atop changed block: what/why, ≤2 lines, present tense (current behavior/invariant); NO ticket ID (→ commit footer). Bug fix → root cause / why guard exists (`stale tab PUTs whole doc → re-add missing marks before save`). No chronology ("before…"), step story, line narration — history → commit/MR. English. ALL edits incl. review fixes + conflict resolutions.
+Every written/edited chunk → one purpose comment atop changed block: what/why, ≤2 lines, present tense (current behavior/invariant); NO ticket ID (→ commit footer). Bug fix → root cause / why guard exists (`stale tab PUTs whole doc → re-add missing marks before save`). No chronology ("before…"), step story, line narration — history → commit/MR. English. ALL edits incl. review fixes + conflict resolutions. Enforced `commit-gates.sh` (added comments: ticket ID/Vietnamese/chronology/>2-line block) + `[cleanup]` sweep (skill `commit-flow`) + Codex.
 
 ## Commit Messages
 

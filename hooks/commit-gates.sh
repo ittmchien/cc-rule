@@ -22,6 +22,7 @@ CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 REVIEWED="/tmp/claude-reviewed-$SID"
 DOCSYNC="/tmp/claude-docsync-$SID"
 DEBUGOK="/tmp/claude-debug-ok-$SID"
+COMMENTOK="/tmp/claude-comment-ok-$SID"
 
 # Every gate is evaluated, unmet ones collect here → ONE deny lists them all (one retry, not one per gate).
 # GATES = numbered instructions; TOUCH = markers to touch once their item is done (optional ones named inline).
@@ -59,15 +60,49 @@ if [ "$MERGING" -eq 0 ]; then
     /^\+\+\+ /{f=substr($0,5); sub(/^b\//,"",f); code=(f ~ ENVIRON["RE"]); next}
     /^@@/{split($3,a,","); ln=substr(a[1],2)+0; next}
     /^\+/{if (code && ($0 ~ /console\.log\(/ || $0 ~ /^\+[[:space:]]*debugger;?[[:space:]]*$/)) print f ":" ln ": " substr($0,2,60); ln++}' | head -5)
-  # one-shot debug-ok, TTL (hook-lib marker_fresh); consumed (trap) only if the hook ends up allowing
+  # one-shot debug-ok / comment-ok, TTL (hook-lib marker_fresh); consumed (trap) only if the hook ends up allowing
+  CONSUME=""
   if [ -n "$DEBUG_HITS" ]; then
     if marker_fresh "$DEBUGOK"; then
-      trap 'rm -f "$DEBUGOK"' EXIT
+      CONSUME="$CONSUME $DEBUGOK"
     else
       gate "Debug leftovers (CLAUDE.md Code Quality: no console.log/debugger in commits) — remove them. Intentional (CLI output etc.) → optional marker $DEBUGOK (covers one commit). Found:
 $DEBUG_HITS"
     fi
   fi
+  # Code Comments gate on ADDED lines: ticket ID / non-English / chronology / >2-line block (lint directives skipped).
+  # ponytail: line heuristic, `//` inside a string can false-positive → marker; missing comments → [cleanup] sweep.
+  COMMENT_HITS=$(git -C "$REPO_ROOT" diff --cached -U0 --no-color 2>/dev/null | RE="$CODE_FILE_RE" perl -CS -Mutf8 -ne '
+    sub flush { print "$rf:$rs [block of $rc comment lines, max 2]\n" if $rc > 2; $rc = 0 }
+    END { flush() }
+    if (/^\+\+\+ (?:b\/)?(.*)/) { flush(); $f = $1; $code = $f =~ /$ENV{RE}/; next }
+    if (/^@@ -\S+ \+(\d+)/) { flush(); $ln = $1; next }
+    next unless /^\+/;
+    my $s = substr($_, 1); my $n = $ln++;
+    next unless $code;
+    my ($c) = $s =~ m{^\s*(?://|/\*|\*|\{/\*|#\s|--\s)(.*)};
+    if (defined $c) {
+      (my $t = $c) =~ s{\*/\s*\}?\s*$}{}; $t =~ s{^[\s*/]+}{};
+      if ($t =~ /\S/ && $t !~ /^(?:eslint|prettier-ignore|\@ts-|istanbul|biome-ignore|webpack|noqa|type:)/) {
+        unless ($rc) { $rf = $f; $rs = $n } $rc++;
+      }
+    } else { flush(); ($c) = $s =~ m{\s//\s(.*)} }
+    next unless defined $c;
+    my @why;
+    push @why, "ticket ID" if $c =~ /\b(?:DP|CU)-[0-9a-z]+\b/i;
+    push @why, "not English" if $c =~ /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i;
+    push @why, "chronology" if $c =~ /\b(?:previously|no longer|originally|formerly|was (?:changed|replaced|removed)|changed from|instead of the old|old (?:logic|code|behavior|approach)|now (?:we|it))\b/i;
+    print "$f:$n [", join(", ", @why), "] ", substr($c, 0, 70), "\n" if @why;
+  ' | head -8)
+  if [ -n "$COMMENT_HITS" ]; then
+    if marker_fresh "$COMMENTOK"; then
+      CONSUME="$CONSUME $COMMENTOK"
+    else
+      gate "Comments break CLAUDE.md Code Comments — rewrite them. False positive (e.g. \`//\` inside a string) → optional marker $COMMENTOK (covers one commit). Found:
+$COMMENT_HITS"
+    fi
+  fi
+  [ -n "$CONSUME" ] && trap "rm -f$CONSUME" EXIT
 fi
 
 # Merge commit decided by the merge itself, not turn-wide edit state: no code path differs from both

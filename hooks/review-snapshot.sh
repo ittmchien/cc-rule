@@ -52,10 +52,10 @@ if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && ! is_merging "$REPO_ROOT" 
   if ! marker_fresh "$CLEANUP_SKIP"; then # skip = one-shot user waiver, TTL (hook-lib); done lives until commit
     # Token cost: small diff is already in main context — cleanup inline, an agent would re-read it.
     if [ "$(pending_code_lines "$REPO_ROOT")" -le "$CLEANUP_INLINE_MAX_LINES" ]; then
-      pretool_decision deny "Commit flow: small diff (≤$CLEANUP_INLINE_MAX_LINES code lines) → cleanup pass inline, no agent: remove leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff (behavior kept), then \`touch $CLEANUP_DONE\` (own Bash call), retry."
+      pretool_decision deny "Commit flow: small diff (≤$CLEANUP_INLINE_MAX_LINES code lines) → cleanup pass inline, no agent: remove leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff + fix comments per CLAUDE.md Code Comments (behavior kept), then \`touch $CLEANUP_DONE\` (own Bash call), retry."
       exit 0
     fi
-    pretool_decision deny "Commit flow: run the cleanup pass first: spawn Agent description \`[cleanup] <summary>\` (hook sets the model: opus if >300 code lines or a critical path, else sonnet; removes leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff, reports file:line), wait for it, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
+    pretool_decision deny "Commit flow: run the cleanup pass first: spawn Agent description \`[cleanup] <summary>\` (hook sets the model: opus if >300 code lines or a critical path, else sonnet; removes leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff + fix comments per CLAUDE.md Code Comments, reports file:line), wait for it, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
     exit 0
   fi
   rm -f "$CLEANUP_SKIP"; touch "$CLEANUP_DONE" # skip = waived for this commit, re-reviews pass
