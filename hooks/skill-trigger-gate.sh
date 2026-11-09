@@ -64,7 +64,10 @@ if [ "$MODE" = stop ]; then
 fi
 
 if [ "$MODE" = prompt ]; then
-  rm -f "$STATE" "$SKIP" "$(commit_turn_flag "$SID")" # a new prompt starts a fresh turn
+  rm -f "$STATE" "$SKIP" # a new prompt starts a fresh turn
+  # Commit-flow flag outlives the prompt (the flow may have paused to ask) unless its commit already landed.
+  FLAG=$(commit_turn_flag "$SID")
+  [ -e "$FLAG.landed" ] && rm -f "$FLAG" "$FLAG.landed"
   DUE=$(due_skills "$PROMPT")
   [ -n "$DUE" ] || exit 0
   mkdir -p "$(dirname "$STATE")" && printf '%s\n' "$DUE" > "$STATE"
@@ -76,11 +79,12 @@ fi
 
 # gate
 is_subagent "$IN" && exit 0
-# Commit-type skill loading (prompt-triggered or rule-invoked) opens the commit/push flow for this turn —
-# heavy-queue-guard lets typecheck/test suites run only then. Kept till the next user prompt (a Stop-hook
-# block continues the same turn).
+# Commit-type skill loading (prompt-triggered or rule-invoked) opens the commit/push flow — heavy-queue-guard
+# lets typecheck/test suites run only then. Fresh flag (new flow, landed mark reset) kept across user prompts
+# until a commit lands + the next prompt arrives, or COMMIT_TURN_TTL_SECS passes (hook-lib commit_turn_active).
 if [ "$TOOL" = Skill ] && [[ "$(jq -r '.tool_input.skill // empty' <<< "$IN" | sed 's/.*://')" =~ ^($COMMIT_FLOW_SKILLS)$ ]]; then
-  mkdir -p "$(dirname "$(commit_turn_flag "$SID")")" && touch "$(commit_turn_flag "$SID")"
+  FLAG=$(commit_turn_flag "$SID")
+  mkdir -p "$(dirname "$FLAG")" && touch "$FLAG" && rm -f "$FLAG.landed"
 fi
 [ -s "$STATE" ] || exit 0
 case "$TOOL" in ToolSearch|AskUserQuestion) exit 0 ;; esac

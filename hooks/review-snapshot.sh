@@ -3,7 +3,8 @@
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
 # post-review-change check. Cleanup gate: main-loop `[cleanup]` spawn records done; review start with pending
 # code and no done marker → deny (one-shot skip marker waives it); small diff → deny asks inline cleanup + done touch.
-# ponytail: /review/i on agent type/description — a non-review "…review…" agent also moves it.
+# ponytail: Agent = /review/i on type/description during a commit-flow turn, minus /plan|spec|doc/i — a
+# non-commit "…review…" agent spawned in that turn still moves it.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"
@@ -30,8 +31,12 @@ case "$TOOL" in
       [ -n "$SID" ] && ! is_subagent "$IN" && touch "$(cleanup_marker done "$SID")"
       exit 0
     fi
+    # Commit review only: commit-flow flag active (skill-trigger-gate, hook-lib TTL) and not a plan/spec/doc review —
+    # plan reviews and file reviews outside a commit must not burn rounds or move the snapshot.
     AGENT_TEXT=$(printf '%s' "$IN" | jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"')
-    printf '%s' "$AGENT_TEXT" | grep -qi review || exit 0 ;;
+    printf '%s' "$AGENT_TEXT" | grep -qi review || exit 0
+    printf '%s' "$AGENT_TEXT" | grep -qiE '(^|[^[:alpha:]])(plan|specs?|docs?)([^[:alpha:]]|$)' && exit 0
+    [ -n "$SID" ] && commit_turn_active "$SID" || exit 0 ;;
   *) exit 0 ;;
 esac
 [ -z "$SID" ] && exit 0
@@ -41,8 +46,9 @@ CMD="$BCMD" # gate-lib resolves `cd <repo> && codex-review.sh …` to that repo
 . "$(dirname "$0")/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 # Cleanup gate: review needs the cleanup leftover pass first (marker lives until the commit, so re-reviews pass).
+# Merge in progress → no cleanup: conflict resolutions are not new code to sweep.
 CLEANUP_DONE=$(cleanup_marker done "$SID"); CLEANUP_SKIP=$(cleanup_marker skip "$SID")
-if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && [ -n "$(pending_code_files "$REPO_ROOT")" ]; then
+if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && ! is_merging "$REPO_ROOT" && [ -n "$(pending_code_files "$REPO_ROOT")" ]; then
   if ! marker_fresh "$CLEANUP_SKIP"; then # skip = one-shot user waiver, TTL (hook-lib); done lives until commit
     # Token cost: small diff is already in main context — cleanup inline, an agent would re-read it.
     if [ "$(pending_code_lines "$REPO_ROOT")" -le "$CLEANUP_INLINE_MAX_LINES" ]; then

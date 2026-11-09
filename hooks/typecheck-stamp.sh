@@ -1,7 +1,7 @@
 #!/bin/bash
 # Typecheck stamp (CLAUDE.md Heavy Run Queue): state of the last PASSED full
 # `yarn typecheck` → husky shim skips it on an unchanged tree, wrapper skips queue.
-#   fresh            print fingerprint; exit 0 if it matches the stamp
+#   fresh            print fingerprint; exit 0 if it matches the stamp (or differs only in .md/.mdx)
 #   save <fp>        record <fp> as passed (+ $CLAUDE_TC_RUN token)
 #   restamp <token>  after commit: shim saved under <token> and only HEAD's files
 #                    changed since (lint-staged fixes) → stamp current tree
@@ -29,7 +29,13 @@ case "${1:-}" in
   fresh)
     fp=$(fingerprint) || exit 1
     echo "$fp"
-    [ "$fp" = "$(cat "$STAMP" 2>/dev/null)" ]
+    old=$(cat "$STAMP" 2>/dev/null)
+    [ "$fp" = "$old" ] && exit 0
+    # Same deps + only Markdown changed since the stamp (docs-sync edit after the checks) → still fresh.
+    # Allowlist, not CODE_FILE_RE: json/yaml/config/lockfiles can affect tsc → any of them invalidates.
+    [ -n "$old" ] && [ "${old#*:}" = "${fp#*:}" ] || exit 1
+    changed=$(git diff-tree -r --name-only "${old%%:*}" "${fp%%:*}" 2>/dev/null) || exit 1
+    ! printf '%s\n' "$changed" | grep -qvE '\.(md|mdx)$'
     exit
     ;;
   save)

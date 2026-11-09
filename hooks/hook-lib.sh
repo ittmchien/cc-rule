@@ -84,6 +84,19 @@ review_round_file() {
   printf '%s/claude-review-round-%s' "${REVIEW_ROUND_DIR:-/tmp}" "$1"
 }
 
+# DRY: one landed commit ends its review for session $1 — reviewed/docs-sync/snapshot/round, rule-trim approval
+# and cleanup markers go. Called by review-mark-clear.sh (foreground commit) and typecheck-queue.sh (queued commit).
+# Commit-flow flag: marked landed, not removed — the same turn may still run its batch typecheck after a
+# HUSKY=0 commit; skill-trigger-gate drops a landed flag on the next user prompt.
+clear_commit_markers() {
+  [ -n "$1" ] || return 0
+  rm -f "/tmp/claude-reviewed-$1" "/tmp/claude-docsync-$1" "/tmp/claude-review-snap-$1" \
+    "/tmp/claude-rereview-ok-$1" "$(review_round_file "$1")" "$(rule_trim_marker "$1")" \
+    "$(cleanup_marker done "$1")" "$(cleanup_marker skip "$1")"
+  [ -e "$(commit_turn_flag "$1")" ] && touch "$(commit_turn_flag "$1").landed"
+  return 0
+}
+
 # Worktree tree hash (tracked + untracked, gitignore respected) of repo $1 (toplevel), git dir $2. Throwaway
 # index copy (keeps stat cache → only changed files rehashed); the real index is never touched.
 # cp -p: keep index mtime so git's racy check rehashes same-second same-size edits (else stale tree).
@@ -270,6 +283,17 @@ usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-lim
 root_key() { printf '%s' "$1" | shasum | cut -c1-16; }
 next_kill_mark() { printf '%s/next-killed/%s' "${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}" "$(root_key "$1")"; }
 
+# DRY: per-repo turn lock for repo root $1 — repo-lock-guard acquires, repo-lock-clear releases at Stop.
+REPO_LOCK_DIR=${REPO_LOCK_DIR:-$HOME/.claude/hooks/state/repo-lock}
+repo_lock_file() { printf '%s/%s' "$REPO_LOCK_DIR" "$(root_key "$1")"; }
+# Lock file $1 held past turn end: typecheck-queue.sh writes "$1.hold" = "<pid> <sid>" while a queued commit
+# waits/runs. Live = pid alive and still the wrapper (pid reuse / crashed wrapper → not held).
+repo_hold_live() {
+  local pid
+  [ -f "$1.hold" ] && read -r pid _ < "$1.hold" && [ -n "$pid" ] &&
+    ps -o command= -p "$pid" 2>/dev/null | grep -q 'typecheck-queue\.sh'
+}
+
 # Next server on code edit — mode file (`/next-mode`, next-edit-mode.sh): absent/`kill` = kill (default,
 # start again later; frees RAM), `pause` = next-server-gate SIGSTOPs the process tree, records pids per repo
 # root; next-resume.sh SIGCONTs them (turn end, browser test, server start, session start) → one reload.
@@ -286,11 +310,22 @@ next_resume() {
   done
 }
 
-# DRY: "commit/push flow running this turn" flag for session $1 — skill-trigger-gate sets it when a
-# commit-type skill loads, clears it on the next user prompt; heavy-queue-guard only lets typecheck /
-# test suites run while it exists (user rule 2026-10-20: no self-started checks outside commit/push).
+# DRY: "commit/push flow in progress" flag for session $1 — skill-trigger-gate sets it when a commit-type
+# skill loads; heavy-queue-guard only lets typecheck / test suites run while it is active (user rule
+# 2026-10-20: no self-started checks outside commit/push). It survives user prompts (flow paused on a
+# question) until a commit lands (clear_commit_markers marks it, the next prompt drops it) or it ages out.
 COMMIT_FLOW_SKILLS='commit-flow|merge-branch|deploy-prod|sync-release|hotfix-flow|mr-prep'
 commit_turn_flag() { printf '%s/commit-turn-%s' "${SKILL_TRIGGER_STATE_DIR:-$HOME/.claude/hooks/state/skill-trigger}" "$1"; }
+# Active = flag younger than COMMIT_TURN_TTL_SECS (4h): an abandoned flow must not leave checks open for good.
+COMMIT_TURN_TTL_SECS=${COMMIT_TURN_TTL_SECS:-14400}
+commit_turn_active() { marker_fresh "$(commit_turn_flag "$1")" "$COMMIT_TURN_TTL_SECS"; }
+
+# Typecheck stamp fresh for repo root $1 (typecheck-stamp.sh) → husky's yarn shim skips the typecheck,
+# a commit there runs lint-staged only (no queue, no Next kill). No stamp file → false without hashing the tree.
+typecheck_fresh() {
+  [ -n "$1" ] && [ -f "$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)/claude-typecheck-ok" ] &&
+    (cd "$1" 2>/dev/null && "$(dirname "${BASH_SOURCE[0]}")/typecheck-stamp.sh" fresh >/dev/null 2>&1)
+}
 usage_windows() {
   jq -r --argjson now "$(date +%s)" --argjson min "$2" '
     [["5h", .five_hour], ["7d", .seven_day]][]

@@ -9,10 +9,10 @@ description: Merge Branch into Current Branch (pull current, merge origin/<branc
 2. `git pull` current first, then `git fetch origin <branch>`, `git merge origin/<branch>`.
 3. Direction ALWAYS `<branch>` → current. NEVER merge/push current into `<branch>`.
 4. Current branch protected (`dev|main|master|uat|staging|release`, any `/_-` segment) → skip; `git-rules-guard.sh` denies anyway. Exception `dev`: CLAUDE.md Branch Base & Sync (`dev-ok`). Sync trigger → skill `sync-release`.
-5. Clean merge → push, report. Merge brought `yarn.lock`/`package.json` changes → `~/.claude/hooks/deps-install.sh` (queue; stamps deps, later commits skip install) before next typecheck/commit (review runs in parallel, skill `commit-flow`).
+5. Clean merge → push, report. Merge brought `yarn.lock`/`package.json` changes → `~/.claude/hooks/deps-install.sh` (queue; stamps deps, later commits skip install) before next typecheck/commit (review runs in parallel, skill `commit-flow`). Clean merge on `*-test` (push only) → NO install (checkout back reinstalls anyway).
 6. Conflicts: READ both sides, pick more correct logic or combine — never blind-"ours".
    - Touches logic user just added → STOP, show both sides + recommendation, wait.
    - Critical (auth/security/permissions, payment, API contracts/schemas, DB migrations, env/deploy config, deleting someone's logic, semantic conflicts) → STOP, ask.
    - Else (format/imports, lockfiles, version bumps, i18n, comments, harmless overlaps) → resolve, commit, push.
-   - Kept-ours resolutions enter review scope; commit gate enforces review before merge commit.
+   - Review before merge commit = logic-conflict resolutions only; Else-class only → markers, no review (skill `commit-flow` Scope).
    - Merge changes `yarn.lock`/`package.json` → install + conflict commit in ONE queue slot. Enforced `heavy-queue-guard.sh`.

@@ -8,16 +8,15 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # commit` / wrapped commits clear, `git log --grep commit` no longer does
 . "$(dirname "$0")/hook-lib.sh"
 is_git_commit "$CMD" || exit 0
-# failed commit (e.g. pre-commit hook reject) keeps the review valid — don't
-# clear. exit_code absent on older CC versions -> falls through to clear.
-EC=$(printf '%s' "$IN" | jq -r '.tool_response.exit_code // empty')
-[ -n "$EC" ] && [ "$EC" != "0" ] && exit 0
-SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
-[ -z "$SID" ] && exit 0
-rm -f "/tmp/claude-reviewed-$SID" "/tmp/claude-docsync-$SID" \
-  "/tmp/claude-review-snap-$SID" "/tmp/claude-rereview-ok-$SID" "$(review_round_file "$SID")"
-# rule-trim-gate.sh: one trim approval = one commit
-rm -f "$(rule_trim_marker "$SID")"
-# cleanup pass: one cleanup = one commit
-rm -f "$(cleanup_marker done "$SID")" "$(cleanup_marker skip "$SID")"
+# Bash results carry no exit code: a failed run arrives as an error string, success as an object
+# (stdout/stderr/…) → failed commit (pre-commit/commitlint reject) keeps the review valid.
+# compat: an explicit non-zero exit_code is still honored.
+printf '%s' "$IN" | jq -e '.tool_response | type == "object" and ((.exit_code // 0) | tostring) == "0"' >/dev/null || exit 0
+# Queued commit runs in the background: this hook fires at launch, before the result → the queue wrapper
+# clears on success (CLAUDE_CODE_SESSION_ID). Without that env var the wrapper can't → clear at launch.
+if printf '%s' "$IN" | jq -e '.tool_response.backgroundTaskId // empty' >/dev/null \
+   && [[ "$CMD" == *typecheck-queue.sh* ]] && [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
+  exit 0
+fi
+clear_commit_markers "$(printf '%s' "$IN" | jq -r '.session_id // empty')"
 exit 0

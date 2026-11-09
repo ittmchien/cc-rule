@@ -15,6 +15,18 @@ STAMP="$HOME/.claude/hooks/typecheck-stamp.sh"
 export CLAUDE_TC_RUN="$$.$RANDOM"
 IS_COMMIT=""
 is_git_commit "$*" && IS_COMMIT=1
+# Queued commit holds its repo lock past turn end (hook-lib repo_hold_live): another chat switching branches
+# while it waits would carry the staged index onto the wrong branch. Same repo resolution as repo-lock-guard.
+HOLD=""
+if [ -n "$IS_COMMIT" ]; then
+  CMD="$*"; CWD="$PWD"
+  . "$HOME/.claude/hooks/gate-lib.sh"
+  if [ "$IN_SCOPE" -eq 1 ] && mkdir -p "$REPO_LOCK_DIR"; then
+    HOLD="$(repo_lock_file "$REPO_ROOT").hold"
+    echo "$$ ${CLAUDE_CODE_SESSION_ID:-}" > "$HOLD"
+    trap 'rm -f "$HOLD"' EXIT
+  fi
+fi
 # single arg = whole shell command (compound `git add … && git commit …`);
 # multi arg = plain argv
 run_cmd() {
@@ -22,6 +34,9 @@ run_cmd() {
   if [ $# -eq 1 ]; then bash -c "$1"; else "$@"; fi
   rc=$?
   [ -n "$IS_COMMIT" ] && [ $rc -eq 0 ] && "$STAMP" restamp "$CLAUDE_TC_RUN"
+  # Queued commit = background task: review-mark-clear.sh fires at launch and leaves the markers → clear
+  # them here, only once the commit really succeeded (failed husky/commitlint keeps the review).
+  [ -n "$IS_COMMIT" ] && [ $rc -eq 0 ] && clear_commit_markers "${CLAUDE_CODE_SESSION_ID:-}"
   return $rc
 }
 # ponytail: stamp is checked in the wrapper's cwd repo → a `cd`/`git -C` commit
@@ -48,7 +63,7 @@ trap 'exit 143' INT TERM
 if is_priority_app "$PWD"; then
   PRIO="$LOCK.prio-$$"
   touch "$PRIO"
-  trap 'rm -f "$PRIO"' EXIT
+  trap 'rm -f "$PRIO" "$HOLD"' EXIT # hold kept until the wrapper exits
 fi
 prio_waiting() {
   local f
@@ -83,7 +98,7 @@ while { [ -z "$PRIO" ] && prio_waiting; } || ! mkdir "$LOCK" 2>/dev/null; do
 done
 echo $$ > "$LOCK/pid"
 [ -n "$PRIO" ] && rm -f "$PRIO"
-trap 'rm -rf "$LOCK"' EXIT
+trap 'rm -rf "$LOCK"; rm -f "$HOLD"' EXIT # queue lock + commit hold released together
 
 # Lock only serializes wrapper users (Claude sessions). A heavy run started
 # outside (user's own terminal, or a Claude command that slipped the gate)

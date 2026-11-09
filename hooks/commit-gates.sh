@@ -1,9 +1,10 @@
 #!/bin/bash
 # PreToolUse hook (Bash): commit gates in one pass — debug-leftover scan, code
 # review, then docs sync (review + docs merged from review-gate-commit.sh +
-# docs-sync-gate.sh: same trigger, same scoping, one git-status run). Each gate denies once with
-# instructions; the main loop touches the named marker and retries. Markers
-# are cleared per successful commit by review-mark-clear.sh.
+# docs-sync-gate.sh: same trigger, same scoping, one git-status run). All gates are evaluated and the
+# unmet ones arrive in ONE deny with one combined touch line; the main loop handles all, retries once. Markers
+# are cleared per successful commit by clear_commit_markers (hook-lib): review-mark-clear.sh for
+# foreground commits, typecheck-queue.sh once a queued (background) commit succeeds.
 # `git push` is NOT gated: push publishes commits (each already gated at
 # commit time), not the working tree — gating it only re-flagged leftover
 # foreign files the Task Hygiene rule says to leave alone.
@@ -22,11 +23,25 @@ REVIEWED="/tmp/claude-reviewed-$SID"
 DOCSYNC="/tmp/claude-docsync-$SID"
 DEBUGOK="/tmp/claude-debug-ok-$SID"
 
+# Every gate is evaluated, unmet ones collect here → ONE deny lists them all (one retry, not one per gate).
+# GATES = numbered instructions; TOUCH = markers to touch once their item is done (optional ones named inline).
+GATES=""; GATE_N=0; TOUCH=""
+gate() { GATE_N=$((GATE_N + 1)); GATES="$GATES
+$GATE_N. $1"; [ -z "${2:-}" ] || TOUCH="$TOUCH $2"; }
 # DRY: JSON shape lives in hook-lib pretool_decision
 deny() {
   trap - EXIT # denied commit keeps the debug-ok marker for the retry
   pretool_decision deny "$1"
   exit 0
+}
+# End of hook: no unmet gate → allow (consumes debug-ok via trap); else the combined deny.
+finish() {
+  [ "$GATE_N" -eq 0 ] && exit 0
+  local then="then retry the commit (optional markers above: own Bash call, only when they apply)."
+  [ -n "$TOUCH" ] && then="then ONE own Bash call: \`touch$TOUCH\` (append the optional markers above that apply) and retry the commit."
+  # Merge commit: only logic-conflict resolutions need review (skill commit-flow Scope).
+  [ "$MERGING" -eq 1 ] && then="$then Merge commit: review ONLY logic-conflict resolutions (focus = those files); trivial-only resolutions (imports/format/lockfile/version/i18n/comments) → no review/cleanup, just the touch + one-line reason in chat."
+  deny "Commit gates: $GATE_N unmet — handle ALL in one pass, $then$GATES"
 }
 
 # Target-dir resolution + ~/company scoping shared across all git gates
@@ -44,20 +59,21 @@ if [ "$MERGING" -eq 0 ]; then
     /^\+\+\+ /{f=substr($0,5); sub(/^b\//,"",f); code=(f ~ ENVIRON["RE"]); next}
     /^@@/{split($3,a,","); ln=substr(a[1],2)+0; next}
     /^\+/{if (code && ($0 ~ /console\.log\(/ || $0 ~ /^\+[[:space:]]*debugger;?[[:space:]]*$/)) print f ":" ln ": " substr($0,2,60); ln++}' | head -5)
+  # one-shot debug-ok, TTL (hook-lib marker_fresh); consumed (trap) only if the hook ends up allowing
   if [ -n "$DEBUG_HITS" ]; then
-    # one-shot debug-ok, TTL (hook-lib marker_fresh)
-    marker_fresh "$DEBUGOK" || deny "CLAUDE.md Code Quality: no debug leftovers (console.log/debugger) in commits — remove them. Intentional (CLI output etc.) → \`touch $DEBUGOK\`, retry (covers one commit). Found:
+    if marker_fresh "$DEBUGOK"; then
+      trap 'rm -f "$DEBUGOK"' EXIT
+    else
+      gate "Debug leftovers (CLAUDE.md Code Quality: no console.log/debugger in commits) — remove them. Intentional (CLI output etc.) → optional marker $DEBUGOK (covers one commit). Found:
 $DEBUG_HITS"
-    # marker consumed only if this hook ends up allowing the commit
-    trap 'rm -f "$DEBUGOK"' EXIT
+    fi
   fi
 fi
 
-# Merge commit with nothing of my own in it (no Edit/Write this turn → no
-# kept-ours resolution to review): the diff is purely incoming → skip both
-# gates. Conflict resolutions I typed set the dirty marker and stay gated.
+# Merge commit decided by the merge itself, not turn-wide edit state: no code path differs from both
+# parents (gate-lib pending_code_files) → purely incoming / ours-theirs picks → skip review + docs gates.
 SKIP_MERGE=0
-[ "$MERGING" -eq 1 ] && [ ! -f "/tmp/claude-edit-dirty-$SID" ] && SKIP_MERGE=1
+[ "$MERGING" -eq 1 ] && [ -z "$(pending_code_files "$REPO_ROOT")" ] && SKIP_MERGE=1
 
 # Post-review change gate: review-snapshot.sh hashed the pending code diff
 # when the review started; code changed since → post-review fixes that the
@@ -74,23 +90,26 @@ REVIEW_HOW="Codex: \`~/.claude/hooks/codex-review.sh review --wait --scope worki
 if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && ! marker_fresh "$REREVIEWOK"; then
   IFS=$'\t' read -r SNAP_ROOT SNAP_HASH < "$SNAP"
   if [ "$SNAP_ROOT" = "$REPO_ROOT" ] && [ "$(pending_code_hash "$REPO_ROOT")" != "$SNAP_HASH" ]; then
-    deny "Code changed after the last review (post-review fixes). Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-review now (new snapshot): $REVIEW_HOW; Claude agent again only if the fix is risky; fix, retry; non-risky (mechanical/rename/comment/format/test-only/i18n text) → \`touch $REREVIEWOK\` (own Bash call) and retry, stating in one line why it's non-risky."
+    gate "Code changed after the last review (post-review fixes) — needs work first. Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-review now (new snapshot): $REVIEW_HOW; Claude agent again only if the fix is risky; fix. Non-risky (mechanical/rename/comment/format/test-only/i18n text) → optional marker $REREVIEWOK, stating in one line why it's non-risky."
   fi
 fi
 
-[ -f "$REVIEWED" ] && [ -f "$DOCSYNC" ] && exit 0
-[ "$SKIP_MERGE" -eq 1 ] && exit 0
-
-STATUS=$(cd "$REPO_ROOT" 2>/dev/null && git status --porcelain 2>/dev/null)
-CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
-[ "${CODE_CHANGES:-0}" -eq 0 ] && exit 0
+# Review + docs gates: only when the markers are missing, not a pure-incoming merge, and code is pending.
+STATUS=""; CODE_CHANGES=0
+if [ "$SKIP_MERGE" -eq 0 ] && { [ ! -f "$REVIEWED" ] || [ ! -f "$DOCSYNC" ]; }; then
+  STATUS=$(cd "$REPO_ROOT" 2>/dev/null && git status --porcelain 2>/dev/null)
+  CODE_CHANGES=$(printf '%s' "$STATUS" | grep -cE "$CODE_FILE_RE" || true)
+fi
+[ "${CODE_CHANGES:-0}" -eq 0 ] && finish
 
 if [ ! -f "$REVIEWED" ]; then
-  deny "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) review the pending diff (staged + unstaged + untracked) now — $REVIEW_HOW; verify each finding vs code, Claude fixes — scope is the USER'S OWN changes only: skip hunks merely incoming from dev, and for merge-conflict commits review only the resolutions where our side was kept; skip entirely if the diff is trivial (typo/comment/format/config); (2) fix critical findings; style/nit → fix if worth it, else list + why; your fix risky/logic-changing → re-review automatically, else touch $REREVIEWOK yourself and continue (no ask); + sibling sweep (same pattern repo-wide, fix twins) + browser re-test UI fixes, old and new cases (Fix re-test rule); (3) run: touch $REVIEWED ; (4) retry the commit."
+  gate "Pending diff contains $CODE_CHANGES unreviewed code file(s). Per the Code Review Before Commit/Push rule in global CLAUDE.md: (1) review the pending diff (staged + unstaged + untracked) now — $REVIEW_HOW; verify each finding vs code, Claude fixes — scope is the USER'S OWN changes only: skip hunks merely incoming from dev (merge commit → Merge note at the top); skip entirely if the diff is trivial (typo/comment/format/config); (2) fix critical findings; style/nit → fix if worth it, else list + why; your fix risky/logic-changing → re-review automatically, else touch $REREVIEWOK yourself and continue (no ask); + sibling sweep (same pattern repo-wide, fix twins) + browser re-test UI fixes, old and new cases (Fix re-test rule); (3) then $REVIEWED goes in the touch." "$REVIEWED"
 fi
 
 # docs-sync: only fires when no doc change rides along with the code change
 # ponytail: doc detection = path heuristic (docs|specs dirs, .md files); widen if a project keeps docs elsewhere
 DOC_CHANGES=$(printf '%s' "$STATUS" | grep -ciE '(^|/)(docs?|specs?)/|\.(md|mdx)$' || true)
-[ "${DOC_CHANGES:-0}" -gt 0 ] && exit 0
-deny "Docs Sync gate (after review loop, before commit): pending diff has $CODE_CHANGES code file(s) and NO doc changes. Per the Docs Sync rule in global CLAUDE.md: if this change alters project logic, business rules, architecture, API contracts, or conventions -> update the relevant EXISTING doc (docs/, specs, standards) NOW, in this same commit; if it is a refactor/visual tweak/bug fix with unchanged documented behavior -> no doc update, state that in one line. Then run: touch $DOCSYNC ; and retry the commit."
+if [ ! -f "$DOCSYNC" ] && [ "${DOC_CHANGES:-0}" -eq 0 ]; then
+  gate "Docs Sync (decide after the review fixes, before commit): pending diff has $CODE_CHANGES code file(s) and NO doc changes. Per the Docs Sync rule in global CLAUDE.md: if this change alters project logic, business rules, architecture, API contracts, or conventions -> update the relevant EXISTING doc (docs/, specs, standards) NOW, in this same commit; if it is a refactor/visual tweak/bug fix with unchanged documented behavior -> no doc update, state that in one line. Then $DOCSYNC goes in the touch." "$DOCSYNC"
+fi
+finish

@@ -68,18 +68,31 @@ pending_code_hash() {
 
 # DRY: sorted unique pending CODE paths in repo $1 (tracked vs HEAD, staged,
 # untracked) — the one list behind pending_code_hash and pending_code_lines.
+# Merge in progress: diff vs HEAD lists every incoming file → keep only paths that also
+# differ from MERGE_HEAD (own resolutions/edits); theirs-only files equal MERGE_HEAD.
 pending_code_files() {
   ( cd "$1" 2>/dev/null || exit 0
-    { git diff HEAD --name-only -z; git diff --cached --name-only -z
-      git ls-files --others --exclude-standard -z; } 2>/dev/null |
-      tr '\0' '\n' | grep -E "$CODE_FILE_RE" | sort -u )
+    if is_merging .; then
+      { { git diff HEAD --name-only -z; git diff --cached --name-only -z; } | tr '\0' '\n' | sort -u
+        git diff MERGE_HEAD --name-only -z | tr '\0' '\n' | sort -u; } | sort | uniq -d
+    else
+      { git diff HEAD --name-only -z; git diff --cached --name-only -z; } | tr '\0' '\n'
+    fi
+    git ls-files --others --exclude-standard -z | tr '\0' '\n'
+  ) 2>/dev/null | grep -E "$CODE_FILE_RE" | sort -u
 }
 
 # Review-model gate: added+deleted lines over the pending code files of repo $1
 # (tracked vs HEAD via numstat, untracked counted whole; binary "-" counts 0).
+# Merge: only paths in BOTH parents' numstat (= pending_code_files), each at its smaller count
+# ≈ own resolution lines, not the incoming hunks.
+# ponytail: per-file min, not a true 3-way own-lines count; upgrade if the size gate misfires.
 pending_code_lines() {
   ( cd "$1" 2>/dev/null || { echo 0; exit 0; }
-    { git diff HEAD --numstat --no-renames 2>/dev/null | grep -E "$CODE_FILE_RE" | awk '{ print $1 + $2 }'
+    bases=HEAD; is_merging . && bases="HEAD MERGE_HEAD"
+    { for b in $bases; do git diff "$b" --numstat --no-renames 2>/dev/null | grep -E "$CODE_FILE_RE"; done |
+        awk -F'\t' -v need="$(wc -w <<< "$bases")" '{ n = $1 + $2; c[$3]++; if (!($3 in m) || n < m[$3]) m[$3] = n }
+          END { for (f in m) if (c[f] == need) print m[f] }'
       git ls-files --others --exclude-standard -z 2>/dev/null | tr '\0' '\n' | grep -E "$CODE_FILE_RE" |
         while IFS= read -r f; do wc -l < "$f"; done
     } | awk '{ n += $1 } END { print n + 0 }' )

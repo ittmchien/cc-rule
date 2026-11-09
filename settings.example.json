@@ -529,6 +529,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/mr-link.sh check",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },

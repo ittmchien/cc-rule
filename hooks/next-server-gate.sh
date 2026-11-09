@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse hook (Bash + Edit|Write|MultiEdit): Next-server gate (global CLAUDE.md). Branch switch
 # rewrites the tree, commit runs husky typecheck → a Next server in the SAME repo is killed in-hook,
-# no ask (consented 2026-07-16). A code edit would hot-reload into a long-running Turbopack that
+# no ask (consented 2026-07-16); commit on a fresh typecheck stamp (no husky typecheck) leaves it running. A code edit would hot-reload into a long-running Turbopack that
 # panics → killed too (default), or PAUSED (SIGSTOP, resumed by next-resume.sh) in `pause` mode
 # (`/next-mode`, hook-lib NEXT_EDIT_MODE_FILE).
 # Heavy run (typecheck/lint) in the same repo on switch/commit: never killed — deny once so the
@@ -59,6 +59,8 @@ case "$TOOL" in
       TRIGGER="commit"
     fi
     [ -n "$TRIGGER" ] && ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
+    # Stamped tree → husky skips typecheck, commit runs lint-staged only → server kept (hook-lib typecheck_fresh).
+    [ "$TRIGGER" = commit ] && typecheck_fresh "$ROOT" && exit 0
     ;;
 esac
 [ -n "$TRIGGER" ] && [ -n "$ROOT" ] || exit 0

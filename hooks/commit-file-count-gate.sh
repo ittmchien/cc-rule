@@ -20,9 +20,8 @@ decide() { pretool_decision "$1" "$2"; exit 0; }
 
 # A merge commit carries the whole incoming diff and cannot be split into
 # smaller commits, so the 50-file ceiling can never be met — skip it, the same
-# way commit-gates.sh skips a merge. Resolutions typed during the merge stay
-# covered by the review gate there, which does NOT skip once the edit-dirty
-# marker is set. DRY: hook-lib is_merging (worktree-safe MERGE_HEAD test).
+# way commit-gates.sh skips a merge. Own resolutions (files differing from both
+# parents) stay covered by the review gate there. DRY: hook-lib is_merging (worktree-safe MERGE_HEAD test).
 is_merging "$TARGET_DIR" && exit 0
 
 # Files this commit would carry: staged set, plus tracked modifications when

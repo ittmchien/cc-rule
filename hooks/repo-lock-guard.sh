@@ -21,9 +21,9 @@ CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 . "$HOME/.claude/hooks/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 
-LOCKDIR="$HOME/.claude/hooks/state/repo-lock"
-mkdir -p "$LOCKDIR"
-LOCK="$LOCKDIR/$(printf '%s' "$REPO_ROOT" | shasum | cut -c1-16)"
+# DRY: lock path shared with repo-lock-clear / typecheck-queue hold (hook-lib repo_lock_file)
+LOCK=$(repo_lock_file "$REPO_ROOT")
+mkdir -p "$(dirname "$LOCK")"
 
 # scoped `git stash push` stays FREE under a foreign lock — it's how a normal
 # task on another branch parks its fix without waiting (Repo Lock rule);
@@ -42,9 +42,10 @@ if [ -f "$LOCK" ]; then
   if [ "$OWNER" = "$SID" ]; then
     write_lock; exit 0
   fi
-  if [ "$MUTATING" -eq 1 ] && [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ]; then
+  # Fresh = touched <30 min ago, or its queued commit still pending (live hold) however old.
+  if [ "$MUTATING" -eq 1 ] && { [ -n "$(find "$LOCK" -mmin -30 2>/dev/null)" ] || repo_hold_live "$LOCK"; }; then
     OBRANCH=$(awk '{print $2}' "$LOCK" 2>/dev/null)
-    pretool_decision deny "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'). Never rm the lock. Do NOT wait and do NOT poll it in chat — any task, code review included: fix on the current tree (this task's files only), then git stash push -u -m '<target-branch>' -- <files> and report; resume per the Repo Lock rule once the lock is free."
+    pretool_decision deny "Repo Lock: another chat is mid-task on this checkout (branch '${OBRANCH:-?}'; or its queued commit is still pending). Never rm the lock. Do NOT wait and do NOT poll it in chat — any task, code review included: fix on the current tree (this task's files only), then git stash push -u -m '<target-branch>' -- <files> and report; resume per the Repo Lock rule once the lock is free."
     exit 0
   fi
   # foreign but read-only, or stale: reads pass, stale mutating takes over below

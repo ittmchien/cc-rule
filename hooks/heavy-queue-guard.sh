@@ -6,7 +6,8 @@
 #   - whole-repo lint (scoped `eslint <path>` stays free)
 #   - git commit in a husky-typecheck repo (v3 2026-07-17: the husky typecheck
 #     IS the heavy task; parallel chats stampeded it). Background required —
-#     a foreground timeout kill would waste the whole run.
+#     a foreground timeout kill would waste the whole run. Fresh typecheck stamp
+#     (husky skips typecheck) → plain foreground commit allowed.
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
@@ -50,13 +51,14 @@ if is_subagent "$IN"; then
     ;;
   esac
 # --- main loop: typecheck / test suites only inside a commit/push flow (user rule 2026-10-20: self-started
-# checks cost minutes of waiting each turn). Flag = commit-type skill loaded this turn (skill-trigger-gate);
+# checks cost minutes of waiting each turn). Flag = commit-type skill loaded, flow not landed (skill-trigger-gate);
 # user asked for a check THIS message → one-shot check-ok marker.
 elif printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" ||
      { printf '%s' "$CMD_SCAN" | grep -qE "$TEST_RE" && ! has_target_arg; }; then
   SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
   CHECK_OK="/tmp/claude-check-ok-$SID"
-  if [ ! -e "$(commit_turn_flag "$SID")" ]; then
+  # flag active = commit-type skill loaded and its flow not yet landed/aged out (hook-lib)
+  if ! commit_turn_active "$SID"; then
     if marker_fresh "$CHECK_OK"; then # one-shot, TTL (hook-lib)
       rm -f "$CHECK_OK"
     else
@@ -103,7 +105,7 @@ if husky_typechecks && [ -n "$GD" ]; then
   printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}(cherry-pick|revert)[[:space:]]+[^-;&|[:space:]]" && touch "$TC_DUE"
   if [ -f "$TC_DUE" ] && printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}push([[:space:]]|$)"; then
     # ponytail: stamp covers the worktree (HEAD + uncommitted) — clean tree before push = exact
-    if (cd "$ROOT" && "$HOME/.claude/hooks/typecheck-stamp.sh" fresh >/dev/null 2>&1); then
+    if typecheck_fresh "$ROOT"; then # DRY: stamp check shared with the commit gate + next-server-gate
       rm -f "$TC_DUE"
     else
       deny "Push blocked (global CLAUDE.md Heavy Run Queue): commits made with hooks off (cherry-pick/revert/HUSKY=0) are not typechecked. Run ONE \`TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh 'yarn typecheck'\` at the repo root with run_in_background; pass → push. User OK'd pushing without it → rm $TC_DUE"
@@ -155,8 +157,13 @@ if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
     fi
     exit 0
   fi
-  deny "Commit queue (global CLAUDE.md): husky pre-commit runs typecheck — serialize machine-wide (parallel chats). Rerun as: ~/.claude/hooks/typecheck-queue.sh <your full command> with run_in_background: true. Compound command (&& or ;) → pass it as ONE quoted arg, e.g. ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit ...' (git add stays its own call BEFORE the wrapper — add+commit chains are denied). Wrapper waits for running typechecks/commits, then runs yours; report queued, read task output for result."
-  exit 0
+  # Stamped tree: husky's yarn shim skips typecheck, only lint-staged runs → plain foreground commit, no queue.
+  # Falls through to the remaining gates (a chained `deps-install.sh &&` still queues as a heavy build).
+  # ponytail: no restamp after a foreground commit — lint-staged fixes re-queue the next group's commit.
+  if ! typecheck_fresh "$ROOT"; then
+    deny "Commit queue (global CLAUDE.md): husky pre-commit runs typecheck — serialize machine-wide (parallel chats). Rerun as: ~/.claude/hooks/typecheck-queue.sh <your full command> with run_in_background: true. Compound command (&& or ;) → pass it as ONE quoted arg, e.g. ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit ...' (git add stays its own call BEFORE the wrapper — add+commit chains are denied). Wrapper waits for running typechecks/commits, then runs yours; report queued, read task output for result."
+    exit 0
+  fi
 fi
 
 # --- whole-repo lint gate: heavy like typecheck, must serialize ---
@@ -214,6 +221,11 @@ printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" || exit 0
 
 # hard block: husky pre-commit already typechecks → commit covers it
 if ! printf '%s' "$CMD" | grep -q 'TYPECHECK_FORCE=1' && husky_typechecks; then
+  # commit-flow turn: its checks slot IS the wanted typecheck (stamps tree → husky skips) → ask for the force flag
+  if ! is_subagent "$IN" && commit_turn_active "$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')"; then
+    deny "Typecheck in commit flow (skill commit-flow checks slot): $ROOT husky pre-commit typechecks, so this run needs the force flag. Rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && yarn typecheck && yarn test' at the repo root with run_in_background: true (pass stamps the tree → the commit skips husky typecheck + queue)."
+    exit 0
+  fi
   deny "Typecheck BLOCKED (global CLAUDE.md): $ROOT husky pre-commit typechecks on commit — do NOT run typecheck, proceed straight to commit (commit itself routes through the commit queue). Genuinely needed (type-error debugging / user explicitly asked) → rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh <your command> (a passing full \`yarn typecheck\` at repo root stamps the tree → the next commit on the same tree skips husky typecheck + queue)"
   exit 0
 fi
