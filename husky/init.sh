@@ -6,5 +6,12 @@
 case "$PWD" in
   "$HOME"/company/diaflow-expo* | "$HOME"/company/deploy-diaflow-expo*)
     export PATH="$HOME/.config/husky/bin:$PATH"
+    # GUI/IDE git clients skip ~/.zshrc → set the shared turbo cache + tsc preload here too (no-op when already set)
+    export TURBO_CACHE_DIR="${TURBO_CACHE_DIR:-$HOME/.cache/turbo-diaflow}"
+    TSC_PRELOAD="$HOME/.config/tsc-incremental/preload.cjs"
+    case " ${NODE_OPTIONS:-} " in
+      *"$TSC_PRELOAD"*) ;;
+      *) [ -f "$TSC_PRELOAD" ] && export NODE_OPTIONS="${NODE_OPTIONS:-} --require $TSC_PRELOAD" ;;
+    esac
     ;;
 esac
