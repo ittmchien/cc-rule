@@ -1,16 +1,18 @@
 #!/bin/bash
-# PreToolUse (WebFetch|Bash): auto-approve HTTP calls whose every URL host contains
-# "dev" but not "devtify". Never denies — no match = normal permission flow.
+# PreToolUse (WebFetch|Bash): auto-approve HTTP calls whose every URL host is local or
+# names dev/test ("devtify" alone doesn't count). Never denies — no match = normal prompt.
 set -euo pipefail
 
 INPUT=$(cat)
 TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty')
 
-# Host matches when it contains "dev" and not "devtify" (case-insensitive).
+# Local host, or "dev"/"test" left after dropping "devtify" (case-insensitive).
 is_dev_host() {
   local h
   h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-  [[ $h == *dev* && $h != *devtify* ]]
+  [[ $h =~ ^(localhost|.+\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\])$ ]] && return 0
+  h=${h//devtify/}
+  [[ $h == *dev* || $h == *test* ]]
 }
 
 # Every http(s) URL in $1 must hit a dev host; at least one URL required.
