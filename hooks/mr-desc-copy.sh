@@ -36,6 +36,8 @@ BLOCK=$(printf '%s\n' "$TEXT" | awk '
   END { flush(); if (last != "") print last }
 ') || exit 0
 [ -z "$BLOCK" ] && exit 0
+# Chat bullets are inline-code spans → unwrap before copy.
+BLOCK=$(printf '%s\n' "$BLOCK" | sed -E 's/^([[:space:]]*[-*][[:space:]]+)`(.*)`[[:space:]]*$/\1\2/')
 
 STATE_DIR=${MR_DESC_STATE_DIR:-$HOME/.claude/hooks/state}
 STATE_FILE="$STATE_DIR/mr-desc-$SID"
