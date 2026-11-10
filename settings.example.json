@@ -342,6 +342,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "WebFetch|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/api-dev-autoallow.sh",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [
