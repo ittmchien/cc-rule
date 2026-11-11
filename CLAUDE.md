@@ -86,6 +86,10 @@ Code search/check: `rg` (symbols/callers: LSP references when available), never 
 
 Video (`.mov`/`.mp4`/`.webm`…) → Read can't view → `ffprobe` duration, `ffmpeg` ≤30 PNG frames into new empty scratchpad dir, Read in order, report per timestamp. Never describe video unseen. Missing → `brew install ffmpeg`. Enforced `video-read-gate.sh` (Read deny = exact commands).
 
+## Design Reference (image/Figma/prototype)
+
+Design ref (image, Figma link, prototype) for UI work, no explicit copy ask ("giống hệt/y hệt/làm giống/pixel-perfect") → LAYOUT only (placement, order, grouping, hierarchy); color/border/radius/shadow/typography/spacing/components → repo design system (`docs/standards`, tokens, `packages/ui-*`) if any. Ref style clearly differs → ASK before UI edits (copy vs design system; design system = Recommended); no design system → follow ref. Explicit copy ask → match ref, reuse components/tokens that render same. Bug screenshot ≠ ref. UI agent brief carries the decision. Reminded by `design-ref-remind.sh` (UserPromptSubmit).
+
 ## Task Routing
 
 Auto-route; no inline work where dedicated agent fits better.

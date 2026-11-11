@@ -548,6 +548,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/design-ref-remind.sh",
+            "timeout": 5
+          }
+        ]
       }
     ]
   },
