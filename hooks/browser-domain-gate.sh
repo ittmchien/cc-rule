@@ -13,7 +13,8 @@ ask() { pretool_decision ask "Browser MCP rule: $1 — needs user approval."; ex
 
 [ -z "$URL" ] && exit 0
 LOCAL='localhost|[^/:]+\.localhost|127\.[0-9.]+|0\.0\.0\.0|\[::1\]'
-TRUSTED='(admin-dev|portal-dev)\.diaflow\.io'
+# Trusted remote dev hosts: diaflow admin/portal, devtify `<app>-dev[-local].*`
+TRUSTED='(admin-dev|portal-dev)\.diaflow\.io|[a-z0-9-]+-dev(-local)?(\.[a-z0-9-]+)*\.devtify\.com'
 # diaflow admin-portal cookie rule: host-only diaflow_session/diaflow_ws on
 # `localhost` are shared with Next admin (cookies ignore ports) → portal boot logs
 # the user out of admin. A localhost|*.localhost|[::1] URL whose PORT is served by an
