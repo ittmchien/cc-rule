@@ -340,6 +340,11 @@
             "type": "command",
             "command": "$HOME/.claude/hooks/old-project-readonly-gate.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/cicd-guard.sh",
+            "timeout": 5
           }
         ]
       },

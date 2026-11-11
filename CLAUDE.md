@@ -51,6 +51,10 @@ Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict
 
 In diaflow, "src cũ"/"project cũ" = `~/company/diaflow-admin` (read-only reference; edits stay in current project). Elsewhere: ask. Enforced `old-project-readonly-gate.sh` (edits/Bash writes into it denied unless session cwd inside it).
 
+## CI/CD & DevOps Files
+
+Never edit on own initiative (task, review fix, cleanup, conflict resolution, subagents): pipelines (`.gitlab-ci*`, `.gitlab/`, `.github/workflows|actions`…), `Dockerfile*`/`*.dockerignore`/compose/`docker/`, `nginx/`, k8s/helm/terraform/infra, `eas.json`, deploy-service configs. Change needed → STOP, ASK (what + why); user OK → `touch` marker from deny msg (one write each). Enforced `cicd-guard.sh` (repo-relative paths; Bash `rm`/`mv`/`cp`/git restore not seen → hold the line).
+
 ## Heavy Run Queue (machine-wide)
 
 SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope → heavy, wrapper mandatory. Hook list = backstop, NOT definition — unlisted hog still wrapped. Heavy by default: typecheck; whole-repo lint (`yarn lint`/`eslint .`); build/bundle (`yarn build*`, `next|vite build`, `webpack`, `rollup`, `expo prebuild|export|run:*`, `xcodebuild`, `gradlew`, `cargo build`); test suite (`yarn test*`, jest, vitest, mocha, `playwright test`, `cypress run`); dep install (`yarn`, `yarn|pnpm|bun install|add|remove|up`, `npm ci|install`, `pod install`; reinstall → `deps-install.sh`, auto-picks pm); commit in husky-typecheck repo. Free: scoped `eslint <path>`, test with file path, dev servers/watchers/daemons (long-lived — queue = deadlock), `yarn dev|start`, `expo start`. Never two heavy at once.
