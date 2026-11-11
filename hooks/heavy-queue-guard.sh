@@ -134,19 +134,17 @@ fi
 # --- commit gate: husky typecheck inside commit is the heavy task ---
 if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
    && [ -z "$HOOKS_OFF" ] && husky_typechecks; then
-  # Merge-deps install: conflict-resolution commit of a merge that changes
-  # package.json/yarn.lock typechecks against stale node_modules (TS2307) →
-  # require `deps-install.sh &&` (or `yarn install &&`) before the commit in the
-  # same command, unless deps are already installed (.yarn-state.yml newer than
-  # the merge, or deps-install.sh stamp matches).
-  # ponytail: yarn repos only; add npm/pnpm when a non-yarn repo needs it.
+  # Merge changing package.json/lockfile → commit needs `deps-install.sh &&`/`<pm> install &&` first
+  # (stale node_modules → TS2307), unless pm state file newer than merge or deps stamp fresh.
   GITDIR=$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null)
-  if [ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] && [ -f "$ROOT/yarn.lock" ] \
-     && ! [ "$ROOT/node_modules/.yarn-state.yml" -nt "$GITDIR/MERGE_HEAD" ] \
-     && git -C "$ROOT" diff --cached --name-only HEAD 2>/dev/null | grep -qE '(^|/)(package\.json|yarn\.lock)$' \
-     && ! (cd "$ROOT" && "$HOME/.claude/hooks/deps-install.sh" fresh) \
-     && ! printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)(yarn([[:space:]]+install[^;&|]*)?|[^;&|[:space:]]*deps-install\.sh)[[:space:]]*&&.*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)'; then
-    deny "Merge deps (global CLAUDE.md Merge Branch rule): this merge changes package.json/yarn.lock — husky typecheck would run against stale node_modules (TS2307). Install first, same queue slot: ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit --no-edit' with run_in_background: true (keep your own commit flags if any)."
+  DEPS_SH="$HOME/.claude/hooks/deps-install.sh"
+  if [ -n "$GITDIR" ] && [ -f "$GITDIR/MERGE_HEAD" ] \
+     && [ -n "$(cd "$ROOT" && "$DEPS_SH" pm)" ] \
+     && ! { DEPS_STATE=$(cd "$ROOT" && "$DEPS_SH" state); [ -n "$DEPS_STATE" ] && [ "$DEPS_STATE" -nt "$GITDIR/MERGE_HEAD" ]; } \
+     && git -C "$ROOT" diff --cached --name-only HEAD 2>/dev/null | grep -qE '(^|/)(package\.json|yarn\.lock|pnpm-lock\.yaml|package-lock\.json|bun\.lockb?)$' \
+     && ! (cd "$ROOT" && "$DEPS_SH" fresh) \
+     && ! printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)(yarn([[:space:]]+install[^;&|]*)?|(pnpm|npm|bun)[[:space:]]+(install|ci)[^;&|]*|[^;&|[:space:]]*deps-install\.sh)[[:space:]]*&&.*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)'; then
+    deny "Merge deps (global CLAUDE.md Merge Branch rule): this merge changes package.json/lockfile — husky typecheck would run against stale node_modules (TS2307). Install first, same queue slot: ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit --no-edit' with run_in_background: true (keep your own commit flags if any)."
     exit 0
   fi
   if printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh'; then
@@ -203,7 +201,7 @@ is_heavy_build() {
   printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|/[:space:]])((next|vite)[[:space:]]+build|expo[[:space:]]+(prebuild|export|run(:[a-z]+)?)|playwright[[:space:]]+test|cypress[[:space:]]+run|cargo[[:space:]]+(build|test)|pod[[:space:]]+install)([[:space:]]|$)' && hit=1
   # dependency install: native rebuild + heavy IO, same class
   printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)(yarn[[:space:]]*($|[;&|])|(yarn|pnpm|bun)[[:space:]]+(install|add|remove|up(grade)?)([[:space:]]|$)|npm[[:space:]]+(ci|install)([[:space:]]|$))' && hit=1
-  # deps-install.sh may run yarn install (`fresh` = check only, light);
+  # deps-install.sh may run `<pm> install` (`fresh`/`pm`/`state` = check only, light);
   # command position only — `bash -n …/deps-install.sh` / `cat` stay free
   printf '%s' "$CMD_SCAN" | grep -qE '(^|[;&|][[:space:]]*)([^;&|[:space:]]*/)?deps-install\.sh[[:space:]]*($|[;&|])' && hit=1
   [ -n "$hit" ] || return 1
@@ -221,12 +219,14 @@ printf '%s' "$CMD_SCAN" | grep -qE "$TC_RE" || exit 0
 
 # hard block: husky pre-commit already typechecks → commit covers it
 if ! printf '%s' "$CMD" | grep -q 'TYPECHECK_FORCE=1' && husky_typechecks; then
+  # deny hints name the repo's own script runner (yarn fallback inside deps-install.sh)
+  RUN=$(cd "$ROOT" && "$HOME/.claude/hooks/deps-install.sh" run)
   # commit-flow turn: its checks slot IS the wanted typecheck (stamps tree → husky skips) → ask for the force flag
   if ! is_subagent "$IN" && commit_turn_active "$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')"; then
-    deny "Typecheck in commit flow (skill commit-flow checks slot): $ROOT husky pre-commit typechecks, so this run needs the force flag. Rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && yarn typecheck && yarn test' at the repo root with run_in_background: true (pass stamps the tree → the commit skips husky typecheck + queue)."
+    deny "Typecheck in commit flow (skill commit-flow checks slot): $ROOT husky pre-commit typechecks, so this run needs the force flag. Rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && $RUN typecheck && $RUN test' at the repo root with run_in_background: true (pass stamps the tree → the commit skips husky typecheck + queue)."
     exit 0
   fi
-  deny "Typecheck BLOCKED (global CLAUDE.md): $ROOT husky pre-commit typechecks on commit — do NOT run typecheck, proceed straight to commit (commit itself routes through the commit queue). Genuinely needed (type-error debugging / user explicitly asked) → rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh <your command> (a passing full \`yarn typecheck\` at repo root stamps the tree → the next commit on the same tree skips husky typecheck + queue)"
+  deny "Typecheck BLOCKED (global CLAUDE.md): $ROOT husky pre-commit typechecks on commit — do NOT run typecheck, proceed straight to commit (commit itself routes through the commit queue). Genuinely needed (type-error debugging / user explicitly asked) → rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh <your command> (a passing full \`$RUN typecheck\` at repo root stamps the tree → the next commit on the same tree skips husky typecheck + queue)"
   exit 0
 fi
 

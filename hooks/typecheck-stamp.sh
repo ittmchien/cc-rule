@@ -13,10 +13,11 @@ TOP=$(git rev-parse --show-toplevel) || exit 1
 STAMP="$GD/claude-typecheck-ok"
 RUN="$GD/claude-typecheck-run"
 . "$(dirname "$0")/hook-lib.sh" # DRY: worktree_tree shared with review rounds
-# deps = .yarn-state.yml content hash (mtime churns on no-op/A→B→A reinstall)
+# deps = pm install-state file content hash (mtime churns on no-op/A→B→A reinstall)
 deps_state() {
-  local f="$TOP/node_modules/.yarn-state.yml"
-  [ -f "$f" ] || { echo none; return; }
+  local f
+  f=$("$(dirname "$0")/deps-install.sh" state)
+  [ -n "$f" ] && [ -f "$f" ] || { echo none; return; }
   shasum <"$f" | cut -d' ' -f1
 }
 fingerprint() {
