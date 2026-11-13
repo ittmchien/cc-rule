@@ -119,13 +119,13 @@ SKIP_MERGE=0
 # subset check if later groups need it.
 SNAP="/tmp/claude-review-snap-$SID"
 REREVIEWOK="/tmp/claude-rereview-ok-$SID"
-# Code Review rule reviewer flow (Codex A, Claude B/fallback), shared by both denies.
-REVIEW_HOW="Codex: \`~/.claude/hooks/codex-review.sh review --wait --scope working-tree\` (Bash run_in_background); risky (logic/state/async/multi-file, >300 code lines, critical area) → \`adversarial-review --wait --scope working-tree <focus>\` + Claude review agent in parallel (risk-rule model); Codex exit 3 or failed → Claude reviewer only (/code-review or review agent, risk-rule model)"
+# Code Review rule reviewer flow (one Claude review agent sized to risk), shared by both denies.
+REVIEW_HOW="one Claude review Agent, description \`[review] <summary>\`, read-only brief per skill commit-flow; model + effort by risk: small/mechanical → sonnet-medium, normal logic → sonnet-high, risky (logic/state/async/multi-file, >300 code lines) → opus-high, critical area (auth/payment/API/migration/security) → opus-xhigh"
 # rereview-ok = one-shot approval → TTL (hook-lib marker_fresh); reviewed/snap live until the commit.
 if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && ! marker_fresh "$REREVIEWOK"; then
   IFS=$'\t' read -r SNAP_ROOT SNAP_HASH < "$SNAP"
   if [ "$SNAP_ROOT" = "$REPO_ROOT" ] && [ "$(pending_code_hash "$REPO_ROOT")" != "$SNAP_HASH" ]; then
-    gate "Code changed after the last review (post-review fixes) — needs work first. Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-review now (new snapshot): $REVIEW_HOW; Claude agent again only if the fix is risky; fix. Non-risky (mechanical/rename/comment/format/test-only/i18n text) → optional marker $REREVIEWOK, stating in one line why it's non-risky."
+    gate "Code changed after the last review (post-review fixes) — needs work first. Judge the fixes yourself: risky or logic-changing (behavior/flow/business rules/API shape/shared code) → re-review now (new snapshot): $REVIEW_HOW; fix. Non-risky (mechanical/rename/comment/format/test-only/i18n text) → optional marker $REREVIEWOK, stating in one line why it's non-risky."
   fi
 fi
 

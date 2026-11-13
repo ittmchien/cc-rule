@@ -79,8 +79,9 @@ case "$DESC" in "[cleanup]"*)
 esac
 
 # Doc/spec/plan work → opus (user rule): Plan agent, or doc/spec/plan named in the description.
+# `[review]` (commit-flow reviewer) is code review sized by risk below, even when its summary names a doc/plan.
 [ "$STYPE" = Plan ] && keep_or_route opus "plan agent"
-grep -qiE "$DOC_RE" <<< "$DESC" && keep_or_route opus "doc/spec/plan"
+[[ "$DESC" != "[review]"* ]] && grep -qiE "$DOC_RE" <<< "$DESC" && keep_or_route opus "doc/spec/plan"
 
 # Code Review rule: risky review/verify → opus. The user's one-shot sonnet-ok marker skips the force.
 SID=$(jq -r '.session_id // empty' <<< "$IN")

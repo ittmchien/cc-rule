@@ -1,48 +1,43 @@
 #!/bin/bash
-# PreToolUse (Skill|Agent|Bash): review start (codex-review.sh, Skill code-review, review Agent) →
+# PreToolUse (Skill|Agent): review start (Skill code-review, review Agent) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
 # post-review-change check. Cleanup gate: main-loop `[cleanup]` spawn records done; review start with pending
 # code and no done marker → deny (one-shot skip marker waives it); small diff → deny asks inline cleanup + done touch.
-# ponytail: Agent = /review/i on type/description during a commit-flow turn, minus /plan|spec|doc/i — a
-# non-commit "…review…" agent spawned in that turn still moves it.
+# ponytail: Agent = `[review]` prefix, or /review/i on type/description minus /plan|spec|doc/i, during a
+# commit-flow turn — a non-commit "…review…" agent spawned in that turn still moves it.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"
 CLEANUP_INLINE_MAX_LINES=${CLEANUP_INLINE_MAX_LINES:-100} # pending code lines at/below → inline cleanup, no agent
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
-BCMD=""
 case "$TOOL" in
-  Bash)
-    # Codex review start at command position (optional quote + path prefix); every
-    # other Bash exits here. `echo "codex-review.sh review"` must not move the snapshot.
-    # ponytail: separator inside quotes (`echo "a; codex-review.sh review"`) still
-    # matches, like is_git_commit; real shell parse if abused.
-    BCMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
-    CODEX_REVIEW_RE="(^|[;&|(])[[:space:]]*[\"']?[^[:space:];&|\"']*codex-review\.sh[\"']?[[:space:]]+[\"']?(review|adversarial-review)([\"'[:space:]]|\$)"
-    [[ "$BCMD" =~ $CODEX_REVIEW_RE ]] || exit 0 ;;
   Skill)
     SKILL=$(printf '%s' "$IN" | jq -r '.tool_input.skill // empty')
     SKILL="${SKILL#/}"
     [[ "$SKILL" == code-review || "$SKILL" == *:code-review ]] || exit 0 ;;
   Agent)
     # Cleanup pass (CLAUDE.md Code Review): record done at spawn; never a review start even if its text says "review".
-    if [[ "$(printf '%s' "$IN" | jq -r '.tool_input.description // empty')" == "[cleanup]"* ]]; then
+    DESC=$(printf '%s' "$IN" | jq -r '.tool_input.description // empty')
+    if [[ "$DESC" == "[cleanup]"* ]]; then
       [ -n "$SID" ] && ! is_subagent "$IN" && touch "$(cleanup_marker done "$SID")"
       exit 0
     fi
     # Commit review only: commit-flow flag active (skill-trigger-gate, hook-lib TTL) and not a plan/spec/doc review —
     # plan reviews and file reviews outside a commit must not burn rounds or move the snapshot.
+    # `[review]` = the commit reviewer (skill commit-flow) even when its summary names a plan/spec/doc.
     AGENT_TEXT=$(printf '%s' "$IN" | jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"')
     printf '%s' "$AGENT_TEXT" | grep -qi review || exit 0
-    printf '%s' "$AGENT_TEXT" | grep -qiE '(^|[^[:alpha:]])(plan|specs?|docs?)([^[:alpha:]]|$)' && exit 0
+    if [[ "$DESC" != "[review]"* ]]; then
+      printf '%s' "$AGENT_TEXT" | grep -qiE '(^|[^[:alpha:]])(plan|specs?|docs?)([^[:alpha:]]|$)' && exit 0
+    fi
     [ -n "$SID" ] && commit_turn_active "$SID" || exit 0 ;;
   *) exit 0 ;;
 esac
 [ -z "$SID" ] && exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
-CMD="$BCMD" # gate-lib resolves `cd <repo> && codex-review.sh …` to that repo
+CMD="" # gate-lib needs CMD (set -u); no command here → repo resolves from cwd
 . "$(dirname "$0")/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 # Cleanup gate: review needs the cleanup leftover pass first (marker lives until the commit, so re-reviews pass).
@@ -61,8 +56,7 @@ if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && ! is_merging "$REPO_ROOT" 
   rm -f "$CLEANUP_SKIP"; touch "$CLEANUP_DONE" # skip = waived for this commit, re-reviews pass
 fi
 HASH=$(pending_code_hash "$REPO_ROOT")
-# Review rounds (commit-flow): new round = review start on a changed pending-code state (parallel A+B = one
-# round); round > REVIEW_MAX_ROUNDS → deny. Round start tree kept → review-delta.sh lists the next delta.
+# Review rounds (commit-flow): new round = review start on a changed pending-code state; round > REVIEW_MAX_ROUNDS → deny. Round start tree kept → review-delta.sh lists the next delta.
 ROUND_FILE=$(review_round_file "$SID")
 R_ROOT="" R_HASH="" R_N=0 R_TREE=""
 [ -f "$ROUND_FILE" ] && IFS=$'\t' read -r R_ROOT R_HASH R_N R_TREE < "$ROUND_FILE"

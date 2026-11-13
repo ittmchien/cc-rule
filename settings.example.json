@@ -283,7 +283,7 @@
         "matcher": "Edit|Write|MultiEdit"
       },
       {
-        "matcher": "Skill|Agent|Bash",
+        "matcher": "Skill|Agent",
         "hooks": [
           {
             "type": "command",

@@ -232,13 +232,12 @@ payload_in_company_scope() {
 }
 
 # DRY: the pending diff of Agent payload $1 is risky enough for opus → prints the reason ("critical path X" or
-# "N changed code lines"), returns 0; else returns 1, prints nothing. Critical-area path always counts. Size
-# (>300 changed code lines) counts always, or — when $2 = 1 — only while Codex is unavailable (Codex covers size;
-# reason then ends ", no Codex"). Shared by review_needs_opus (review agents) and agent-model-ask.sh ([cleanup]).
+# "N changed code lines"), returns 0; else returns 1, prints nothing. Critical-area path or >300 changed code
+# lines counts. Shared by review_needs_opus (review agents) and agent-model-ask.sh ([cleanup]).
 # ponytail: critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
 # `author.ts` no longer hits `auth`; `authorize`/`oauth` miss — add names when a real critical area slips.
 pending_diff_opus_reason() {
-  local codex_covers_size=${2:-0} lines critical size_note=""
+  local lines critical
   local big_diff_lines=300
   # Whole path-segment names (`auth/`, `auth.ts`, not `author.ts`), or any .sql file.
   local critical_re='(^|/)(auth|payments?|billing|checkout|stripe|migrations?|permissions?|rbac|security|api|schema)(/|\.|-|_|$)|\.sql$'
@@ -247,15 +246,11 @@ pending_diff_opus_reason() {
   if [ -n "$critical" ]; then printf 'critical path %s' "$critical"; return 0; fi
   lines=$(pending_code_lines "$REPO_ROOT")
   [ "$lines" -gt "$big_diff_lines" ] || return 1
-  if [ "$codex_covers_size" = 1 ]; then
-    "$(dirname "${BASH_SOURCE[0]}")/codex-review.sh" --check >/dev/null 2>&1 && return 1
-    size_note=", no Codex"
-  fi
-  printf '%s changed code lines%s' "$lines" "$size_note"
+  printf '%s changed code lines' "$lines"
 }
 
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
-# (verify agent, critical-area path, >300 changed code lines without Codex), returns 0; else returns 1, prints
+# (verify agent, critical-area path, >300 changed code lines), returns 0; else returns 1, prints
 # nothing. Used by agent-model-ask.sh to force opus. Only repos under ~/company (gate-lib IN_SCOPE).
 # ponytail: review/verify detection = /review|verif/i on subagent_type or description.
 review_needs_opus() {
@@ -267,7 +262,7 @@ review_needs_opus() {
     printf 'verify agent'
     return 0
   fi
-  pending_diff_opus_reason "$1" 1
+  pending_diff_opus_reason "$1"
 }
 
 # DRY: Usage Limit snapshot reader (usage-limit-gate + usage-resume-wait). $1 = snapshot, $2 = min %.
