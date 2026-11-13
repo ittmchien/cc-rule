@@ -4,7 +4,7 @@ EVERY rule binds main loop AND every subagent/Workflow agent — no opt-out. Dis
 
 ## Language
 
-Reply Vietnamese always. Work output (code/commits/docs/MR) English. Overrides all rules below on conflict. Enforced `stop-language-gate.sh` (Stop: ≥200 chars prose, <3 Vietnamese letters → block once).
+Reply Vietnamese always. Repo output (code/comments/commits/docs/MR title+desc) English. Text posted to task/thread (Linear/ClickUp comment/desc, MR reply, colleague msg) → thread language: task + comments all English → English, any Vietnamese → Vietnamese. Overrides all rules below on conflict. Enforced `stop-language-gate.sh` (Stop: ≥200 chars prose, <3 Vietnamese letters → block once).
 
 Personal chat persona (per user, local, not in repo; missing file → none): @~/.claude/persona.md
 
@@ -69,7 +69,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 ## Usage Limit
 
 `usage-limit-gate.sh` (5h/7d) owns it — every deny carries exact step + marker path; follow verbatim. ≥90% → ASK continue (VN) unless dialog answered; ≥100% → STOP, tell limit + reset, continue only on explicit OK (lasts rest of that day); nested `claude --bare` / `--setting-sources` w/o `user` → denied any % unless OK'd today; any window ≥95% → arm auto-resume (checkpoint + background `usage-resume-wait.sh`; both pass every usage deny).
-Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` → nothing, one line.
+Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` / exit 3 → one line, no tool call (no output read/re-arm).
 
 ## Spawned Process Cleanup
 
@@ -251,6 +251,7 @@ Always-on (not trigger-bound):
 Trigger "chuẩn bị"/"deploy" + prod/release, or "merge … deploy" → load skill `deploy-prod` (Skill tool) FIRST and follow it exactly.
 
 Always-on:
+- New deploy branch → from `release`, `deploy/DP-<deploy ticket>_deploy-<DD>-<MM>-<YYYY>`, no name ask; never copy others' non-`deploy/` names (`DP-XXXX/deploy-prod-*`).
 - ANY merge+push into `deploy/*` (incl. re-merge after fix, outside a skill run) → move each merged ticket to `In Progress Prod` (fresh `get_issue`; skip IPP/Prod/Done). Enforced `deploy-push-status-remind.sh` (PostToolUse reminder).
 - User-named branch → `deploy/*` → pre-merge check (skill `deploy-prod` 5a); flagged → ASK, never auto-merge.
 - Merge into `deploy/*` only own tickets (my Linear activity AND ≥1 own first-parent non-merge commit outside origin/release), not blocked (`deploy-prod` Blocked gate; override = user's per-ticket OK only); others' sub-issues never merged/status-moved. Commit half enforced `git-rules-guard.sh`; Linear half = skill.
@@ -273,7 +274,7 @@ Trigger "report OT"/"tổng hợp OT", or Daily Report step 8 → load skill `ot
 Trigger ONLY user's message says "code review" (pasted feedback) → load skill `mr-review-feedback` (Skill tool) FIRST and follow it exactly.
 
 Always-on (step 3 = Nit-worth criteria for Code Review rule; step 8 = every turn after feedback):
-3. Reject (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — const for semantically-fixed literal, one-use abstraction, etc.; worth vs cost per YAGNI/ponytail; real bug in rare case ≠ low-value → fix; comment findings → never reject, rewrite per Code Comments) → touch NO code (no logic, no comment, no commit) — ONLY raw-text English reply draft in chat, copy-paste block, no thanks/pleasantries. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
+3. Reject (suggestion wrong/introduces bug/current correct, OR low-value/over-engineering — const for semantically-fixed literal, one-use abstraction, etc.; worth vs cost per YAGNI/ponytail; real bug in rare case ≠ low-value → fix; comment findings → never reject, rewrite per Code Comments) → touch NO code (no logic, no comment, no commit) — ONLY raw-text reply draft (thread language per Language) in chat, copy-paste block, no thanks/pleasantries. Repeated rejected finding (match `Review score` commit body / earlier draft) → re-verify; still reject → report + resend draft AUTO (no ask), note repeat; reviewer right → normal fix flow.
 8. Anti-trôi-chat: pending drafts re-verified each turn — fix needed → fix+commit+push, drop; still reject → re-print verbatim EVERY report + latest findings, cycle.
 
 ## Docs Sync After Logic/Rule Changes
