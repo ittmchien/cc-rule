@@ -118,6 +118,8 @@ esac
 install_mcp() {
   command -v claude >/dev/null 2>&1 || { echo "skip mcp: claude CLI not found"; return; }
   chmod +x "$REPO_DIR/bin/browser-mcp.sh"
+  # MCP runs Chrome Beta (own app bundle, never the user's Chrome); failed install never aborts setup
+  [ -d "/Applications/Google Chrome Beta.app" ] || brew install --cask google-chrome@beta || echo "mcp: install Chrome Beta manually"
   claude plugin uninstall playwright@claude-plugins-official >/dev/null 2>&1 || true
   for name in chrome-devtools chrome-devtools-guest playwright; do
     claude mcp remove "$name" -s user >/dev/null 2>&1 || true

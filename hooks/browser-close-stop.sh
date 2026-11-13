@@ -17,7 +17,8 @@ chrome_mains_under() {
     END {
       for (p in cmd) {
         c = cmd[p]
-        if (c !~ /\/(Google Chrome|Chromium)( |$)/ || c !~ /--remote-debugging-pipe/ || c ~ /--type=/) continue
+        # Beta = browser-mcp.sh channel; compat: stable matches MCP Chromes launched without --channel beta
+        if (c !~ /\/(Google Chrome( Beta)?|Chromium)( |$)/ || c !~ /--remote-debugging-pipe/ || c ~ /--type=/) continue
         a = par[p]; d = 0
         while (a > 1 && d++ < 64) { if (a == root) { print p; break } a = par[a] }
       }

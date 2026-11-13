@@ -78,7 +78,11 @@ POS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); function run(){
 # MCP file tools reach only client roots + $TMPDIR (not /tmp) → add /private/tmp
 # (scratchpads) + this bin dir (ui-audit.js)
 BIN_DIR=$(cd "$(dirname "$0")" && pwd -P)
+# Chrome Beta = own app bundle, so Dock/shortcut reopen of the user's Chrome never lands here;
+# missing → fail fast with the install command
+BETA_APP="/Applications/Google Chrome Beta.app"
+[ -d "$BETA_APP" ] || { echo "browser-mcp: $BETA_APP missing — brew install --cask google-chrome@beta" >&2; exit 1; }
 # Drop the flags that block Chrome account sign-in / extensions
-exec npx chrome-devtools-mcp@latest --userDataDir "$PROFILE" ${POS:+"--chromeArg=--window-position=$POS"} \
+exec npx chrome-devtools-mcp@latest --channel beta --userDataDir "$PROFILE" ${POS:+"--chromeArg=--window-position=$POS"} \
   --workspace /private/tmp --workspace "$BIN_DIR" \
   --ignoreDefaultChromeArg=--enable-automation --ignoreDefaultChromeArg=--disable-extensions "$@"
