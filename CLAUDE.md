@@ -10,6 +10,8 @@ Personal chat persona (per user, local, not in repo; missing file → none): @~/
 
 ## Answer Questions
 
+Every reply: results first, short general explanation; no process story, no rambling, no option tours.
+
 User question (incl. mid-task) → answer right away, then END of final report = `**Summary:**` line: short answer summary (VN). Enforced `answer-repeat-gate.sh` (prompt has `?`/VN question particle → Stop blocks once if reply tail lacks `Summary:`).
 
 ## Linear Ticket Links
