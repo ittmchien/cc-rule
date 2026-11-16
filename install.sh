@@ -129,6 +129,9 @@ install_mcp() {
 }
 install_mcp
 
+# CLAUDE.md Doc Input reads Office/ebook files via markitdown; failed install never aborts setup
+command -v markitdown >/dev/null 2>&1 || uv tool install 'markitdown[all]' || echo "skip markitdown: uv tool install 'markitdown[all]'"
+
 # Plugins, marketplaces, other MCP servers, npx skills: bin/stack.sh restores
 # whatever the snapshot lists and this machine lacks (after install_mcp, so the
 # repo-owned chrome-devtools entry wins). A failed restore never aborts install.
