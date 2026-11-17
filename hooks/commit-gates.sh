@@ -71,7 +71,7 @@ $DEBUG_HITS"
     fi
   fi
   # Code Comments gate on ADDED lines: ticket ID / non-English / chronology / >2-line block (lint directives skipped).
-  # ponytail: line heuristic, `//` inside a string can false-positive → marker; missing comments → [cleanup] sweep.
+  # ponytail: line heuristic, `//` inside a string can false-positive → marker; missing comments → cleanup (simplify) sweep.
   COMMENT_HITS=$(git -C "$REPO_ROOT" diff --cached -U0 --no-color 2>/dev/null | RE="$CODE_FILE_RE" perl -CS -Mutf8 -ne '
     sub flush { print "$rf:$rs [block of $rc comment lines, max 2]\n" if $rc > 2; $rc = 0 }
     END { flush() }

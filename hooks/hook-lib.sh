@@ -72,7 +72,7 @@ marker_fresh() {
   return 1
 }
 
-# Cleanup-pass markers ($1 = done|skip, $2 = sid): review-snapshot.sh writes done on a `[cleanup]` spawn, gates
+# Cleanup-pass markers ($1 = done|skip, $2 = sid): review-snapshot.sh writes done on Skill simplify / `[cleanup]`, gates
 # review start on it, consumes skip; review-mark-clear.sh clears both per commit. CLEANUP_MARKER_DIR = test seam.
 cleanup_marker() {
   printf '%s/claude-cleanup-%s-%s' "${CLEANUP_MARKER_DIR:-/tmp}" "$1" "$2"

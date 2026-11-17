@@ -1,23 +1,27 @@
 #!/bin/bash
 # PreToolUse (Skill|Agent): review start (Skill code-review, review Agent) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
-# post-review-change check. Cleanup gate: main-loop `[cleanup]` spawn records done; review start with pending
-# code and no done marker → deny (one-shot skip marker waives it); small diff → deny asks inline cleanup + done touch.
+# post-review-change check. Cleanup gate: main-loop Skill simplify (or legacy `[cleanup]` spawn) records done;
+# review start with pending code and no done marker → deny asking for simplify (one-shot skip marker waives it).
 # ponytail: Agent = `[review]` prefix, or /review/i on type/description minus /plan|spec|doc/i, during a
 # commit-flow turn — a non-commit "…review…" agent spawned in that turn still moves it.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"
-CLEANUP_INLINE_MAX_LINES=${CLEANUP_INLINE_MAX_LINES:-100} # pending code lines at/below → inline cleanup, no agent
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 case "$TOOL" in
   Skill)
     SKILL=$(printf '%s' "$IN" | jq -r '.tool_input.skill // empty')
     SKILL="${SKILL#/}"
+    # Cleanup pass (commit-flow) = Skill simplify: record done at load.
+    if [[ "$SKILL" == simplify || "$SKILL" == *:simplify ]]; then
+      [ -n "$SID" ] && ! is_subagent "$IN" && touch "$(cleanup_marker done "$SID")"
+      exit 0
+    fi
     [[ "$SKILL" == code-review || "$SKILL" == *:code-review ]] || exit 0 ;;
   Agent)
-    # Cleanup pass (CLAUDE.md Code Review): record done at spawn; never a review start even if its text says "review".
+    # compat: legacy `[cleanup]` spawn also records done; never a review start even if its text says "review".
     DESC=$(printf '%s' "$IN" | jq -r '.tool_input.description // empty')
     if [[ "$DESC" == "[cleanup]"* ]]; then
       [ -n "$SID" ] && ! is_subagent "$IN" && touch "$(cleanup_marker done "$SID")"
@@ -45,12 +49,7 @@ CMD="" # gate-lib needs CMD (set -u); no command here → repo resolves from cwd
 CLEANUP_DONE=$(cleanup_marker done "$SID"); CLEANUP_SKIP=$(cleanup_marker skip "$SID")
 if ! is_subagent "$IN" && [ ! -e "$CLEANUP_DONE" ] && ! is_merging "$REPO_ROOT" && [ -n "$(pending_code_files "$REPO_ROOT")" ]; then
   if ! marker_fresh "$CLEANUP_SKIP"; then # skip = one-shot user waiver, TTL (hook-lib); done lives until commit
-    # Token cost: small diff is already in main context — cleanup inline, an agent would re-read it.
-    if [ "$(pending_code_lines "$REPO_ROOT")" -le "$CLEANUP_INLINE_MAX_LINES" ]; then
-      pretool_decision deny "Commit flow: small diff (≤$CLEANUP_INLINE_MAX_LINES code lines) → cleanup pass inline, no agent: remove leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff + fix comments per CLAUDE.md Code Comments (behavior kept), then \`touch $CLEANUP_DONE\` (own Bash call), retry."
-      exit 0
-    fi
-    pretool_decision deny "Commit flow: run the cleanup pass first: spawn Agent description \`[cleanup] <summary>\` (hook sets the model: opus if >300 code lines or a critical path, else sonnet; removes leftover dead code/unused imports/debug/commented-out code/duplicated logic from the pending diff + fix comments per CLAUDE.md Code Comments, reports file:line), wait for it, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
+    pretool_decision deny "Commit flow: run the cleanup pass first: Skill \`simplify\` (args = skill commit-flow cleanup checklist), finish its fixes, then review. Cleanup OK'd skipped by the user → \`touch $CLEANUP_SKIP\` (own Bash call, waives it for this commit), retry."
     exit 0
   fi
   rm -f "$CLEANUP_SKIP"; touch "$CLEANUP_DONE" # skip = waived for this commit, re-reviews pass
