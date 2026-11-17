@@ -113,6 +113,7 @@ Auto-route; no inline work where dedicated agent fits better.
 | Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-xhigh`): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → main verifies + fixes, re-reviews changed parts till clean (≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
 | Big multi-file feature | plan + plan review (above) → agent per Edit Model Routing |
 | Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → fresh `[opus] ` agent, clean context |
+| Write/edit test files (outside TDD; Claude only — Codex never calls itself) | Codex drafts first: `agents/tdd-tester.md` step 2 (`codex exec`, brief + fallback; no spec → case list = what the change must prove) → writer (per Edit row) reviews vs cases + writes |
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first; UI docs read per agent before UI edits + no new raw form tags/hardcoded colors (`ui-doc-gate.sh`); browser-tester runs `bin/ui-audit.js` (contrast, row height) |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 
