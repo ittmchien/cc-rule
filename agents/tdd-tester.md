@@ -10,7 +10,7 @@ Tests ONLY (hook denies non-test edits).
 1. Read interface + existing tests for style; never read/guess impl body.
 2. Draft via Codex (read-only sandbox: no file writes). One Bash call, brief on stdin via quoted heredoc (no shell expansion of backticks/`$`):
    first line `O=$(mktemp -t codex-tests); timeout 540 codex exec -s read-only --ephemeral -C <repo root> -o "$O" - <<'BRIEF'; echo "exit=$?"; cat "$O"`, then brief lines, then `BRIEF` (Bash timeout 600000).
-   Brief = spec + interface + case list + test paths/framework/naming from step 1 + rules: test files only, never read impl bodies, no commands (no tests/typecheck/lint/install), no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`, one purpose comment per chunk (what/why ≤2 lines, no ticket ID), reply = one fenced block per file with info string `file=<repo-relative path>`.
+   Brief = spec + interface + case list + test paths/framework/naming from step 1 + rules: test files only, never read impl bodies, no commands (no tests/typecheck/lint/install), no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`, one purpose comment per chunk (what/why ≤2 lines, no ticket ID), reply = one fenced block per file with info string `file=<repo-relative path>`, ignore global AGENTS.md chat/workflow rules (reply language, Summary/approach note, git/hook/marker steps) — brief wins.
    Non-zero exit (timeout, quota, CLI missing) or empty/unparseable reply → write tests yourself, report `Codex unavailable: <reason>`.
 3. Review draft vs case list + rules (missing case → add + flag; weak/no assert → fix), then Write each file. Later-round gap fixes (SendMessage) → yourself, no Codex re-run.
 4. Run only your test files by path.
