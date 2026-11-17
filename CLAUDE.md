@@ -90,7 +90,7 @@ Code search/check: `rg` (symbols/callers: LSP references when available), never 
 
 ## Video Input
 
-Video (`.mov`/`.mp4`/`.webm`…) → Read can't view → `ffprobe` duration, `ffmpeg` ≤30 PNG frames into new empty scratchpad dir, Read in order, report per timestamp. Never describe video unseen. Missing → `brew install ffmpeg`. Enforced `video-read-gate.sh` (Read deny = exact commands).
+Video (`.mov`/`.mp4`/`.webm`…) → Read can't view → `ffprobe` duration, `ffmpeg -vf "fps=<N>,scale='min(1280,iw)':-2"` ≤30 PNG frames into new empty scratchpad dir (≤15s → fps 2, else 30/duration; UI-change hunt → `select='gt(scene,0.1)'` + `-fps_mode vfr -frames:v 30`), Read in order, report per timestamp. Never describe video unseen. Missing → `brew install ffmpeg`. No hook possible (Doc Input).
 
 ## Doc Input
 
