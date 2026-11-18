@@ -1,5 +1,5 @@
 #!/bin/bash
-# Machine-wide typecheck serializer (CLAUDE.md Typecheck Queue).
+# Machine-wide typecheck serializer (CLAUDE.md Heavy Run Queue).
 # Usage: typecheck-queue.sh <command...>
 # Atomic mkdir lock — replaces old pgrep-based queue, which raced when two
 # sessions launched typechecks simultaneously.
@@ -112,6 +112,8 @@ external_running() {
     [ "$pid" = "$$" ] && continue
     cmd=$(ps -ww -o command= -p "$pid" 2>/dev/null | tr '\n' ' ')
     [ -z "${cmd// /}" ] && continue
+    # macOS pgrep -f also scans env (NODE_OPTIONS …tsc-incremental…) → re-match args only
+    [[ $cmd =~ $HEAVY_PAT ]] || continue
     is_bg_proc "$cmd" && continue
     is_editor_service "$pid" && continue
     BLOCKER="$pid ${cmd:0:120}"
