@@ -76,6 +76,8 @@ if [ "$TRIGGER" != "code edit" ]; then
   for tpid in $(pgrep -f "$HEAVY_PAT"); do
     tcmd=$(ps -ww -o command= -p "$tpid" 2>/dev/null | tr '\n' ' ')
     [ -z "${tcmd// /}" ] && continue
+    # macOS pgrep -f also scans env (NODE_OPTIONS …tsc-incremental…) → re-match args only
+    [[ $tcmd =~ $HEAVY_PAT ]] || continue
     is_bg_proc "$tcmd" && continue
     is_editor_service "$tpid" && continue
     in_root "$tpid" && TPIDS="$TPIDS $tpid"

@@ -20,7 +20,7 @@ Parallel: steps 1-3 (git, one Bash after `fetch --prune`) and step 4 (Linear `li
    - SWAT 3: Hoangkun (hoang.lt), Nhu Tran (nhu.tth)
    - SWAT 4: phuc.tran, ly.ttc
    Order, first hit wins: ticket person labels (label name = user name, skip mine) → ticket `createdBy` → parent issue's labels → parent's `createdBy` (batched `get_issue`) → none = `Khác`. Labels span 2+ SWATs → first in SWAT order, line ends `(+SWAT N)`. Linear unreachable → all `Khác`, mark unverified.
-5. Report VN: **Done / Done before / Doing / Todo**, ONE line per task, description inline (no summary block, no bare-ID lists): `- DP-XXXX — <việc làm, VN, ngắn> · <trạng thái>`. Inside EVERY section, sub-group by SWAT (step 4b) in order SWAT 1,2 → SWAT 3 → SWAT 4 → Khác: sub-header line `- SWAT 1,2`, its tasks indented below; empty sub-groups omitted.
+5. Report VN (copy-paste → whole report in ONE ```text block, bare IDs OK there): **Done / Done before / Doing / Todo**, ONE line per task, description inline (no summary block, no bare-ID lists): `- DP-XXXX — <việc làm, VN, ngắn> · <trạng thái>`. Inside EVERY section, sub-group by SWAT (step 4b) in order SWAT 1,2 → SWAT 3 → SWAT 4 → Khác: sub-header line `- SWAT 1,2`, its tasks indented below; empty sub-groups omitted.
    - Done = ONLY step-1 work (own dev commit INSIDE window).
    - Done before = step-4 ticket, code already in dev/release, own last commit BEFORE window. Flag "cần update status" ONLY on Linear ≠ git: status ∉ {Ready for Test, In Progress Prod, Failed Test} (QC/deploy waits), or Done/Prod while code not in dev.
    - Doing = code not in dev (step 2), or Linear In Progress/Failed Test/In Review without step-1 work.
