@@ -9,7 +9,9 @@
 #        (read log = /tmp/claude-uidoc-read-<sid>-<agent_id|main>; reset = rm)
 #     2. edit ADDS raw form tags / hardcoded colors (NEW > OLD count) → deny
 set -u
+. "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 AGENT=$(printf '%s' "$IN" | jq -r '.agent_id // "main"')
 FP=$(printf '%s' "$IN" | jq -r '.tool_input.file_path // empty')
@@ -22,11 +24,10 @@ if [ "${1:-}" = read ]; then
 fi
 
 case "$FP" in *.tsx|*.jsx|*.css|*.scss) ;; *) exit 0 ;; esac
-. "$(dirname "$0")/hook-lib.sh"
 # new file → nearest existing dir
 DIR=$(dirname "$FP")
 while [ ! -d "$DIR" ]; do DIR=$(dirname "$DIR"); done
-ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || exit 0
+ROOT=$(git_toplevel "$DIR") || exit 0 # same form as the logged FP paths (hook-lib)
 
 # 1. read-first: every UI doc of this repo must be in this agent's read log
 # (`ui` as a word part only — `*ui*` would match "guidelines")

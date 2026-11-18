@@ -35,8 +35,10 @@ name_profile() {
 # works on a live dir), drop Chrome's single-instance + LevelDB locks, name = repo name
 clone_profile() {
   rm -rf "$2"
-  # a file Chrome deletes mid-copy makes cp exit 1 — rest is fine
-  cp -cR "$1" "$2" || echo "browser-mcp: clone of $1 partial" >&2
+  # a file Chrome deletes mid-copy makes cp exit 1 — rest is fine; clonefile (-c) is macOS-only, else a plain copy
+  local clone=-cR
+  [[ $OSTYPE == darwin* ]] || clone=-R
+  cp "$clone" "$1" "$2" || echo "browser-mcp: clone of $1 partial" >&2
   find "$2" \( -name 'Singleton*' -o -name LOCK \) -delete
   name_profile "$2" "$NAME"
 }
@@ -82,8 +84,15 @@ BIN_DIR=$(cd "$(dirname "$0")" && pwd -P)
 # Chrome Beta = own app bundle, so Dock/shortcut reopen of the user's Chrome never lands here;
 # missing → fail fast with the install command
 BETA_APP="/Applications/Google Chrome Beta.app"
-[ -d "$BETA_APP" ] || { echo "browser-mcp: $BETA_APP missing — brew install --cask google-chrome@beta" >&2; exit 1; }
+WORK_TMP=/private/tmp
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then
+  # Windows: no app-bundle check (`--channel beta` finds the install); native Chrome/npx need C:\ paths, and
+  # scratchpads live under the Windows temp root.
+  WORK_TMP=$(cygpath -w "${TMPDIR:-/tmp}") BIN_DIR=$(cygpath -w "$BIN_DIR") PROFILE=$(cygpath -w "$PROFILE")
+else
+  [ -d "$BETA_APP" ] || { echo "browser-mcp: $BETA_APP missing — brew install --cask google-chrome@beta" >&2; exit 1; }
+fi
 # Drop the flags that block Chrome account sign-in / extensions
 exec npx chrome-devtools-mcp@latest --channel beta --userDataDir "$PROFILE" ${POS:+"--chromeArg=--window-position=$POS"} \
-  --workspace /private/tmp --workspace "$BIN_DIR" \
+  --workspace "$WORK_TMP" --workspace "$BIN_DIR" \
   --ignoreDefaultChromeArg=--enable-automation --ignoreDefaultChromeArg=--disable-extensions "$@"

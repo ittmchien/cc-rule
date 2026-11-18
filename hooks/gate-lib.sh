@@ -27,6 +27,9 @@ resolve_dir() {
   fi
 }
 
+# Windows: payload cwd → /c/… form (callers read it raw from the payload) so the scope test below matches $HOME.
+[ "$CC_WIN" = 1 ] && CWD=$(norm_path "$CWD")
+
 GITC_RAW=$(printf '%s' "$CMD" | grep -oE 'git[[:space:]]+-C[[:space:]]+[^[:space:]]+' | tail -1 | sed -E 's/^git[[:space:]]+-C[[:space:]]+//')
 CD_RAW=$(printf '%s' "$CMD" | grep -oE '(^|&&|;)[[:space:]]*cd[[:space:]]+[^&;]+' | tail -1 | sed -E 's/^(&&|;)?[[:space:]]*cd[[:space:]]+//; s/[[:space:]]+$//')
 
@@ -35,12 +38,13 @@ TARGET_DIR=""
 [ -z "$TARGET_DIR" ] && [ -n "$CD_RAW" ] && TARGET_DIR=$(resolve_dir "$CD_RAW")
 [ -z "$TARGET_DIR" ] && TARGET_DIR="$CWD"
 
-REPO_ROOT=$(git -C "$TARGET_DIR" rev-parse --show-toplevel 2>/dev/null)
+REPO_ROOT=$(git_toplevel "$TARGET_DIR")
 [ -z "$REPO_ROOT" ] && REPO_ROOT="$TARGET_DIR"
 
 # A linked worktree can live anywhere, but its git-common-dir always points
 # back at the MAIN checkout's .git — scope on that too.
 MAIN_GIT_DIR=$(git -C "$TARGET_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+[ "$CC_WIN" = 1 ] && MAIN_GIT_DIR=$(norm_path "$MAIN_GIT_DIR") # Git for Windows prints C:/…
 MAIN_ROOT="${MAIN_GIT_DIR%/.git}"
 
 # Git rules scope: only repos under ~/company (see global CLAUDE.md)
@@ -63,7 +67,7 @@ pending_code_hash() {
     pending_code_files . | while IFS= read -r f; do
       printf '%s %s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null || echo deleted)"
     done
-  ) | shasum -a 256 | cut -d' ' -f1
+  ) | sha_hash 256 | cut -d' ' -f1
 }
 
 # DRY: sorted unique pending CODE paths in repo $1 (tracked vs HEAD, staged,

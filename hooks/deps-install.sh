@@ -46,10 +46,13 @@ deps_files() {
     bun) echo bun.lock bun.lockb bunfig.toml ;;
   esac
 }
+# shasum (macOS) else coreutils sha1sum (Git for Windows): a command name, so xargs can run it.
+SHA1=shasum
+command -v shasum >/dev/null 2>&1 || SHA1=sha1sum
 deps_hash() {
   # shellcheck disable=SC2046 # word-split file list on purpose
   git -C "$TOP" ls-files -co --exclude-standard -z -- $(deps_files "$PM") '*package.json' |
-    (cd "$TOP" && xargs -0 shasum) | shasum | cut -d' ' -f1
+    (cd "$TOP" && xargs -0 "$SHA1") | "$SHA1" | cut -d' ' -f1
 }
 is_fresh() {
   [ -d "$TOP/node_modules" ] && [ "$(deps_hash)" = "$(cat "$STAMP" 2>/dev/null)" ]

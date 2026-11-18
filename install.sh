@@ -2,9 +2,17 @@
 # install: link this repo into picked AI tools. claude → ~/.claude items + skills, settings hooks, MCP, shell;
 # codex → ~/.codex/AGENTS.md (= rules/core.md, portable rules only) + CODEX_SKILLS. Real dst backed up to <name>.bak-<timestamp>.
 # Links are absolute → repo moved / home renamed: re-run to re-point. Bash 3.2 safe (macOS).
+# Windows (native): run from Git Bash (Git for Windows); needs jq (`winget install jqlang.jq`), git, node, rg, perl.
+# Dirs link as NTFS junctions (no admin, no Developer Mode), ~/.claude/CLAUDE.md = @import stub, Codex AGENTS.md =
+# copy (re-run after pulling). Degraded there: macOS dialogs/notifications, process/port gates (pgrep/lsof), zsh shell.
+# Windows first-run smoke (platform untested): `jq -n '"x"' | od -c` shows no \r inside a hook shell (BASH_ENV);
+# dump one hook payload (paths arrive C:\…); `git rev-parse --show-toplevel` prints C:/…; `type -a find sort` lists
+# /usr/bin first; one deny → touch marker → retry cycle passes; a skill under the junctioned ~/.claude/skills loads.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# win = Git Bash / MSYS2 / Cygwin on native Windows; $OSTYPE, same test as hooks/hook-lib.sh.
+case "${OSTYPE:-}" in darwin*) OS=mac ;; msys* | cygwin*) OS=win ;; *) OS=linux ;; esac
 CLAUDE_DIR="$HOME/.claude"
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 SUPPORTED=(claude codex)
@@ -28,21 +36,74 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# Windows preflight, before anything is touched: no jq = every gate silently off; $HOME must be the profile dir
+# Claude Code reads ~/.claude from. Then this run gets the hooks' shell fixes (jq -b, /usr/bin first; stack.sh too).
+win_preflight() {
+  command -v jq >/dev/null 2>&1 || { echo "error: jq missing — winget install jqlang.jq, then re-run" >&2; exit 1; }
+  if [ -n "${USERPROFILE:-}" ] && [ "$HOME" != "$(cygpath -u "$USERPROFILE")" ]; then
+    echo "error: \$HOME ($HOME) is not %USERPROFILE% ($USERPROFILE), where Claude Code keeps ~/.claude — fix HOME, re-run" >&2
+    exit 1
+  fi
+  . "$REPO_DIR/hooks/win-bash-env.sh"
+  export -f jq
+  echo "info windows: if Claude Code can't find Git Bash, set CLAUDE_CODE_GIT_BASH_PATH=$(cygpath -w "$(command -v bash)")"
+}
+if [ "$OS" = win ]; then win_preflight; fi
+
+# DRY: existing dst $1 → <dst>.bak-<timestamp> ($2 = label in the log line).
+backup_dst() {
+  local bak
+  bak="$1.bak-$(date +%Y%m%d%H%M%S)"
+  mv "$1" "$bak"
+  echo "back $2 -> $bak"
+}
+
 # DRY: one symlink step for every linked item. $1 = repo src, $2 = dst,
 # $3 = label; existing real dst backed up to <dst>.bak-<timestamp>.
 link_path() {
-  local src=$1 dst=$2 label=$3 bak
+  local src=$1 dst=$2 label=$3
+  if [ "$OS" = win ]; then link_path_win "$@"; return; fi
   if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
     echo "ok   $label: already linked"
     return
   fi
-  if [ -e "$dst" ] || [ -L "$dst" ]; then
-    bak="$dst.bak-$(date +%Y%m%d%H%M%S)"
-    mv "$dst" "$bak"
-    echo "back $label -> $bak"
-  fi
+  if [ -e "$dst" ] || [ -L "$dst" ]; then backup_dst "$dst" "$label"; fi
   ln -s "$src" "$dst"
   echo "link $label -> $src"
+}
+
+# Windows (symlinks need Developer Mode): dir → NTFS junction (no admin), "already linked" = dst resolves to src
+# (-ef), so a real dir that already IS the repo (hooks/state inside) is never moved; CLAUDE.md → @import stub;
+# any other file (Codex AGENTS.md) → copy. Stub/copy unchanged → ok, no .bak pile-up.
+link_path_win() {
+  local src=$1 dst=$2 label=$3 tmp q="'" w_src w_dst
+  if [ -d "$src" ]; then
+    if [ -d "$dst" ] && [ "$dst" -ef "$src" ]; then echo "ok   $label: already linked"; return; fi
+    if [ -e "$dst" ] || [ -L "$dst" ]; then backup_dst "$dst" "$label"; fi
+    w_src=$(cygpath -w "$src") w_dst=$(cygpath -w "$dst")
+    # PowerShell, not `cmd //c mklink /J`: MSYS argument conversion mangles the /J switch.
+    powershell.exe -NoProfile -Command \
+      "New-Item -ItemType Junction -Path '${w_dst//$q/$q$q}' -Target '${w_src//$q/$q$q}' | Out-Null"
+    echo "link $label -> $src (junction)"
+    return
+  fi
+  tmp=$(mktemp)
+  if [ "$(basename "$dst")" = CLAUDE.md ]; then printf '@%s\n' "$(import_ref "$src")" > "$tmp"; else cp "$src" "$tmp"; fi
+  if [ -f "$dst" ] && cmp -s "$tmp" "$dst"; then
+    rm -f "$tmp"
+    echo "ok   $label: up to date"
+    return
+  fi
+  if [ -e "$dst" ] || [ -L "$dst" ]; then backup_dst "$dst" "$label"; fi
+  mv "$tmp" "$dst"
+  echo "write $label <- $src (re-run install.sh after pulling if it is a copy)"
+}
+
+# CLAUDE.md @import path for file $1: ~/… under $HOME, else absolute C:/… (cygpath -m); spaces escaped `\ `.
+import_ref() {
+  local p
+  case "$1" in "$HOME"/*) p="~/${1#"$HOME"/}" ;; *) p=$(cygpath -m "$1") ;; esac
+  printf '%s' "$p" | sed 's/ /\\ /g' # sed, not ${p// /…}: replacement backslash rules differ in bash 5.2
 }
 
 # Tool found = its CLI on PATH or its config dir exists.
@@ -130,14 +191,25 @@ install_settings() {
   local portable hooks
   portable=$(sed -E "s#/Users/[^/\"]+#$HOME#g" "$src")
   hooks=$(printf '%s' "$portable" | jq '.hooks')
+  # Windows home may hold spaces: a command's leading $HOME/… word becomes "$HOME"/… (quoted args stay as is).
+  if [ "$OS" = win ]; then
+    hooks=$(jq 'walk(if type == "object" and (.command | type) == "string"
+      then .command |= sub("^\\$HOME/"; "\"$HOME\"/") else . end)' <<< "$hooks")
+  fi
 
   if [ -f "$dst" ]; then
     cp "$dst" "$dst.bak-$(date +%Y%m%d%H%M%S)"
     printf '%s' "$(jq --argjson h "$hooks" '.hooks = $h' "$dst")" > "$dst"
     echo "merge settings: .hooks replaced (previous file backed up)"
   else
-    printf '%s' "$portable" | jq '{hooks, permissions, model, effortLevel}' > "$dst"
+    printf '%s' "$portable" | jq --argjson h "$hooks" '{hooks: $h, permissions, model, effortLevel}' > "$dst"
     echo "write settings: $dst (hooks + permissions from example)"
+  fi
+  if [ "$OS" = win ]; then
+    # PowerShell tool off (Bash-matcher gates never see it); BASH_ENV = jq -b + /usr/bin first in every hook shell.
+    printf '%s' "$(jq --arg be "$(cygpath -m "$CLAUDE_DIR/hooks/win-bash-env.sh")" \
+      '.env = ((.env // {}) + {CLAUDE_CODE_USE_POWERSHELL_TOOL: "0", BASH_ENV: $be})' "$dst")" > "$dst"
+    echo "merge settings: env CLAUDE_CODE_USE_POWERSHELL_TOOL=0 + BASH_ENV"
   fi
 
   # statusLine runs the sibling cc-statusline repo through the stable link
@@ -148,16 +220,17 @@ install_settings() {
   local sl_repo sl_link="$CLAUDE_DIR/cc-statusline"
   sl_repo="$(dirname "$REPO_DIR")/cc-statusline"
   if [ -f "$sl_repo/index.js" ]; then
-    if [ -e "$sl_link" ] && [ ! -L "$sl_link" ]; then
-      local bak; bak="$sl_link.bak-$(date +%Y%m%d%H%M%S)"
-      mv "$sl_link" "$bak"
-      echo "back cc-statusline -> $bak"
+    if [ "$OS" = win ]; then
+      link_path "$sl_repo" "$sl_link" cc-statusline # junction (ln -s would copy)
+    else
+      if [ -e "$sl_link" ] && [ ! -L "$sl_link" ]; then backup_dst "$sl_link" cc-statusline; fi
+      ln -sfn "$sl_repo" "$sl_link"
     fi
-    ln -sfn "$sl_repo" "$sl_link"
   fi
   if [ -n "$node_bin" ] && [ -f "$sl_link/index.js" ]; then
-    # Portable statusLine: home prefix → literal $HOME
+    # Portable statusLine: home prefix → literal $HOME; Windows: both words quoted (C:\Program Files, home spaces)
     local sl_cmd="${node_bin/#$HOME/\$HOME} \$HOME/.claude/cc-statusline/index.js"
+    if [ "$OS" = win ]; then sl_cmd="\"${node_bin/#$HOME/\$HOME}\" \"\$HOME\"/.claude/cc-statusline/index.js"; fi
     printf '%s' "$(jq --arg c "$sl_cmd" \
       '.statusLine = {type:"command", command:$c, refreshInterval:1}' "$dst")" > "$dst"
     echo "wire statusLine -> $sl_link/index.js"
@@ -171,13 +244,22 @@ install_settings() {
 install_mcp() {
   command -v claude >/dev/null 2>&1 || { echo "skip mcp: claude CLI not found"; return; }
   chmod +x "$REPO_DIR/bin/browser-mcp.sh"
-  # MCP runs Chrome Beta (own app bundle, never the user's Chrome); failed install never aborts setup
-  [ -d "/Applications/Google Chrome Beta.app" ] || brew install --cask google-chrome@beta || echo "mcp: install Chrome Beta manually"
+  # MCP runs Chrome Beta (own app bundle, never the user's Chrome); failed install never aborts setup; brew = macOS
+  if [ "$OS" = mac ]; then
+    [ -d "/Applications/Google Chrome Beta.app" ] || brew install --cask google-chrome@beta || echo "mcp: install Chrome Beta manually"
+  else
+    echo "mcp: install Chrome Beta manually if missing (the MCP starts it with --channel beta)"
+  fi
   claude plugin uninstall playwright@claude-plugins-official >/dev/null 2>&1 || true
   for name in chrome-devtools chrome-devtools-guest playwright; do
     claude mcp remove "$name" -s user >/dev/null 2>&1 || true
   done
-  claude mcp add -s user chrome-devtools -- "$REPO_DIR/bin/browser-mcp.sh" >/dev/null
+  if [ "$OS" = win ]; then
+    # Native claude.exe can't exec a .sh: absolute Git bash.exe + script, both C:/… (cygpath -m)
+    claude mcp add -s user chrome-devtools -- "$(cygpath -m "$(command -v bash)")" "$(cygpath -m "$REPO_DIR/bin/browser-mcp.sh")" >/dev/null
+  else
+    claude mcp add -s user chrome-devtools -- "$REPO_DIR/bin/browser-mcp.sh" >/dev/null
+  fi
   echo "mcp: chrome-devtools registered"
 }
 
@@ -234,7 +316,8 @@ install_claude() {
   # repo-owned chrome-devtools entry wins). A failed restore never aborts install.
   "$REPO_DIR/bin/stack.sh" restore || echo "warn stack restore failed — rerun bin/stack.sh restore"
 
-  install_shell
+  # zsh functions: macOS/Linux only.
+  if [ "$OS" = win ]; then echo "skip shell: zsh functions are not ported to Windows"; else install_shell; fi
 }
 
 # Codex reads $CODEX_HOME/AGENTS.md + skills through symlinks; hooks/agents stay Claude-only.
@@ -247,6 +330,8 @@ install_codex() {
     link_path "$REPO_DIR/skills/$s" "$CODEX_DIR/skills/$s" "codex skills/$s"
   done
   echo "note codex: AGENTS.md = rules/core.md only (no Claude workflow rules/persona); hooks not ported"
+  # Codex has no @import: the Windows AGENTS.md is a copy that goes stale on pull.
+  if [ "$OS" = win ]; then echo "note codex: Windows AGENTS.md is a copy — re-run install.sh after pulling"; fi
 }
 
 for t in "${TARGETS[@]}"; do "install_$t"; done
@@ -254,7 +339,7 @@ for t in "${TARGETS[@]}"; do "install_$t"; done
 # Tools the hooks/rules shell out to. Missing ones are a warning, not a failure —
 # a hook that cannot find jq exits 0 and the session still works.
 MISSING=""
-for t in jq git node rg; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING $t"; done
+for t in jq git node rg perl; do command -v "$t" >/dev/null 2>&1 || MISSING="$MISSING $t"; done
 [ -n "$MISSING" ] && echo "warn missing tools:$MISSING — hooks using them will no-op"
 
 # CLAUDE.md Doc Input reads Office/ebook files via markitdown; failed install never aborts setup

@@ -9,6 +9,7 @@
 set -u
 . "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 SCRIPT=$(jq -r '.tool_input.script // empty' <<< "$IN" 2>/dev/null)
 if [ -z "$SCRIPT" ]; then
   FILE=$(jq -r '.tool_input.scriptPath // empty' <<< "$IN" 2>/dev/null)

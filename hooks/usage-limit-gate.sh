@@ -24,6 +24,7 @@ MARKER_DIR="${USAGE_LIMIT_MARKER_DIR:-/tmp}"
 
 # DRY: JSON shape lives in hook-lib pretool_decision; lib missing → fail open
 . "$(dirname "$0")/hook-lib.sh" 2>/dev/null || exit 0
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 deny() { pretool_decision deny "$1"; }
 
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"' 2>/dev/null) || exit 0

@@ -315,7 +315,7 @@ fi
 find "$HOME/.claude/hooks/state/branch-guard" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 2>/dev/null
 STATE_DIR="$HOME/.claude/hooks/state/branch-guard/$SID"
 mkdir -p "$STATE_DIR"
-STATE="$STATE_DIR/$(printf '%s' "$REPO_ROOT" | shasum | cut -c1-16)"
+STATE="$STATE_DIR/$(root_key "$REPO_ROOT")" # DRY: same key as repo lock / next-kill marks
 # branch-guard fix: a branch THIS session creates (marker-approved above) or
 # checks out is its own — record it; the hook runs pre-command, so commit/push
 # chained after the switch targets it too. Branch switched by another chat

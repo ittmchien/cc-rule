@@ -25,6 +25,8 @@ die() { echo "stack: $*" >&2; exit 1; }
 json_or_empty() { if [ -f "$1" ]; then cat "$1"; else echo '{}'; fi; }
 
 snapshot() {
+  # The macOS machine is the source of truth: a Windows/Linux snapshot would rewrite its plugin/MCP lists.
+  [[ $OSTYPE == darwin* ]] || die "snapshot runs on macOS only (restore works everywhere)"
   [ -f "$EXAMPLE" ] || die "missing $EXAMPLE"
 
   local tmp
