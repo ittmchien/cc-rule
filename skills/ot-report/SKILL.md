@@ -1,11 +1,13 @@
 ---
 name: ot-report
-description: OT report, CLAUDE.md OT Auto-Log (net hours per day from ot-auto-log intervals, From/To, per-task full work-item Detail, only bug line tagged Fix bug/release, CSV to ~/Downloads, archive ask). Triggers - "report OT", "tổng hợp OT", or Daily Report step 8 (month-end, auto).
+description: OT report (net hours per day from ot-auto-log intervals, per-task Detail, CSV to ~/Downloads, archive ask; OT type meanings). Triggers - "report OT", "tổng hợp OT", or Daily Report step 8 (month-end, auto).
 ---
 
 # OT Report
 
-Data sources (written by `ot-auto-log.sh`; ot_type meanings = CLAUDE.md OT Auto-Log):
+OT type (`ot_type`, one answer per OT SESSION, covers every chat in it; new OT session → asked again): `bug` = `Fix bug/release` (incl. self-initiated OT), `adhoc` = `Additional adhoc task, specifically requested OT` (someone requested it), `none` = personal work (not OT; excluded from CSV/report). Untyped turns take the session type at flush.
+
+Data sources (written by `ot-auto-log.sh`):
 - State dir `~/.claude/hooks/state/ot-log/` (NOT `~/.claude/state/`): `open-session` = `start,last-seen` (end = last stop; shared by all chats); `turn-start-<sid>` = per-chat turn start (parallel chats never drop each other's turns); `intervals.csv` = one `turn_start,turn_end,repo,branch,ticket,ot_type` per turn (ticket = `DP-XXXX` from branch; old rows 2 cols).
 - New workday's first prompt flushes the session → `~/company/ot-auto-log.csv` (`start,end,ot_type`, gross span; one row per type, span from that type's intervals).
 

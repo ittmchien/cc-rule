@@ -23,6 +23,6 @@ if usage_tools_blocked "$SID"; then
     '{systemMessage:$r}'
   exit 0
 fi
-jq -cn --arg r "Hotfix Flow (global CLAUDE.md): after MR dev, checkout $ORIG, git merge $REL (Merge Branch rule 2-6), push, then stop. User said skip -> rm $MARK" \
+jq -cn --arg r "Hotfix Flow (global CLAUDE.md): after MR dev, checkout $ORIG, git merge $REL (skill merge-branch 2-6), push, then stop. User said skip -> rm $MARK" \
   '{decision:"block",reason:$r}'
 exit 0

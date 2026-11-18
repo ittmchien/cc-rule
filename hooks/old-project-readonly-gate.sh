@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse (Edit|Write|MultiEdit|NotebookEdit|Bash): CLAUDE.md "Old Project Reference" — ~/company/diaflow-admin
+# PreToolUse (Edit|Write|MultiEdit|NotebookEdit|Bash): core.md "Old Project Reference" — ~/company/diaflow-admin
 # is a read-only reference. A session whose cwd is OUTSIDE it must not write inside it: Edit/Write/NotebookEdit
 # target, or a Bash write target (bash-write-targets-lib.sh). A session whose cwd is inside it flows free.
 # Applies to subagents too. No override marker: start the session from inside diaflow-admin to edit it.
@@ -36,7 +36,7 @@ while read -r t; do
   [ -n "$t" ] || continue
   case "$t" in "~/"*) t="$HOME/${t#\~/}" ;; /*) ;; *) t="$CWD/$t" ;; esac
   in_old "$t" || continue
-  pretool_decision deny "CLAUDE.md Old Project Reference: ~/company/diaflow-admin is a read-only reference ('src cũ'/'project cũ') — target $t is inside it. Do NOT edit it; make the change in the current project instead (read the old code, port it)."
+  pretool_decision deny "core.md Old Project Reference: ~/company/diaflow-admin is a read-only reference ('src cũ'/'project cũ') — target $t is inside it. Do NOT edit it; make the change in the current project instead (read the old code, port it)."
   exit 0
 done <<< "$TARGETS"
 exit 0

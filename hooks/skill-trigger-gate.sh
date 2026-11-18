@@ -15,6 +15,8 @@ export LC_ALL=en_US.UTF-8 # UTF-8 so -i folds Vietnamese capitals (CHUẨN BỊ)
 # NFD-typed Vietnamese (decomposed diacritics) misses the literals; add words per real miss.
 # commit-flow: request phrases only — bare word in prose ("push notification", "đẩy nút lên header") isn't one;
 # typos/paraphrases ("comiit push") → model self-loads from the skill description.
+# read-task: đọc/xem + ≤3 words + "task(s)", plus a ticket ID or task link ("xem task list" alone isn't one);
+# or the whole prompt is one Linear/ClickUp issue link (a link inside another request isn't one).
 TRIGGERS='commit-flow :: \bcommit\W+((and|và|rồi)\W+)?push\b|\b(commit|push)\W+(code|lên|đi|di|hết|dần|all)\b|\bđẩy\W+(code|dev|lên dev)\b
 merge-branch :: \bpull [a-z0-9]|\bfix conflict|\bconflict [a-z0-9] :: !pull request
 daily-report :: daily report
@@ -23,6 +25,8 @@ deploy-prod :: \bmerge\b.*\bdeploy\b
 hotfix-flow :: tạo hotfix|\bhotfix dp-[0-9]+|\bmr (public-app|admin-portal) dev\b
 mr-prep :: chuẩn bị mr|viết mr|\bmr (dev|release|main|master|uat|staging|deploy/[^ ]+)([^a-z0-9]|$)|^[[:space:]]*mr [a-z0-9._]*[/_0-9.-][a-z0-9/_.-]* :: !\bmr (public-app|admin-portal) dev\b
 mr-review-feedback :: code review
+read-task :: \b(đọc|xem)(\s+\S+){0,3}\s+tasks?\b :: \b(dp-[0-9]+|cu-[0-9a-z]+)\b|linear\.app/|clickup\.com/t/
+read-task :: ^\s*https?://(linear\.app/\S+/issue/|app\.clickup\.com/t/)\S+\s*$
 sync-release :: sync release vào
 tdd-split :: \b(tdd|sdd|test-driven|spec-driven|red-green-refactor)\b
 ot-report :: \b(report|tổng hợp) ot([^a-z0-9]|$)'

@@ -20,5 +20,5 @@ marker_fresh "$VERIFIED" && exit 0
 has_running_agents "$IN" && exit 0
 
 cat <<EOF
-{"decision":"block","reason":"Completion Check (global CLAUDE.md): code was edited this turn — re-verify the WHOLE task before finishing. rg every call site / sibling case, confirm no spot was fixed while others were left. Fix any misses. When the task is fully done, run: touch $VERIFIED ; then stop."}
+{"decision":"block","reason":"Completion Check (core.md): code was edited this turn — re-verify the WHOLE task before finishing. rg every call site / sibling case, confirm no spot was fixed while others were left. Fix any misses. When the task is fully done, run: touch $VERIFIED ; then stop."}
 EOF

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook (Bash git commit): enforce CLAUDE.md "Commit Messages" rule —
+# PreToolUse hook (Bash git commit): enforce core.md "Commit Messages" rule —
 # max 50 files per commit. Big single-task changes must be split into logical
 # commits so review/revert stays workable. Company-repo scope via gate-lib.sh.
 set -u
@@ -34,4 +34,4 @@ fi
 COUNT=$(printf '%s\n' "$FILES" | grep -c . )
 [ "$COUNT" -le "$MAX" ] && exit 0
 
-decide deny "CLAUDE.md Commit Messages: $COUNT files in this commit — max $MAX. Split into logical commits (per feature/area/layer), each staged explicitly with 'git add <paths>' and committed separately. Same ticket ID footer on every commit."
+decide deny "core.md Commit Messages: $COUNT files in this commit — max $MAX. Split into logical commits (per feature/area/layer), each staged explicitly with 'git add <paths>' and committed separately. Same ticket ID footer on every commit."

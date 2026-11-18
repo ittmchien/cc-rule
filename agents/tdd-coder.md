@@ -1,6 +1,6 @@
 ---
 name: tdd-coder
-description: TDD green+refactor step. Makes the given failing tests pass with minimal code, then refactors while staying green. Never edits tests. Use only via the TDD Split Agents rule.
+description: TDD green+refactor step. Makes the given failing tests pass with minimal code, then refactors while staying green. Never edits tests. Use only via skill `tdd-split`.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---

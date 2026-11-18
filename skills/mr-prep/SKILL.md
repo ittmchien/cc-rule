@@ -1,6 +1,6 @@
 ---
 name: mr-prep
-description: MR Title & Description, user creates the MR manually (ask target, own commits only, review, conventional title with DP IDs, "## Changes" desc, prefilled GitLab/GitHub new-MR link, tag link for release). Triggers - ONLY explicit ask "chuẩn bị MR", "viết MR", "MR <branch>" (branch = target base, e.g. dev, release).
+description: MR Title & Description, user creates the MR manually (target, own commits, review, title with DP IDs, "## Changes" desc, prefilled new-MR link, tag link for release). Triggers - ONLY explicit ask "chuẩn bị MR", "viết MR", "MR <branch>" (branch = target base, e.g. dev, release).
 ---
 
 # MR Title & Description (user creates MR manually)
@@ -17,5 +17,5 @@ description: MR Title & Description, user creates the MR manually (ask target, o
    Before first link send: `git fetch origin --prune` → source branch on origin (`git rev-parse --verify -q origin/<current>`, no `ls-remote`) and nothing unpushed (`git rev-list origin/<current>..HEAD` empty); else push per rules first (`push -u origin <current>`), re-check, then send. Exception: step-1 merge still in flight (unresolved / commit queued) → pre-merge own commits on origin suffice; merge commit pushed after typecheck.
    Chat: markdown hyperlink on target branch name, never bare URL: `[<base>](<url>)` (e.g. `[dev](…)`, `[admin-portal/dev](…)`); several MRs → one link per line. Sent → save each, own Bash call: `~/.claude/hooks/mr-link.sh save <repo-root> <source> <base> '<md-link>'` (step 7).
 5b. `<base>` = `release`/`<p>/release` → AUTO after MR link: tag link per series `<web>/-/tags/new?tag_name=<next>&ref=<base>`. Series (`fetch --tags` first): diff touches `apps/<p>/` + `<p>-v*` tags exist → `<p>-v*`; touches elsewhere → `v*`; `<base>` = `<p>/release` → `<p>-v*` only. `<next>`: `v*` patch = 3 digits (`v1.3.313`); 4-digit patch = hotfix of that version (`v1.3.3131` = 1st hotfix of `v1.3.313`) → never a base for `+1`. Normal deploy (source not `hotfix/*`) → highest 3-digit-patch tag + 1 (`v1.3.314`); `hotfix/*` into the live version → that version's patch + next unused 4th digit (`v1.3.3131`, `…3132`). `<p>-v*` → top non-hotfix tag + patch. Never pick `--sort=-v:refname` top blindly (`v1.3.3003` outranks `v1.3.313`). Note: tag AFTER merge.
-6. NO MR/tag creation → CLAUDE.md MR Title & Description 6 (`git-rules-guard.sh`).
+6. NO MR/tag creation → core.md MRs & Tags; tag links → CLAUDE.md MR Title & Description 6.
 7. Later replies resend saved link → CLAUDE.md MR Title & Description 7.

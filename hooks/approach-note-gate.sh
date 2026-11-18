@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stop (main loop): CLAUDE.md "Approach Note" — code edited this turn (edit-dirty
+# Stop (main loop): core.md "Approach Note" — code edited this turn (edit-dirty
 # marker, same as completion-check-gate.sh) → final reply must carry a `Cách làm:`
 # section. Missing → block once per dirty mtime (ASKED holds the mtime it asked for;
 # a later edit = new mtime = asks again). Defers while subagent/workflow tasks run.
@@ -21,4 +21,4 @@ is_subagent "$IN" && exit 0
 has_running_agents "$IN" && exit 0
 printf '%s' "$IN" | jq -r '.last_assistant_message // empty' | grep -q 'Cách làm:' && exit 0
 printf '%s\n' "$STAMP" > "$ASKED"
-jq -cn '{decision:"block",reason:"Approach Note rule (global CLAUDE.md): code was edited this turn. Add a `**Cách làm:**` section (Vietnamese) to the final report: per change, the idea/technique chosen and why (e.g. flex vs grid, Map vs find, hook vs rule text) and what the code does, in plain words — no code dump. Place it before any `Summary:` line."}'
+jq -cn '{decision:"block",reason:"core.md Approach Note: code was edited this turn. Add a `**Cách làm:**` section (Vietnamese) to the final report: per change, the idea/technique chosen and why (e.g. flex vs grid, Map vs find, hook vs rule text) and what the code does, in plain words — no code dump. Place it before any `Summary:` line."}'

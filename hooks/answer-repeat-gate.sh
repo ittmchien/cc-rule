@@ -1,5 +1,5 @@
 #!/bin/bash
-# CLAUDE.md "Answer Questions": a user question gets a short summary of the answer at the END
+# core.md "Answer Questions": a user question gets a short summary of the answer at the END
 # of the final report, labelled `Summary:`.
 #   answer-repeat-gate.sh prompt  UserPromptSubmit: prompt looks like a question → flag sid
 #   answer-repeat-gate.sh stop    Stop (main loop): flagged and the reply tail lacks
@@ -34,4 +34,4 @@ rm -f "$FLAG"
 [ "$(printf '%s' "$IN" | jq -r '.stop_hook_active // false')" = true ] && exit 0
 # compat: `Trả lời:` still passes for chats that loaded the old rule text before the rename
 printf '%s' "$IN" | jq -r '.last_assistant_message // empty' | tail -c 2000 | grep -qE 'Summary:|Trả lời:' && exit 0
-jq -cn '{decision:"block",reason:"Answer Questions rule (global CLAUDE.md): the user asked a question this turn. End the final report with a `**Summary:**` line: short summary of the answer (Vietnamese)."}'
+jq -cn '{decision:"block",reason:"core.md Answer Questions: the user asked a question this turn. End the final report with a `**Summary:**` line: short summary of the answer (Vietnamese)."}'

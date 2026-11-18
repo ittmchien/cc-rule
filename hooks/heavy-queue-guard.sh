@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook (Bash): Typecheck Queue rule (global CLAUDE.md). Heavy runs
+# PreToolUse hook (Bash): Heavy Run Queue rule (global CLAUDE.md). Heavy runs
 # must serialize machine-wide through typecheck-queue.sh (atomic lock):
 #   - typecheck, unless husky pre-commit already does it → then it's a hard
 #     block (commit covers it); TYPECHECK_FORCE=1 escapes
@@ -144,7 +144,7 @@ if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
      && git -C "$ROOT" diff --cached --name-only HEAD 2>/dev/null | grep -qE '(^|/)(package\.json|yarn\.lock|pnpm-lock\.yaml|package-lock\.json|bun\.lockb?)$' \
      && ! (cd "$ROOT" && "$DEPS_SH" fresh) \
      && ! printf '%s' "$CMD_NORM" | grep -qE '(^|[;&|][[:space:]]*)(yarn([[:space:]]+install[^;&|]*)?|(pnpm|npm|bun)[[:space:]]+(install|ci)[^;&|]*|[^;&|[:space:]]*deps-install\.sh)[[:space:]]*&&.*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit([[:space:]]|$)'; then
-    deny "Merge deps (global CLAUDE.md Merge Branch rule): this merge changes package.json/lockfile — husky typecheck would run against stale node_modules (TS2307). Install first, same queue slot: ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit --no-edit' with run_in_background: true (keep your own commit flags if any)."
+    deny "Merge deps (skill merge-branch): this merge changes package.json/lockfile — husky typecheck would run against stale node_modules (TS2307). Install first, same queue slot: ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit --no-edit' with run_in_background: true (keep your own commit flags if any)."
     exit 0
   fi
   if printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh'; then
@@ -234,5 +234,5 @@ fi
 printf '%s' "$CMD" | grep -q 'typecheck-queue\.sh' && exit 0
 
 # allowed but must serialize via wrapper (machine-wide atomic lock)
-deny "Typecheck Queue (global CLAUDE.md): rerun serialized — ~/.claude/hooks/typecheck-queue.sh <your command> — with run_in_background (may wait for another typecheck to finish). Tell user it is queued if it does not start immediately."
+deny "Heavy Run Queue (global CLAUDE.md): rerun serialized — ~/.claude/hooks/typecheck-queue.sh <your command> — with run_in_background (may wait for another typecheck to finish). Tell user it is queued if it does not start immediately."
 exit 0

@@ -37,7 +37,7 @@ for d in "$ROOT"/docs/standards/*.md; do
   grep -qxF "$d" "$READ_LOG" 2>/dev/null || UNREAD="$UNREAD $d"
 done
 if [ -n "$UNREAD" ]; then
-  pretool_decision deny "UI docs first (CLAUDE.md Frontend in a repo): Read these repo UI docs (Read tool) before editing $FP, then follow them — component reuse, design tokens, size variants:$UNREAD"
+  pretool_decision deny "UI docs first (CLAUDE.md Task Routing, Frontend row): Read these repo UI docs (Read tool) before editing $FP, then follow them — component reuse, design tokens, size variants:$UNREAD"
   exit 0
 fi
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreToolUse hook (Bash git/glab/gh): enforce the deterministic git rules from
-# global CLAUDE.md (Task Hygiene branch rule, no `git add -A`, Merge-Branch
+# global CLAUDE.md + skill merge-branch (Task Hygiene branch rule, no `git add -A`, merge
 # direction, MR-is-text-only, no add/commit/push chaining, no worktrees,
 # confirmed deletes, hotfix-sync marker). Company-repo scope via gate-lib.sh;
 # rebase/force-push checks run machine-wide before it.
@@ -27,7 +27,7 @@ decide() { pretool_decision "$1" "$2"; exit 0; }
 RB_MARK="/tmp/claude-rebase-ok-$SID"
 rebase_gate() { # $1 = what was matched
   if marker_fresh "$RB_MARK"; then rm -f "$RB_MARK"; return 0; fi # one-shot, TTL (hook-lib)
-  decide deny "CLAUDE.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for it THIS message -> touch $RB_MARK ; retry (no re-ask)."
+  decide deny "core.md Merge Never Rebase: $1 — use merge instead (git pull / git merge origin/<base>), resolve conflicts inside the merge. User explicitly asked for it THIS message -> touch $RB_MARK ; retry (no re-ask)."
 }
 # Match against a copy with quoted segments blanked: `git commit -m "... git
 # rebase ..."` is prose, not an invocation, and the raw regex denied it.
@@ -69,7 +69,7 @@ if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}worktree[[:space:]]+add([[:space:
   decide deny "CLAUDE.md Task Hygiene: single checkout, no worktrees. User explicitly asked for a worktree -> touch $WT_MARK ; retry (no re-ask)."
 fi
 
-# Daily Report step 7 / Task Switch step 3: branch deletes and stash
+# Skill daily-report step 7 / Task Switch step 3: branch deletes and stash
 # drop/clear need a user-confirmed marker, consumed here — one command each
 DESTROY_MARK="/tmp/claude-destroy-ok-$SID"
 destroy_gate() { # $1 = deny reason
@@ -79,16 +79,16 @@ destroy_gate() { # $1 = deny reason
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}branch[^;&|]*[[:space:]](-[a-zA-Z]*[dD][a-zA-Z]*|--delete)([[:space:]]|$)" ||
    printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}push[^;&|]*[[:space:]](-d|--delete|:[^[:space:]]+)([[:space:]]|$)"; then
   # hotfix-flow -test freshness: stale local -test (origin gone, no local-only commits) is an auto delete
-  destroy_gate "CLAUDE.md Daily Report step 7: delete a branch only after the user picked it via AskUserQuestion (local-only -test, no commits outside origin/dev → auto). Hotfix Flow -test freshness: origin/<x>-test gone + no local-only commits → auto."
+  destroy_gate "Skill daily-report step 7: delete a branch only after the user picked it via AskUserQuestion (local-only -test, no commits outside origin/dev → auto). Hotfix Flow -test freshness: origin/<x>-test gone + no local-only commits → auto."
 fi
 if printf '%s' "$RB_CMD" | grep -qE "${GIT_SUB}stash[[:space:]]+(drop|clear)([[:space:]]|$)"; then
   destroy_gate "CLAUDE.md Task Switch step 3: drop a stash only after re-verifying right before (git stash list + git stash show <ref>: label/files match)."
 fi
 
-# MR Title & Description rule (step 6): NO MR/tag/release creation — text +
+# core.md MRs & Tags: NO MR/tag/release creation — text +
 # links only, no marker escape. Covers CLI, raw API (glab/gh api, curl) and git
 # tag creation/pushing so no route around the `mr create` block exists.
-MR_DENY="CLAUDE.md MR rule: never create MRs/PRs/tags/releases (CLI, API, git tag/push --tags) — output copy-paste-ready title + description + prefilled link (and tag link: ref=<branch>, never a SHA) instead; the user creates them manually."
+MR_DENY="core.md MRs & Tags: never create MRs/PRs/tags/releases (CLI, API, git tag/push --tags) — output copy-paste-ready title + description + prefilled link (and tag link: ref=<branch>, never a SHA) instead; the user creates them manually."
 if printf '%s' "$CMD" | grep -qE '(glab[[:space:]]+mr[[:space:]]+(create|new)|gh[[:space:]]+pr[[:space:]]+create|(glab|gh)[[:space:]]+release[[:space:]]+create)([[:space:]]|$)'; then
   decide deny "$MR_DENY"
 fi
@@ -129,14 +129,14 @@ fi
 # from `push -u origin <new>` afterward
 if printf '%s' "$CMD_NORM" | grep -qE '(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC])[^;&|]*[[:space:]](--track|-t)?[[:space:]=]*origin/' ||
    printf '%s' "$CMD_NORM" | grep -qE '(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC])[^;&|]*[[:space:]](--track|-t)([[:space:]=]|$)'; then
-  decide deny "CLAUDE.md Branch Base & Sync: never 'checkout -b <new> origin/<base>' or --track — that upstreams the new branch into its base. Do: git fetch origin --prune; git checkout <base>; git pull; git checkout -b <new>; git push -u origin <new>."
+  decide deny "core.md Branch Base & Sync: never 'checkout -b <new> origin/<base>' or --track — that upstreams the new branch into its base. Do: git fetch origin --prune; git checkout <base>; git pull; git checkout -b <new>; git push -u origin <new>."
 fi
 
 # Task Hygiene: branch creation needs user approval — unless the user already
 # asked for it this turn (Claude touches the one-shot marker, no re-ask)
 # CMD_NORM keeps `bash -lc 'git checkout -b x'` payloads (not quote-blanked like RB_CMD).
 if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(checkout[[:space:]]+-[^[:space:]]*[bB]|switch[[:space:]]+-[^[:space:]]*[cC]|branch[[:space:]]+[^-[:space:]])'; then
-  # Branch Naming rule: <type>/<slug> — never Linear's gitBranchName (username/...). Checked before the
+  # Branch Base & Sync (name): <type>/<slug> — never Linear's gitBranchName (username/...). Checked before the
   # approval marker so a bad name doesn't burn it. User named this exact branch → name marker, which
   # also counts as the branch approval (one override, no second deny).
   # Every created branch in the command is checked; the first bad name is reported.
@@ -145,7 +145,7 @@ if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]
   BMARK="/tmp/claude-branch-ok-$SID"
   if [ -n "$NEW_BRANCH" ]; then
     # one-shot branch-name-ok, TTL (hook-lib marker_fresh)
-    marker_fresh "$NMARK" || decide deny "CLAUDE.md Branch Naming: '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/dp-XXXX-<short-kebab> only for urgent prod bug, via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
+    marker_fresh "$NMARK" || decide deny "core.md Branch Base & Sync (name): '$NEW_BRANCH' must be <type>/<slug> — type feat|fix|chore|refactor (hotfix/dp-XXXX-<short-kebab> only for urgent prod bug, via hotfix-flow), slug dp-XXXX-<short-kebab> (e.g. fix/dp-3843-trigger-dropdown-align); never Linear's gitBranchName (username prefix). User named this exact branch -> touch $NMARK ; retry (also covers branch approval)."
     rm -f "$NMARK"; touch "$BMARK"
   fi
   if marker_fresh "$BMARK"; then # one-shot, TTL (hook-lib)
@@ -155,10 +155,10 @@ if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]
   fi
 fi
 
-# Task Hygiene: stage only this task's files — never sweep-stage
+# core.md Commit Messages (per task): stage only this task's files — never sweep-stage
 # bypass fix: `\./?` also catches `git add ./`
 if printf '%s' "$CMD_NORM" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add[[:space:]]+(-A|--all|-a[[:space:]]*$|\./?([[:space:]]|$))'; then
-  decide deny "CLAUDE.md Task Hygiene: never 'git add -A' / 'git add .' — stage only this task's files explicitly by path."
+  decide deny "core.md Commit Messages (per task): never 'git add -A' / 'git add .' — stage only this task's files explicitly by path."
 fi
 
 BRANCH=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null)
@@ -272,7 +272,7 @@ if printf '%s' "$BRANCH" | grep -qE '[-_]test$'; then
   fi
 fi
 
-# Merge Branch rule: direction ALWAYS source -> current; never merge/push current into protected
+# Skill merge-branch: direction ALWAYS source -> current; never merge/push current into protected
 PROT='(^|[/_-])(dev|main|master|uat|staging|release)([/_-]|$)'
 # Work on dev the user allowed/asked → one-shot dev-ok marker unlocks it for the whole command (merge into a
 # dev-only branch, `<src>:dev` refspec pushes); any other protected base in the command stays denied.
@@ -291,7 +291,7 @@ SEGS=$(printf '%s' "$CMD_NORM" | sed -E 's/\\[;&|]/_/g' | tr ';&|' '\n\n\n')
 if [[ "$BRANCH" != sync/* ]] && printf '%s' "$BRANCH" | grep -qE "$PROT" &&
    printf '%s\n' "$SEGS" | grep -E "${GIT_SUB}merge([[:space:]]|$)" |
      grep -qvE "${GIT_SUB}merge[[:space:]]+--(abort|continue|quit|skip)"; then
-  is_dev_only "$BRANCH" || decide deny "CLAUDE.md Merge Branch rule: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
+  is_dev_only "$BRANCH" || decide deny "Skill merge-branch: current branch '$BRANCH' is protected — never merge INTO it. Direction is always source -> feature branch."
   NEEDS_DEV_OK=1
 fi
 # Every `<src>:[refs/heads/]<protected>` refspec of every push segment (multi-refspec, chained pushes);
@@ -300,12 +300,12 @@ PUSH_TARGETS=$(printf '%s\n' "$SEGS" | grep -E "${GIT_SUB}push([[:space:]]|$)" |
   grep -oE "[^[:space:]]+:(refs/heads/)?(dev|main|master|uat|staging|release)([[:space:]]|$)" |
   grep -vE '^[^:]*@[^:]*\.[^:]*:' | sed -E 's/.*://; s#^refs/heads/##; s/[[:space:]]+$//')
 for t in $PUSH_TARGETS; do
-  [ "$t" = dev ] || decide deny "CLAUDE.md Merge Branch rule: never push a branch into a protected base ($t) via refspec."
+  [ "$t" = dev ] || decide deny "Skill merge-branch: never push a branch into a protected base ($t) via refspec."
   NEEDS_DEV_OK=1
 done
 # ponytail: marker spent here even if a later gate (branch rule below) denies the command; re-touch then.
 if [ "$NEEDS_DEV_OK" -eq 1 ]; then
-  marker_fresh "$DEV_MARK" || decide deny "CLAUDE.md Branch Base & Sync: work ON dev (merge into it / push :dev) needs the user's OK. $DEV_HINT"
+  marker_fresh "$DEV_MARK" || decide deny "core.md Branch Base & Sync: work ON dev (merge into it / push :dev) needs the user's OK. $DEV_HINT"
   rm -f "$DEV_MARK"
 fi
 

@@ -3,6 +3,7 @@
 # repo (session cwd; linked worktree → main checkout's name), display name = repo name,
 # seeded once from the logged-in legacy guest profile. Opens on the external
 # display. Master held by another chat on the same repo → throwaway APFS clone.
+# Dead sessions' clones + oversized idle caches pruned at SessionStart (hooks/browser-profile-prune.sh).
 set -euo pipefail
 SEED_DIR="$HOME/.cache/chrome-devtools-mcp/chrome-devtools"
 # PROFILE_ROOT, CLONE_ROOT, dir_busy, clone_master, cookie_sync (shared with browser-close-stop.sh)

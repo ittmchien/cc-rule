@@ -27,7 +27,7 @@ normalize_cmd "$CMD" | grep -qE "${GIT_SUB}commit[^;&|]*[[:space:]](-[a-zA-Z]*a[
 # Deletions excluded (--diff-filter=d): nothing left to trim → old ok-marker path.
 RULE_FILES=$(git -C "$REPO_ROOT" diff "$RANGE" --name-only --diff-filter=d 2>/dev/null | grep -E '^(CLAUDE\.md|(skills|agents|commands|rules)/)')
 
-TRIM_HOW="Rule repo commit: trim the pending diff first — duplicated/verbose comments & headers, dead or redundant code, repeated rule text (rule lives in ONE place: skill or CLAUDE.md), long sentences → terse caveman style; keep behavior."
+TRIM_HOW="Rule repo commit: trim the pending diff first — duplicated/verbose comments & headers, dead or redundant code, repeated rule text (rule lives in ONE place: skill, CLAUDE.md or rules/core.md), long sentences → terse caveman style; keep behavior."
 if [ -z "$RULE_FILES" ]; then
   is_subagent "$IN" && exit 0 # subagents can't touch markers (marker-guard) — main loop owns this gate
   MARKER=$(rule_trim_marker "$SID")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook (Bash git commit): enforce CLAUDE.md "Commit Messages" rule —
+# PreToolUse hook (Bash git commit): enforce core.md "Commit Messages" rule —
 # subject <100 chars (overflow -> body), body lines <=100, bare DP-XXXX or
 # CU-<id> ticket footer. Company-repo scope via gate-lib.sh.
 # Deterministic gate so the rule fires without relying on Claude recalling it
@@ -48,7 +48,7 @@ fi
 SUBJECT=$(printf '%s\n' "$MSG" | head -1)
 LEN=${#SUBJECT}
 if [ "$LEN" -ge 100 ]; then
-  decide deny "CLAUDE.md Commit Messages: subject is $LEN chars — must be <100 (else commitlint fails). Shorten the subject; move detail to the body. Subject: '$SUBJECT'"
+  decide deny "core.md Commit Messages: subject is $LEN chars — must be <100 (else commitlint fails). Shorten the subject; move detail to the body. Subject: '$SUBJECT'"
 fi
 
 # Conventional subject (Commit Messages rule): type(scope)!: text. Merge commits
@@ -58,14 +58,14 @@ IS_MERGE=0
 is_merging "$REPO_ROOT" && IS_MERGE=1 # DRY: shared MERGE_HEAD test (hook-lib)
 if [ "$IS_MERGE" -eq 0 ] && ! printf '%s' "$SUBJECT" | grep -qE '^(Merge |Revert ")' &&
    ! printf '%s' "$SUBJECT" | grep -qE '^(feat|fix|chore|docs|refactor|test|perf|style|build|ci|revert)(\([^)]+\))?!?: .+'; then
-  decide deny "CLAUDE.md Commit Messages: subject must be conventional — '<type>(<scope>)?: <text>' with type in feat|fix|chore|docs|refactor|test|perf|style|build|ci|revert (e.g. 'fix(builder): keep popover on caret'). Subject: '$SUBJECT'"
+  decide deny "core.md Commit Messages: subject must be conventional — '<type>(<scope>)?: <text>' with type in feat|fix|chore|docs|refactor|test|perf|style|build|ci|revert (e.g. 'fix(builder): keep popover on caret'). Subject: '$SUBJECT'"
 fi
 
 # commitlint body-max-line-length: every body line must be <=100 chars too —
 # subject-only checking let long bullets through and commitlint kept failing
 LONG=$(printf '%s\n' "$MSG" | awk 'NR>1 && length($0)>100 {printf "line %d (%d chars): %s\n", NR, length($0), substr($0,1,70); exit}')
 if [ -n "$LONG" ]; then
-  decide deny "CLAUDE.md Commit Messages: body line over 100 chars (commitlint body-max-line-length fails). Wrap or split it into shorter bullets. $LONG"
+  decide deny "core.md Commit Messages: body line over 100 chars (commitlint body-max-line-length fails). Wrap or split it into shorter bullets. $LONG"
 fi
 
 # Ticket footer: last non-empty line is a bare ticket ID after a blank line, never
@@ -87,7 +87,7 @@ if [ "$IS_MERGE" -eq 0 ] && [ "$IS_NO_TICKET_REPO" -eq 0 ]; then
   # Subject bans both trackers' IDs, not only this repo's.
   if [ "$HAS_FOOTER" != 1 ] || printf '%s' "$SUBJECT" | grep -qE 'DP-[0-9]+|CU-[0-9a-z]+'; then
     HINT=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null | grep -oiE 'DP-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')
-    decide deny "CLAUDE.md Commit Messages: last line must be bare ticket ID $TICKET_FMT after a blank line, never in subject. Source: user's message > Linear/ClickUp task being worked > branch name (task done on another task's branch → that task's ID); none → ASK user.${HINT:+ Branch suggests $HINT.}"
+    decide deny "core.md Commit Messages: last line must be bare ticket ID $TICKET_FMT after a blank line, never in subject. Source: user's message > Linear/ClickUp task being worked > branch name (task done on another task's branch → that task's ID); none → ASK user.${HINT:+ Branch suggests $HINT.}"
   fi
 fi
 exit 0

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook (Bash git commit): CLAUDE.md Code Quality "New env var → update .env.example same task".
+# PreToolUse hook (Bash git commit): core.md Code Quality "New env var → update .env.example same task".
 # Env names ADDED by the staged diff (process.env.X, process.env["X"], import.meta.env.X, Deno.env.get("X"),
 # code files only) must appear in some .env.example* of the repo (staged content). Repo with no .env.example*
 # → skipped; merge commits exempt; one-shot skip marker like i18n-parity-gate.
@@ -46,4 +46,4 @@ done <<< "$ADDED"
 [ -n "$MISSING" ] || exit 0
 marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
-pretool_decision deny "CLAUDE.md Code Quality: new env var(s) in this commit are missing from .env.example — ${MISSING%, }. Add each to the matching file ($(paste -sd' ' - <<< "$EXAMPLES")) with a placeholder value, stage it, retry. Not a configurable var (false positive) and the user OKs skipping → touch $MARK (one commit)."
+pretool_decision deny "core.md Code Quality: new env var(s) in this commit are missing from .env.example — ${MISSING%, }. Add each to the matching file ($(paste -sd' ' - <<< "$EXAMPLES")) with a placeholder value, stage it, retry. Not a configurable var (false positive) and the user OKs skipping → touch $MARK (one commit)."

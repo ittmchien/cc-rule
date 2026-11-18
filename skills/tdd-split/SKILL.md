@@ -1,6 +1,6 @@
 ---
 name: tdd-split
-description: SDD → TDD Split Agents (opus spec first + fresh opus spec review, then main loop = dispatcher, serial behavior slices, tdd-tester RED (tests drafted by Codex) → opus test check → tdd-coder GREEN, hash-verified tests). Trigger - user asks TDD or SDD ("TDD", "làm TDD", "test-driven", "red-green-refactor", "SDD", "spec-driven"). Load before writing a spec or dispatching any tdd-tester / tdd-coder agent.
+description: SDD → TDD Split Agents (opus spec + review, serial slices, tdd-tester RED via Codex → tdd-coder GREEN, hash-verified tests). Trigger - user asks TDD or SDD ("TDD", "làm TDD", "test-driven", "red-green-refactor", "SDD", "spec-driven"). Load before writing a spec or dispatching any tdd-tester / tdd-coder agent.
 ---
 
 # SDD → TDD Split Agents

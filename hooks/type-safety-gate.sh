@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse (Edit|Write|MultiEdit): CLAUDE.md "Type Safety" rule — no new
+# PreToolUse (Edit|Write|MultiEdit): core.md "Type Safety" rule — no new
 # `any` / `@ts-ignore` / `@ts-expect-error` / `as unknown as`. Counts banned
 # matches OLD vs NEW; only a NEW > OLD increase blocks (editing a line that
 # already had one isn't a new violation). Company-scope .ts/.tsx/.mts/.cts only.
@@ -48,4 +48,4 @@ fi
 
 SNIPPETS=$(printf '%s' "$NEW" | grep -oE "$PATTERN" 2>/dev/null | head -3 | tr '\n' ';' | sed 's/;/; /g')
 # DRY: shared decision JSON (hook-lib)
-pretool_decision deny "CLAUDE.md Type Safety: edit adds \`any\`/\`@ts-ignore\`/\`@ts-expect-error\`/\`as unknown as\` in $FP. Use precise type > generic > \`unknown\`+narrow > targeted \`as\`. Truly unavoidable → ASK user; user OK → \`touch $MARK\`, retry (covers ONE edit), add a comment explaining why. Offending: $SNIPPETS"
+pretool_decision deny "core.md Type Safety: edit adds \`any\`/\`@ts-ignore\`/\`@ts-expect-error\`/\`as unknown as\` in $FP. Use precise type > generic > \`unknown\`+narrow > targeted \`as\`. Truly unavoidable → ASK user; user OK → \`touch $MARK\`, retry (covers ONE edit), add a comment explaining why. Offending: $SNIPPETS"

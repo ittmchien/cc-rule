@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook (Bash git commit): CLAUDE.md "i18n Mandatory" — keys a commit
+# PreToolUse hook (Bash git commit): core.md "i18n Mandatory" — keys a commit
 # ADDS to one locale JSON must exist in every sibling locale file of the same
 # namespace. Layouts: <dir>/<lang>/<ns>.json and <dir>/<lang>.json under an
 # i18n/ or locale(s)/ path. Compares staged content only; pre-existing gaps and
@@ -50,4 +50,4 @@ done < <(git diff --cached --name-only --diff-filter=AM | grep -E '/(i18n|locale
 marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
 # DRY: decision JSON from hook-lib pretool_decision
-pretool_decision deny "CLAUDE.md i18n Mandatory: keys added in this commit are missing from sibling locale files — ${MISSING%; }. Add them to EVERY locale (translate; reuse existing keys first), stage, retry. Only if the user explicitly OKs skipping → touch $MARK (one commit)."
+pretool_decision deny "core.md i18n Mandatory: keys added in this commit are missing from sibling locale files — ${MISSING%; }. Add them to EVERY locale (translate; reuse existing keys first), stage, retry. Only if the user explicitly OKs skipping → touch $MARK (one commit)."

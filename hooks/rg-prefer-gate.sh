@@ -99,8 +99,8 @@ if marker_fresh "$MARK"; then # one-shot, TTL (hook-lib)
   exit 0
 fi
 [ -n "$RG_ISSUES" ] && {
-  pretool_decision deny "CLAUDE.md Search/Check Tool Priority — rg options checked against \`rg --help\` ($(rg --version | head -1)): ${RG_ISSUES%; }. Fix the command (check \`rg --help\`, never guess a flag) and retry. Parser wrong → touch $MARK (own call, one-shot) ; retry."
+  pretool_decision deny "core.md Search/Check Tool Priority — rg options checked against \`rg --help\` ($(rg --version | head -1)): ${RG_ISSUES%; }. Fix the command (check \`rg --help\`, never guess a flag) and retry. Parser wrong → touch $MARK (own call, one-shot) ; retry."
   exit 0
 }
-pretool_decision deny "CLAUDE.md Search/Check Tool Priority: file-tree text search -> ripgrep, not recursive/fan-out grep. Rewrite with rg: \`grep -rn PAT dir\` -> \`rg -n PAT dir\`; \`grep -rni\` -> \`rg -ni\`; \`--include='*.ts'\` -> \`-g '*.ts'\`; \`--exclude-dir=X\` -> \`-g '!X'\`; \`-l\` same; \`find … | xargs grep PAT\` -> \`rg PAT -g GLOB .\` (rg always needs a path). rg skips .gitignore'd/hidden/binary files by default -> add \`-uu\` (or \`-uuu\`) to search node_modules/ignored/hidden. Genuinely need grep (GNU/BSD-only flag) -> touch $MARK (own call, one-shot) ; retry."
+pretool_decision deny "core.md Search/Check Tool Priority: file-tree text search -> ripgrep, not recursive/fan-out grep. Rewrite with rg: \`grep -rn PAT dir\` -> \`rg -n PAT dir\`; \`grep -rni\` -> \`rg -ni\`; \`--include='*.ts'\` -> \`-g '*.ts'\`; \`--exclude-dir=X\` -> \`-g '!X'\`; \`-l\` same; \`find … | xargs grep PAT\` -> \`rg PAT -g GLOB .\` (rg always needs a path). rg skips .gitignore'd/hidden/binary files by default -> add \`-uu\` (or \`-uuu\`) to search node_modules/ignored/hidden. Genuinely need grep (GNU/BSD-only flag) -> touch $MARK (own call, one-shot) ; retry."
 exit 0

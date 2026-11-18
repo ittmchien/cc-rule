@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install: link this repo into picked AI tools. claude → ~/.claude items + skills, settings hooks, MCP, shell;
-# codex → ~/.codex/AGENTS.md (= CLAUDE.md) + CODEX_SKILLS. Real dst backed up to <name>.bak-<timestamp>.
+# codex → ~/.codex/AGENTS.md (= rules/core.md, portable rules only) + CODEX_SKILLS. Real dst backed up to <name>.bak-<timestamp>.
 # Links are absolute → repo moved / home renamed: re-run to re-point. Bash 3.2 safe (macOS).
 set -euo pipefail
 
@@ -240,13 +240,13 @@ install_claude() {
 # Codex reads $CODEX_HOME/AGENTS.md + skills through symlinks; hooks/agents stay Claude-only.
 install_codex() {
   mkdir -p "$CODEX_DIR/skills"
-  link_path "$REPO_DIR/CLAUDE.md" "$CODEX_DIR/AGENTS.md" "codex AGENTS.md"
+  link_path "$REPO_DIR/rules/core.md" "$CODEX_DIR/AGENTS.md" "codex AGENTS.md"
   local s
   for s in "${CODEX_SKILLS[@]}"; do
     [ -d "$REPO_DIR/skills/$s" ] || { echo "skip codex skills/$s: missing in repo"; continue; }
     link_path "$REPO_DIR/skills/$s" "$CODEX_DIR/skills/$s" "codex skills/$s"
   done
-  echo "note codex: hooks not ported (hook/marker steps inert); @persona include not loaded"
+  echo "note codex: AGENTS.md = rules/core.md only (no Claude workflow rules/persona); hooks not ported"
 }
 
 for t in "${TARGETS[@]}"; do "install_$t"; done

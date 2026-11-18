@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook (Bash git push): enforce CLAUDE.md "MR Title & Description"
+# PreToolUse hook (Bash git push): enforce skill mr-prep
 # step 2b — an MR to dev carries max 50 files; bigger ones go out as stacked
 # MRs (`<x>-test-1` -> dev, `-2` -> `-1`, ...). Dev MRs are recognized by
 # branch name (`*-test`/`*_test` per Hotfix Flow, or stacked `*-test-<N>`);
@@ -92,5 +92,5 @@ COUNT=$(printf '%s\n' "$FILES" | grep -c .)
 marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
 # DRY: decision JSON from hook-lib pretool_decision
-pretool_decision deny "CLAUDE.md MR step 2b: '$NAME' MR would carry $COUNT files vs $BASE — max $MAX. Split into stacked MRs: ${STEM}-1 -> $DEV_BASE, ${STEM}-2 built on -1 (MR -> -1), ..., each <=$MAX files, grouped by related files. User explicitly OKs pushing it as ONE MR -> main loop: touch /tmp/claude-mr-size-ok-$SID (own call) ; retry."
+pretool_decision deny "Skill mr-prep step 2b: '$NAME' MR would carry $COUNT files vs $BASE — max $MAX. Split into stacked MRs: ${STEM}-1 -> $DEV_BASE, ${STEM}-2 built on -1 (MR -> -1), ..., each <=$MAX files, grouped by related files. User explicitly OKs pushing it as ONE MR -> main loop: touch /tmp/claude-mr-size-ok-$SID (own call) ; retry."
 exit 0

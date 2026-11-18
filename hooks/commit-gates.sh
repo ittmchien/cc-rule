@@ -7,7 +7,7 @@
 # foreground commits, typecheck-queue.sh once a queued (background) commit succeeds.
 # `git push` is NOT gated: push publishes commits (each already gated at
 # commit time), not the working tree — gating it only re-flagged leftover
-# foreign files the Task Hygiene rule says to leave alone.
+# foreign files the per-task staging rule (core.md Commit Messages) leaves alone.
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
@@ -66,7 +66,7 @@ if [ "$MERGING" -eq 0 ]; then
     if marker_fresh "$DEBUGOK"; then
       CONSUME="$CONSUME $DEBUGOK"
     else
-      gate "Debug leftovers (CLAUDE.md Code Quality: no console.log/debugger in commits) — remove them. Intentional (CLI output etc.) → optional marker $DEBUGOK (covers one commit). Found:
+      gate "Debug leftovers (core.md Code Quality: no console.log/debugger in commits) — remove them. Intentional (CLI output etc.) → optional marker $DEBUGOK (covers one commit). Found:
 $DEBUG_HITS"
     fi
   fi
@@ -98,7 +98,7 @@ $DEBUG_HITS"
     if marker_fresh "$COMMENTOK"; then
       CONSUME="$CONSUME $COMMENTOK"
     else
-      gate "Comments break CLAUDE.md Code Comments — rewrite them. False positive (e.g. \`//\` inside a string) → optional marker $COMMENTOK (covers one commit). Found:
+      gate "Comments break core.md Code Comments — rewrite them. False positive (e.g. \`//\` inside a string) → optional marker $COMMENTOK (covers one commit). Found:
 $COMMENT_HITS"
     fi
   fi
@@ -145,6 +145,6 @@ fi
 # ponytail: doc detection = path heuristic (docs|specs dirs, .md files); widen if a project keeps docs elsewhere
 DOC_CHANGES=$(printf '%s' "$STATUS" | grep -ciE '(^|/)(docs?|specs?)/|\.(md|mdx)$' || true)
 if [ ! -f "$DOCSYNC" ] && [ "${DOC_CHANGES:-0}" -eq 0 ]; then
-  gate "Docs Sync (decide after the review fixes, before commit): pending diff has $CODE_CHANGES code file(s) and NO doc changes. Per the Docs Sync rule in global CLAUDE.md: if this change alters project logic, business rules, architecture, API contracts, or conventions -> update the relevant EXISTING doc (docs/, specs, standards) NOW, in this same commit; if it is a refactor/visual tweak/bug fix with unchanged documented behavior -> no doc update, state that in one line. Then $DOCSYNC goes in the touch." "$DOCSYNC"
+  gate "Docs Sync (decide after the review fixes, before commit): pending diff has $CODE_CHANGES code file(s) and NO doc changes. Per core.md Docs Sync: if this change alters project logic, business rules, architecture, API contracts, or conventions -> update the relevant EXISTING doc (docs/, specs, standards) NOW, in this same commit; if it is a refactor/visual tweak/bug fix with unchanged documented behavior -> no doc update, state that in one line. Then $DOCSYNC goes in the touch." "$DOCSYNC"
 fi
 finish

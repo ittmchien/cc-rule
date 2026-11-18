@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stop hook (main loop only): enforce global CLAUDE.md "Language" rule — replies
+# Stop hook (main loop only): enforce core.md "Language" rule — replies
 # are Vietnamese; code/commits/docs stay English. Blocks the stop once when the
 # final message's prose (code, URLs, paths stripped) is long and has almost no
 # Vietnamese letters. Applies everywhere (rule is global, not ~/company only).
@@ -37,5 +37,5 @@ VERDICT=$(printf '%s' "$MSG" | perl -CS -Mutf8 -0777 -ne '
 ')
 [ "$VERDICT" = block ] || exit 0
 
-jq -cn '{decision:"block",reason:"Reply must be Vietnamese (global CLAUDE.md Language rule). Rewrite the final report in Vietnamese; keep code/commits/paths English."}'
+jq -cn '{decision:"block",reason:"Reply must be Vietnamese (core.md Language). Rewrite the final report in Vietnamese; keep code/commits/paths English."}'
 exit 0

@@ -1,6 +1,6 @@
 ---
 name: daily-report
-description: Daily Report (previous-workday git window with 08:00 boundary, in-dev / not-in-dev / not-in-release split, Linear status, Vietnamese Done / Done before / Doing / Todo report sub-grouped by SWAT, -test branch cleanup, ack file to skip settled items, month-end OT report). Trigger - "daily report".
+description: Daily Report (previous-workday git window, Linear status, Vietnamese Done / Doing / Todo report, -test branch cleanup, month-end OT report). Trigger - "daily report".
 ---
 
 # Daily Report

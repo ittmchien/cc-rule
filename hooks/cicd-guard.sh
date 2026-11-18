@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse (Edit|Write|MultiEdit|NotebookEdit|Bash): CLAUDE.md "CI/CD & DevOps Files" — denies writes to
+# PreToolUse (Edit|Write|MultiEdit|NotebookEdit|Bash): core.md "CI/CD & DevOps Files" — denies writes to
 # pipeline/container/server/infra files until the user OKs the change (one-shot cicd-ok marker).
 # ponytail: textual Bash extractor — rm/mv/cp and git checkout/restore pass; parse them if that matters.
 set -u
@@ -33,5 +33,5 @@ if marker_fresh "$MARK"; then
   rm -f "$MARK"
   exit 0
 fi
-pretool_decision deny "CLAUDE.md CI/CD & DevOps Files: '$HIT' is CI/CD/DevOps config. STOP, ASK the user (what + why). User OK → \`touch $MARK\` (own Bash call, main loop), retry; one marker = one write."
+pretool_decision deny "core.md CI/CD & DevOps Files: '$HIT' is CI/CD/DevOps config. STOP, ASK the user (what + why). User OK → \`touch $MARK\` (own Bash call, main loop), retry; one marker = one write."
 exit 0
