@@ -5,9 +5,7 @@
 # Windows (native): run from Git Bash (Git for Windows); needs jq (`winget install jqlang.jq`), git, node, rg, perl.
 # Dirs link as NTFS junctions (no admin, no Developer Mode), ~/.claude/CLAUDE.md = @import stub, Codex AGENTS.md =
 # copy (re-run after pulling). Degraded there: macOS dialogs/notifications, process/port gates (pgrep/lsof), zsh shell.
-# Windows first-run smoke (platform untested): `jq -n '"x"' | od -c` shows no \r inside a hook shell (BASH_ENV);
-# dump one hook payload (paths arrive C:\…); `git rev-parse --show-toplevel` prints C:/…; `type -a find sort` lists
-# /usr/bin first; one deny → touch marker → retry cycle passes; a skill under the junctioned ~/.claude/skills loads.
+# Windows first-run checks (platform untested): docs/windows-verify.md (agent-runnable).
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
