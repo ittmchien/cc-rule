@@ -72,7 +72,7 @@ marker_fresh() {
   return 1
 }
 
-# Cleanup-pass markers ($1 = done|skip, $2 = sid): review-snapshot.sh writes done on Skill simplify / `[cleanup]`, gates
+# Cleanup-pass markers ($1 = done|skip, $2 = sid): review-snapshot.sh writes done on Skill simplify, gates
 # review start on it, consumes skip; review-mark-clear.sh clears both per commit. CLEANUP_MARKER_DIR = test seam.
 cleanup_marker() {
   printf '%s/claude-cleanup-%s-%s' "${CLEANUP_MARKER_DIR:-/tmp}" "$1" "$2"
@@ -231,15 +231,13 @@ payload_in_company_scope() {
   [ "$IN_SCOPE" -eq 1 ]
 }
 
-# DRY: the pending diff of Agent payload $1 is risky enough for opus → prints the reason ("critical path X" or
-# "N changed code lines"), returns 0; else returns 1, prints nothing. Critical-area path or >300 changed code
-# lines counts. Shared by review_needs_opus (review agents) and agent-model-ask.sh ([cleanup]).
+# Pending diff of Agent payload $1 risky enough for opus (critical-area path / .sql file, or >300 changed code
+# lines) → prints reason ("critical path X" / "N changed code lines"), returns 0; else 1, silent. For review_needs_opus.
 # ponytail: critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
 # `author.ts` no longer hits `auth`; `authorize`/`oauth` miss — add names when a real critical area slips.
 pending_diff_opus_reason() {
   local lines critical
   local big_diff_lines=300
-  # Whole path-segment names (`auth/`, `auth.ts`, not `author.ts`), or any .sql file.
   local critical_re='(^|/)(auth|payments?|billing|checkout|stripe|migrations?|permissions?|rbac|security|api|schema)(/|\.|-|_|$)|\.sql$'
   payload_in_company_scope "$1" || return 1
   critical=$(pending_code_files "$REPO_ROOT" | grep -iEm1 "$critical_re")
@@ -399,6 +397,10 @@ is_merging() {
   g=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) && [ -f "$g/MERGE_HEAD" ]
 }
 
+# Test surface (tdd-role-guard, codex-test-gate): test/spec files, test dirs, snapshots/mocks, test runner
+# config. Delimiters cover paths embedded in Bash commands (space/quote/=).
+TEST_PATH_RE='(^|[/[:space:]"'"'"'=])(__tests__|__mocks__|__snapshots__|tests?|e2e)(/|[[:space:]"'"'"']|$)|[._-](test|spec)\.[[:alnum:]]+|(^|[/[:space:]"'"'"'=])test_[^/[:space:]]*\.py|(jest|vitest|playwright|cypress)\.config\.|setupTests\.'
+
 # Long-lived / editor-owned processes: never wait on them, never kill them.
 # $1 = full cmdline. Queue waiters and Next servers included (handled apart).
 is_bg_proc() {
@@ -416,7 +418,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|dev-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|comment-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|rule-trim-done|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok|ui-ok|deploy-merge-ok|cicd-ok'
+MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|dev-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|comment-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|rule-trim-done|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok|ui-ok|deploy-merge-ok|cicd-ok|codex-test-ok|codex-draft'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
@@ -424,7 +426,7 @@ MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
 MARKER_CMD_RE="claude-($MARKER_NAMES)-|$MARKER_STATE_RE"
 # Hook-only proofs (subset of MARKER_NAMES): written by hooks alone — marker-guard.sh denies Bash writes by the
 # main loop too (it would self-approve the gate, e.g. skip the `[trim]` agent).
-HOOK_ONLY_MARKER_NAMES='rule-trim-done'
+HOOK_ONLY_MARKER_NAMES='rule-trim-done|codex-draft'
 
 # Subagent denies never reach the main loop: log them for subagent-blocked-gate.sh
 # (Stop hook). One TSV line per block: ts, agent_type, tag, cmd (one line, ≤200).

@@ -1,9 +1,8 @@
 #!/bin/bash
 # PreToolUse (Agent, main loop): model per spawn — CLAUDE.md "Subagent Model". Model + effort are the main
 # loop's call (haiku|sonnet|opus); this hook only enforces floors. Forced opus: risky review / [sdd] /
-# [opus] (rule-named opus step) / [trim] (rule-repo trim) / Plan agent or doc/spec/plan description / [cleanup] only for a >300-line
-# or critical-path pending diff; [cleanup] otherwise ≥ sonnet. No model/effort picked, or haiku on judgment
-# work → deny (pick again).
+# [opus] (rule-named opus step) / [trim] (rule-repo trim) / Plan agent or doc/spec/plan description. No
+# model/effort picked, or haiku on judgment work → deny (pick again).
 # A reroute keeps the chosen effort (grid suffix or `effort` param), clamped to the user effort cap. `[model:user] ` passes through. Fails open.
 set -u
 IN=$(cat)
@@ -68,15 +67,6 @@ keep_or_route() {
 # `[sdd]` (tdd-split spec writer/reviewer), `[opus]` (any other rule-named opus step), `[trim]` (rule-repo
 # trim pass, doc work; rule-trim-gate.sh) → always opus.
 case "$DESC" in "[sdd]"* | "[opus]"* | "[trim]"*) keep_or_route opus "SDD/opus/trim" ;; esac
-
-# `[cleanup]` (commit-flow pass): opus only for a big (>300 code lines) or critical-path pending diff, else
-# the chosen model with a sonnet floor (cleanup must understand the code to call it dead).
-# Exits before the doc/review checks below: a cleanup description is neither doc work nor a review agent.
-case "$DESC" in "[cleanup]"*)
-  if REASON=$(pending_diff_opus_reason "$IN"); then keep_or_route opus "cleanup ($REASON)"; fi
-  case "$MODEL" in sonnet | opus) keep_or_route "$MODEL" "cleanup" ;; esac
-  route sonnet "cleanup (sonnet floor)" ;;
-esac
 
 # Doc/spec/plan work → opus (user rule): Plan agent, or doc/spec/plan named in the description.
 # `[review]` (commit-flow reviewer) is code review sized by risk below, even when its summary names a doc/plan.

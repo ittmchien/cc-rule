@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse (Skill|Agent): review start (Skill code-review, review Agent) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
-# post-review-change check. Cleanup gate: main-loop Skill simplify (or legacy `[cleanup]` spawn) records done;
+# post-review-change check. Cleanup gate: main-loop Skill simplify records done;
 # review start with pending code and no done marker → deny asking for simplify (one-shot skip marker waives it).
 # ponytail: Agent = `[review]` prefix, or /review/i on type/description minus /plan|spec|doc/i, during a
 # commit-flow turn — a non-commit "…review…" agent spawned in that turn still moves it.
@@ -21,12 +21,7 @@ case "$TOOL" in
     fi
     [[ "$SKILL" == code-review || "$SKILL" == *:code-review ]] || exit 0 ;;
   Agent)
-    # compat: legacy `[cleanup]` spawn also records done; never a review start even if its text says "review".
     DESC=$(printf '%s' "$IN" | jq -r '.tool_input.description // empty')
-    if [[ "$DESC" == "[cleanup]"* ]]; then
-      [ -n "$SID" ] && ! is_subagent "$IN" && touch "$(cleanup_marker done "$SID")"
-      exit 0
-    fi
     # Commit review only: commit-flow flag active (skill-trigger-gate, hook-lib TTL) and not a plan/spec/doc review —
     # plan reviews and file reviews outside a commit must not burn rounds or move the snapshot.
     # `[review]` = the commit reviewer (skill commit-flow) even when its summary names a plan/spec/doc.

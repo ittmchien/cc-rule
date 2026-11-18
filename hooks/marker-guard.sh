@@ -81,12 +81,18 @@ is_read_only_cmd() {
   return 0
 }
 
-# Main loop: hook-only proof (rule-trim-done) — real /tmp location or bare relative write, not read-only → deny.
+# Main loop: hook-only proof (HOOK_ONLY_MARKER_NAMES) — real /tmp location or bare relative write, not read-only → deny.
 # Fake markers under other dirs (hook tests) pass, like (b)/(c).
 if [ -z "$AGENT_TYPE" ]; then
   if { printf '%s' "$CHK" | grep -qE "/tmp/claude-($HOOK_ONLY_MARKER_NAMES)-" && ! is_read_only_cmd "$CHK"; } ||
      printf '%s\n' "$CHK" | has_bare_marker_write "$HOOK_ONLY_MARKER_NAMES"; then
-    pretool_decision deny 'Hook-only proof marker (rule-trim-done): only the SubagentStop hook writes it when a `[trim]` agent finishes — never create, copy or touch it yourself. Spawn the `[trim]` agent the rule-trim gate names, wait for it, retry the commit.'
+    # Per marker: which hook records it + the legit path.
+    case "$(printf '%s' "$CHK" | grep -oE "claude-($HOOK_ONLY_MARKER_NAMES)-" | head -1)" in
+      claude-rule-trim-done-) HOW='only the SubagentStop hook writes it when a `[trim]` agent finishes. Spawn the `[trim]` agent the rule-trim gate names, wait for it, retry the commit.' ;;
+      claude-codex-draft-) HOW='recorded by codex-test-gate.sh after a real `codex exec` / codex-companion draft by the writing agent (pending-* = its auto-backgrounded run). Run Codex per ~/.claude/agents/tdd-tester.md step 2, or use the codex-test-ok escape the gate names.' ;;
+      *) HOW='only its hook records it.' ;;
+    esac
+    pretool_decision deny "Hook-only proof marker: never create, copy or touch it yourself — $HOW"
   fi
   exit 0
 fi
