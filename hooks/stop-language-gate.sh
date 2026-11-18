@@ -1,8 +1,7 @@
 #!/bin/bash
-# Stop hook (main loop only): enforce core.md "Language" rule — replies
-# are Vietnamese; code/commits/docs stay English. Blocks the stop once when the
-# final message's prose (code, URLs, paths stripped) is long and has almost no
-# Vietnamese letters. Applies everywhere (rule is global, not ~/company only).
+# Stop hook (main loop only): core.md "Language" (long prose with almost no Vietnamese letters) and
+# "Linear Ticket Links" (bare DP-/CU- ID outside code) on the final reply → block the stop once.
+# Applies everywhere (rules are global, not ~/company only).
 set -u
 IN=$(cat)
 # Already continuing from a stop hook -> never loop.
@@ -20,22 +19,27 @@ if [ -z "$MSG" ]; then
 fi
 [ -z "$MSG" ] && exit 0
 
-# perl handles Unicode: strip fenced/inline code, URLs, paths; then require
-# >=200 prose chars with <3 Vietnamese-specific letters to block.
-# ponytail: heuristic only; prose of 200+ chars with 3+ stray Vietnamese
-# letters (e.g. a quoted word) passes — raise the threshold if it bites.
+# perl (Unicode): strip code (copy-paste text, commit footers), URLs, paths; lang = >=200 prose chars
+# with <3 Vietnamese letters; links = DP-/CU- ID not opening a `[ID](` link.
+# ponytail: heuristics; 3+ stray Vietnamese letters pass, `[fix DP-1](…)` counts as bare — loosen if it bites.
 VERDICT=$(printf '%s' "$MSG" | perl -CS -Mutf8 -0777 -ne '
   s/```.*?```//gs; s/~~~.*?~~~//gs; s/```.*\z//s;
   s/`[^`]*`//g;
   s{\bhttps?://\S+}{}g;
   s{(?:^|(?<=\s))(?:~|\.{0,2})?/[\w.@/-]+}{}g;
   s{\b[\w.@-]+(?:/[\w.@-]+)+}{}g;
+  my %seen; my @bare = grep { !$seen{$_}++ } /(?<!\[)\b(DP-\d+|CU-[0-9a-z]+)\b(?!\]\()/g;
   s/\s+/ /g;
   my $len = length $_;
   my $vi = () = /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/gi;
-  print(($len >= 200 && $vi < 3) ? "block" : "ok");
+  print "lang\n" if $len >= 200 && $vi < 3;
+  print "links @bare\n" if @bare;
 ')
-[ "$VERDICT" = block ] || exit 0
+[ -n "$VERDICT" ] || exit 0
 
-jq -cn '{decision:"block",reason:"Reply must be Vietnamese (core.md Language). Rewrite the final report in Vietnamese; keep code/commits/paths English."}'
+REASON=""
+grep -q '^lang' <<< "$VERDICT" && REASON="Reply must be Vietnamese (core.md Language). Rewrite the final report in Vietnamese; keep code/commits/paths English. "
+BARE=$(sed -n 's/^links //p' <<< "$VERDICT")
+[ -n "$BARE" ] && REASON="${REASON}Bare ticket ID(s) $BARE (core.md Linear Ticket Links): write [DP-XXXX](https://linear.app/diaflow/issue/DP-XXXX) / [CU-<id>](https://app.clickup.com/t/<id>); copy-paste text and commit footers go in a code block."
+jq -cn --arg r "$REASON" '{decision:"block",reason:$r}'
 exit 0

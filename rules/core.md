@@ -18,7 +18,7 @@ User question (incl. mid-task) → answer right away, then END of final report =
 
 ## Linear Ticket Links
 
-Chat: Linear ID → `[DP-XXXX](https://linear.app/diaflow/issue/DP-XXXX)`, ClickUp → `[CU-<id>](https://app.clickup.com/t/<id>)`, never bare (tables/lists/Summary too). Bare only: commit footers, copy-paste text (daily-report, Linear desc).
+Chat: Linear ID → `[DP-XXXX](https://linear.app/diaflow/issue/DP-XXXX)`, ClickUp → `[CU-<id>](https://app.clickup.com/t/<id>)`, never bare (tables/lists/Summary too). Bare only: commit footers, copy-paste text (daily-report, Linear desc) — inside a code block. Enforced `stop-language-gate.sh` (Stop: bare ID outside code → block once).
 
 ## Approach Note
 
