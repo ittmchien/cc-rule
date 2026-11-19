@@ -15,12 +15,14 @@ Parallel: steps 1-3 (git, one Bash after `fetch --prune`) and step 4 (Linear `li
 2. Not-in-dev: my DP branches/commits before window, not ancestor of origin/dev (`merge-base --is-ancestor`) → list, oldest first.
 3. In-dev-not-in-release: per step-1 ID, `merge-base --is-ancestor <dev commit> origin/release`; not ancestor = chua len release. Split: all pending / partial.
 4. Linear: `list_issues` assignee=me (+ my-name label if exists); status NOT in {Ready for Dev, Ready for Prod, Done} → group by status. Fields incl. `createdBy`, `labels`, `parentId` (SWAT, step 4b).
-4b. SWAT per ticket (Linear user → SWAT, match on user name/email):
-   - SWAT 1,2: Ngoc Ngo (ngoc.ngo), Nguyen Nguyen (nguyen.nm), Anh Nguyen (anh.nt)
-   - SWAT 3: Hoangkun (hoang.lt), Nhu Tran (nhu.tth)
-   - SWAT 4: phuc.tran, ly.ttc
-   Order, first hit wins: ticket person labels (label name = user name, skip mine) → ticket `createdBy` → parent issue's labels → parent's `createdBy` (batched `get_issue`) → none = `Khác`. Labels span 2+ SWATs → first in SWAT order, line ends `(+SWAT N)`. Linear unreachable → all `Khác`, mark unverified.
-5. Report VN (copy-paste → whole report in ONE ```text block, bare IDs OK there): **Done / Done before / Doing / Todo**, ONE line per task, description inline (no summary block, no bare-ID lists): `- DP-XXXX — <việc làm, VN, ngắn> · <trạng thái>`. Inside EVERY section, sub-group by SWAT (step 4b) in order SWAT 1,2 → SWAT 3 → SWAT 4 → Khác: sub-header line `- SWAT 1,2`, its tasks indented below; empty sub-groups omitted.
+4b. SWAT per ticket (match Linear user name/email/label name):
+   - SWAT 1: Phuc Tran (phuc.tran)
+   - SWAT 2: Ngoc Ngo (ngoc.ngo)
+   - SWAT 3: Hoangkun / Hoang Le (hoang.lt)
+   - SWAT 4: Nguyen Nguyen (nguyen.nm)
+   - Never a hit: QC Anh Nguyen (anh.nt), Nhu Tran (nhu.tth), Ly Truong (ly.ttc); anyone else.
+   First hit wins: ticket person labels (label name = user name, skip mine) → ticket `createdBy` → ticket activity → parent labels → parent `createdBy` (batched `get_issue`) → parent activity → `Khác`. Activity = `list_comments` (batched, only still-unhit tickets): comment authors + @mentions of the 4 SWAT people, newest first (MCP has no actor for label/status history). Labels span 2+ SWATs → first in SWAT order + `(+SWAT N)` at line end. Linear unreachable → all `Khác`, unverified.
+5. Report VN (copy-paste → whole report in ONE ```text block, bare IDs OK there): **Done / Done before / Doing / Todo**, ONE line per task, description inline (no summary block, no bare-ID lists): `- DP-XXXX — <việc làm, VN, ngắn> · <trạng thái>`. Inside EVERY section, sub-group by SWAT (step 4b) in order SWAT 1 → 2 → 3 → 4 → Khác: sub-header line `- SWAT 1`, its tasks indented below; empty sub-groups omitted.
    - Done = ONLY step-1 work (own dev commit INSIDE window).
    - Done before = step-4 ticket, code already in dev/release, own last commit BEFORE window. Flag "cần update status" ONLY on Linear ≠ git: status ∉ {Ready for Test, In Progress Prod, Failed Test} (QC/deploy waits), or Done/Prod while code not in dev.
    - Doing = code not in dev (step 2), or Linear In Progress/Failed Test/In Review without step-1 work.
