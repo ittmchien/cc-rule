@@ -9,6 +9,7 @@ set -u
 . "$(dirname "$0")/hook-lib.sh"
 . "$(dirname "$0")/bash-write-targets-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 OLD="$HOME/company/diaflow-admin"
 [ -d "$OLD" ] || exit 0
 OLD_PHYS=$(cd "$OLD" && pwd -P)

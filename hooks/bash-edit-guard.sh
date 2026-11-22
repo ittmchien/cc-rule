@@ -6,6 +6,7 @@
 set -u
 . "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 DIFF=$(printf '%s' "$IN" | jq -c '.tool_response.bashEditDiff // empty' 2>/dev/null)
 [ -n "$DIFF" ] || exit 0
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')

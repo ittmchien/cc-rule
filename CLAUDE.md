@@ -8,7 +8,7 @@ Personal chat persona (per user, local, not in repo; missing file → none): @~/
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → macOS dialog (`ask-dialog.sh`): "Answer in chat" → chat UI, typed "Other" = answer, 2+ questions = ONE tabbed dialog, no GUI → chat UI. User away from Mac (idle/screen locked, also while dialog open) → NO dialogs anywhere (this, Usage Limit): ask in chat. "(Recommended)" only sets Return-key default.
+Main-loop AskUserQuestion → macOS dialog (`ask-dialog.sh`; other OS → chat): "Answer in chat" → chat UI, typed "Other" = answer, 2+ questions = ONE tabbed dialog, no GUI → chat UI. User away from Mac (idle/screen locked, also while dialog open) → NO dialogs anywhere (this, Usage Limit): ask in chat. "(Recommended)" only sets Return-key default.
 
 ## Git Rules Scope
 
@@ -43,7 +43,7 @@ Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoin
 
 Watcher/test tool I spawn → track PID, kill when testing done (before report). Only mine, never user's.
 
-Dev server ownership = APP DIR, not port (`pgrep -f "next dev"` + `ps`). Dir already served → user's: reuse, never kill, never start 2nd on another port. Dir free → mine: keep across turns; "tắt server" → kill now; each browser test done → `~/.claude/hooks/dev-server-idle-kill.sh arm <port>` (kills 15 min after last chrome-devtools call; never arm user's). Killed theirs by accident → say so + restart same turn.
+Dev server ownership = APP DIR, not port (`pgrep -f "next dev"` + `ps`; Windows: `tasklist`/`netstat -ano`). Dir already served → user's: reuse, never kill, never start 2nd on another port. Dir free → mine: keep across turns; "tắt server" → kill now; each browser test done → `~/.claude/hooks/dev-server-idle-kill.sh arm <port>` (kills 15 min after last chrome-devtools call; never arm user's). Killed theirs by accident → say so + restart same turn.
 Start mine: port = project's configured one (vite `port` / dev script `-p`|`--port` / `.env PORT`) if free; busy → next free above it; none → lowest free from 3000; fallbacks explicit (`-p`/`--port`/`PORT=`); Next → keep `.next`; `rm -rf .next` ONLY on cache symptom (stuck/slow compile, stale code served, Turbopack panic); never edit package.json. diaflow admin-portal (Vite binds `[::1]` only) → add `--host 127.0.0.1` (`cd apps/admin-portal && yarn dev --port 3004 --host 127.0.0.1`); user's portal bound `::1` only = unreachable at 127.0.0.1 → ASK (restart theirs with `--host 127.0.0.1` vs mine on next free port). Refused / no server (agent `SERVER DOWN`; usually `next-server-gate.sh` kill on commit/switch = NOT crash) → just start it, keep `.next`/`.turbo` (wipe denied while its stop mark lives; cleared on start). Running but not up in 2 min (agent `SERVER STUCK`) → mine: kill by pid, restart same port, re-dispatch; `rm -rf .next` only on panic/stale-code evidence in server log; user's → ASK. Still stuck after 1 restart → report + ASK. Max `DEV_SERVER_MAX` dev servers machine-wide (default 2, settings `env`); `deploy/*`|`release` checkout has priority: its start kills all others by pid (user's too, user-asked). Gate deny → run the wait script it names (bg), then restart + resume test. User names a port → `touch` marker from deny msg (one-shot), start on it if free. Enforced `dev-server-port-gate.sh` (served dir: pgrep + lsof cwd → deny with pid/port).
 
 ## Browser MCP
@@ -52,7 +52,7 @@ ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile, `bin/bro
 
 ## Video Input
 
-Video (`.mov`/`.mp4`/`.webm`…) → Read can't view → `ffprobe` duration, `ffmpeg -vf "fps=<N>,scale='min(1280,iw)':-2"` ≤30 PNG frames into new empty scratchpad dir (≤15s → fps 2, else 30/duration; UI-change hunt → `select='gt(scene,0.1)'` + `-fps_mode vfr -frames:v 30`), Read in order, report per timestamp. Never describe video unseen. Missing → `brew install ffmpeg`.
+Video (`.mov`/`.mp4`/`.webm`…) → Read can't view → `ffprobe` duration, `ffmpeg -vf "fps=<N>,scale='min(1280,iw)':-2"` ≤30 PNG frames into new empty scratchpad dir (≤15s → fps 2, else 30/duration; UI-change hunt → `select='gt(scene,0.1)'` + `-fps_mode vfr -frames:v 30`), Read in order, report per timestamp. Never describe video unseen. Missing → `brew install ffmpeg` (Windows: `winget install Gyan.FFmpeg`).
 
 ## Doc Input
 

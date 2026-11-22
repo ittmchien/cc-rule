@@ -8,6 +8,7 @@
 set -u
 . "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 AGENT=$(printf '%s' "$IN" | jq -r '.agent_type // empty')
 FP=$(printf '%s' "$IN" | jq -r '.tool_input.file_path // empty')

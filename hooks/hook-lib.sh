@@ -2,8 +2,53 @@
 # Shared helpers for CLAUDE.md gate hooks (sourced, not executed).
 
 # Agent display name (dialog titles, banner sender app); written by bin/setup-agent.sh, "Claude" when absent.
-AGENT_NAME=$(head -n1 "${AGENT_NAME_FILE:-$HOME/.claude/agent-name}" 2>/dev/null || true)
+# `read` builtin, not $(head): sourcing this lib forks nothing, so hooks may source it before early exits.
+AGENT_NAME=
+{ IFS= read -r AGENT_NAME <"${AGENT_NAME_FILE:-$HOME/.claude/agent-name}"; } 2>/dev/null
 AGENT_NAME=${AGENT_NAME:-Claude}
+
+# Native Windows = Git Bash / MSYS2 / Cygwin. $OSTYPE is a bash variable: no uname fork per hook.
+case "${OSTYPE:-}" in msys* | cygwin*) CC_WIN=1 ;; *) CC_WIN=0 ;; esac
+
+# Windows path (C:\a\b, C:/a/b) → Git Bash form /c/a/b so prefix checks against $HOME (/c/Users/…) match; else as is.
+# ponytail: only the drive letter is lowercased — other case differences vs $HOME still miss; case-fold if seen.
+norm_path() {
+  local p=$1
+  [ "$CC_WIN" = 1 ] || { printf '%s' "$p"; return; }
+  p=${p//\\//}
+  case "$p" in [A-Za-z]:/* | [A-Za-z]:) p="/$(printf '%s' "${p:0:1}" | tr '[:upper:]' '[:lower:]')${p:2}" ;; esac
+  printf '%s' "$p"
+}
+
+# Windows: payload path fields in IN (cwd, scratchpad_dir, tool_input file/notebook/script path, bashEditDiff files)
+# → norm_path form, in place. Other OS: no-op, no fork. Bad JSON / jq error → IN unchanged (fail open).
+NORM_PAYLOAD_JQ='def np: gsub("\\\\"; "/") | sub("^(?<d>[A-Za-z]):(?=/|$)"; "/\(.d | ascii_downcase)");
+  reduce (paths(type == "string") | select(. == ["cwd"] or . == ["scratchpad_dir"]
+    or (length == 2 and .[0] == "tool_input" and (.[1] | IN("file_path", "notebook_path", "path", "scriptPath")))
+    or (.[0:2] == ["tool_response", "bashEditDiff"] and (.[-1] == "filePath" or .[-2] == "changedFiles"))))
+  as $p (.; setpath($p; getpath($p) | np))'
+norm_payload() {
+  local out
+  [ "$CC_WIN" = 1 ] || return 0
+  out=$(jq -c "$NORM_PAYLOAD_JQ" <<< "$IN" 2>/dev/null) && [ -n "$out" ] && IN=$out
+  return 0
+}
+
+# DRY: repo toplevel of dir $1 in norm_path form (Git for Windows prints C:/…). Other OS: the plain git call, no extra fork.
+git_toplevel() {
+  [ "$CC_WIN" = 1 ] || { git -C "$1" rev-parse --show-toplevel 2>/dev/null; return; }
+  local t
+  t=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
+  norm_path "$t"
+}
+
+# DRY: shasum (macOS, Perl) else coreutils sha<N>sum (Git for Windows); $1 = 1 | 256, rest = files (none = stdin).
+# Same "<hex>  <name>" output either way.
+sha_hash() {
+  local a=$1
+  shift
+  if command -v shasum >/dev/null 2>&1; then shasum -a "$a" "$@"; else "sha${a}sum" "$@"; fi
+}
 
 # Heavy-run process pattern + git-commit matcher, shared by the queue wrapper
 # and the gates so all three agree on what counts as heavy.
@@ -147,6 +192,7 @@ dialog_notify() {
 # ponytail: locked-state output of CGSSessionScreenIsLocked unverified; idle alone covers an untouched locked screen.
 user_at_mac() {
   [ "${DIALOG_FORCE:-0}" = 1 ] && return 0
+  command -v osascript >/dev/null 2>&1 || return 1 # no macOS dialogs (Windows/Linux) → chat
   local idle=${DIALOG_IDLE_OVERRIDE:-}
   [ -n "$idle" ] || idle=$(ioreg -c IOHIDSystem 2>/dev/null | awk '/HIDIdleTime/ {print int($NF/1000000000); exit}')
   case "$idle" in '' | *[!0-9]*) ;; *) [ "$idle" -lt "${DIALOG_IDLE_MAX:-120}" ] || return 1 ;; esac
@@ -273,7 +319,7 @@ usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-lim
 
 # DRY: "Next server stopped on purpose" mark for repo root $1 — next-server-gate writes it on kill
 # (blocks a `.next`/`.turbo` wipe that treats the stop as a crash), dev-server-port-gate clears it on start.
-root_key() { printf '%s' "$1" | shasum | cut -c1-16; }
+root_key() { printf '%s' "$1" | sha_hash 1 | cut -c1-16; }
 next_kill_mark() { printf '%s/next-killed/%s' "${NEXT_KILL_DIR:-$HOME/.claude/hooks/state}" "$(root_key "$1")"; }
 
 # DRY: per-repo turn lock for repo root $1 — repo-lock-guard acquires, repo-lock-clear releases at Stop.
@@ -445,7 +491,19 @@ is_project_path() {
     "$HOME/.claude/CLAUDE.md"|"$HOME/.claude/hooks/"*) return 0 ;;
     /tmp/*|/private/tmp/*|/var/folders/*|/dev/*|"$HOME/.claude/"*) return 1 ;;
   esac
+  [ "$CC_WIN" = 1 ] && is_win_tmp "$1" && return 1
   return 0
+}
+
+# Windows temp roots ($1 under one → true), norm_path form: payload paths name C:\…\AppData\Local\Temp, not /tmp.
+is_win_tmp() {
+  local r
+  for r in "${CLAUDE_CODE_TMPDIR:-}" "${TEMP:-}" "${LOCALAPPDATA:+$LOCALAPPDATA/Temp}"; do
+    [ -n "$r" ] || continue
+    r=$(norm_path "$r")
+    case "$1" in "$r"/*) return 0 ;; esac
+  done
+  return 1
 }
 
 # Dev-server ownership = APP DIR (dev-server-port-gate.sh + dev-server-idle-kill.sh):
@@ -504,8 +562,14 @@ dev_slot_blocked() {
   return 0
 }
 
-# File mtime, epoch secs (BSD stat, GNU fallback)
-mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"; }
+# File mtime, epoch secs. macOS/BSD: BSD stat (GNU fallback); else GNU stat only — GNU `stat -f %m` exits 0
+# with filesystem info, which marker_fresh would read as an age and delete every approval marker.
+mtime() {
+  case "${OSTYPE:-}" in
+    darwin* | *bsd*) stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" ;;
+    *) stat -c %Y "$1" ;;
+  esac
+}
 
 # Type Safety banned patterns (type-safety-gate.sh + bash-edit-guard.sh).
 # ponytail: `\bany\b` skips "company"/"anything"; "any" after `:` in strings/

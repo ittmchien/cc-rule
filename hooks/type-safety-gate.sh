@@ -4,7 +4,10 @@
 # matches OLD vs NEW; only a NEW > OLD increase blocks (editing a line that
 # already had one isn't a new violation). Company-scope .ts/.tsx/.mts/.cts only.
 set -u
+# Shared banned-pattern regex (hook-lib.sh TYPE_BAN_RE), also used by bash-edit-guard.sh; payload path normalization.
+. "$(dirname "$0")/hook-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 FP=$(printf '%s' "$IN" | jq -r '.tool_input.file_path // empty')
 
@@ -15,8 +18,6 @@ case "$FP" in
 esac
 case "$FP" in "$HOME/company/"*) ;; *) exit 0 ;; esac
 
-# Shared banned-pattern regex (hook-lib.sh TYPE_BAN_RE), also used by bash-edit-guard.sh.
-. "$(dirname "$0")/hook-lib.sh"
 PATTERN="$TYPE_BAN_RE"
 count() { printf '%s' "$1" | grep -oE "$PATTERN" 2>/dev/null | wc -l | tr -d ' '; }
 

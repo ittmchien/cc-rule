@@ -25,6 +25,8 @@ die() { echo "stack: $*" >&2; exit 1; }
 json_or_empty() { if [ -f "$1" ]; then cat "$1"; else echo '{}'; fi; }
 
 snapshot() {
+  # The macOS machine is the source of truth: a Windows/Linux snapshot would rewrite its plugin/MCP lists.
+  [[ $OSTYPE == darwin* ]] || die "snapshot runs on macOS only (restore works everywhere)"
   [ -f "$EXAMPLE" ] || die "missing $EXAMPLE"
 
   local tmp
@@ -116,9 +118,10 @@ restore_skills() {
     # shellcheck disable=SC2086 # missing = space-separated skill names
     npx -y skills add "$source" -g -y -s $missing ${agents[@]+-a "${agents[@]}"} \
       || echo "warn skills $source: add failed"
-  done < <(jq -r --slurpfile l <(json_or_empty "$SKILL_LOCK") '
+  # Lock passed as --argjson, not --slurpfile <(…): native Windows jq.exe can't open the /proc/<pid>/fd path.
+  done < <(jq -r --argjson lock "$(json_or_empty "$SKILL_LOCK")" '
     .agentSkills.sources | to_entries[]
-    | [.key, (.value - (($l[0].skills // {}) | keys) | join(" "))] | @tsv' "$STACK")
+    | [.key, (.value - (($lock.skills // {}) | keys) | join(" "))] | @tsv' "$STACK")
 }
 
 restore() {

@@ -12,6 +12,7 @@
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh"
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 SID=$(jq -r '.session_id // "nosession"' <<< "$IN")
 AGENT=$(jq -r '.agent_id // "main"' <<< "$IN")
 AGENT_TYPE=$(jq -r '.agent_type // empty' <<< "$IN")
@@ -47,8 +48,14 @@ codex_out_ok() { jq -Rse --arg re "$CODEX_OUT_RE" 'test($re)' >/dev/null 2>&1; }
 
 # $1 = background task id → its output file. ponytail: path layout seen in Bash "running in background" messages
 # (<tmp>/claude-<uid>/<project>/<sid>/tasks/<id>.output), not a documented contract; CODEX_TASKS_ROOT = test seam.
+# Payload scratchpad_dir (<…>/<sid>/scratchpad) names that <sid> dir on any OS (Windows temp root too); mac glob after.
 task_output_path() {
-  local f
+  local f sp
+  if [ -z "${CODEX_TASKS_ROOT:-}" ]; then
+    sp=$(jq -r '.scratchpad_dir // empty' <<< "$IN" 2>/dev/null)
+    f="$(dirname "$sp")/tasks/$1.output"
+    [ -n "$sp" ] && [ -r "$f" ] && { printf '%s' "$f"; return 0; }
+  fi
   for f in "${CODEX_TASKS_ROOT:-/private/tmp/claude-$(id -u)}"/*/"$SID"/tasks/"$1".output; do
     [ -r "$f" ] && { printf '%s' "$f"; return 0; }
   done
@@ -100,7 +107,7 @@ gated_test_path() {
   case "$(lc "$phys")" in "$(lc "$company")/"*) ;; *) return 1 ;; esac
   # Repo-relative match: a `test/` dir above the repo root must not gate every file.
   REL=${phys:${#company}+1}
-  root=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) && [[ "$phys" == "$root/"* ]] && REL=${phys#"$root/"}
+  root=$(git_toplevel "$DIR") && [[ "$phys" == "$root/"* ]] && REL=${phys#"$root/"}
   # Generated snapshots, runner config/setup and fixture data aren't test drafts (gate-only: TEST_PATH_RE stays
   # wide for tdd-role-guard).
   base=${REL##*/}

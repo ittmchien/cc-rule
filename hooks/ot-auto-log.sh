@@ -32,10 +32,12 @@ ASKER_TTL=1800
 IFS='|' read -r NOW DOW HM < <(date '+%Y-%m-%d %H:%M:%S|%u|%H%M')
 in_ot() { [ "$DOW" -gt 5 ] || [ "$HM" -ge 1800 ] || [ "$HM" -lt 800 ]; }
 
-# Workday a timestamp belongs to: before 08:00 counts as the previous day.
+# Workday a timestamp belongs to: before 08:00 counts as the previous day (BSD date, GNU fallback for Git Bash).
 workday() {
   local d=${1%% *} h=${1#* }
-  if [ "${h%%:*}" -lt 8 ]; then date -j -v-1d -f '%Y-%m-%d' "$d" '+%Y-%m-%d'; else echo "$d"; fi
+  if [ "${h%%:*}" -lt 8 ]; then
+    date -j -v-1d -f '%Y-%m-%d' "$d" '+%Y-%m-%d' 2>/dev/null || date -d "$d -1 day" '+%Y-%m-%d'
+  else echo "$d"; fi
 }
 
 save() { mkdir -p "$STATE"; printf '%s,%s\n' "$1" "$NOW" > "$MARKER"; }
@@ -64,6 +66,7 @@ fi
 
 # Hook payload (not $PWD: hooks may run from elsewhere). Fields are \x1f-separated so cwd keeps any char.
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 IFS=$'\x1f' read -r SID TOOL STOP_ACTIVE AGENT CWD < <(jq -r '[.session_id // "", .tool_name // "", (.stop_hook_active // false | tostring), .agent_type // "", .cwd // ""] | join("\u001f")' <<< "$IN" 2>/dev/null)
 case "$CWD" in "$HOME"/company/*) ;; *) exit 0 ;; esac
 TURN="$STATE/turn-$SID"
@@ -146,9 +149,10 @@ if [ "$MODE" = gate ]; then
 fi
 
 # $1=file  $2=old header  $3=new header: create with new header, or upgrade the old one.
+# Temp file + mv, not `sed -i ''` (BSD-only syntax; GNU sed reads '' as the script).
 ensure_header() {
   if [ ! -f "$1" ]; then echo "$3" > "$1"
-  elif [ "$(head -1 "$1")" = "$2" ]; then sed -i '' "1s/.*/$3/" "$1"
+  elif [ "$(head -1 "$1")" = "$2" ]; then { echo "$3"; tail -n +2 "$1"; } > "$1.$$" && mv "$1.$$" "$1"
   fi
 }
 

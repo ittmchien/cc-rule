@@ -10,6 +10,7 @@ TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 
 # DRY: JSON shape (pretool_decision) + test surface regex (TEST_PATH_RE) live in hook-lib
 . "$(dirname "$0")/hook-lib.sh"
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 deny() { pretool_decision deny "TDD role guard ($ROLE): $1 Report back instead."; exit 0; }
 
 if [ "$TOOL" = "Bash" ]; then

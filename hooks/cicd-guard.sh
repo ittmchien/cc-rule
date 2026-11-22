@@ -6,6 +6,7 @@ set -u
 . "$(dirname "$0")/hook-lib.sh"
 . "$(dirname "$0")/bash-write-targets-lib.sh"
 IN=$(cat)
+norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 IFS=$'\x1f' read -r TOOL CWD SID < <(jq -r '[.tool_name // "", .cwd // "", .session_id // "nosession"] | join("\u001f")' <<< "$IN" 2>/dev/null)
 MARK="/tmp/claude-cicd-ok-$SID"
 
@@ -23,7 +24,7 @@ HIT=""
 while read -r t; do
   [ -n "$t" ] || continue
   case "$t" in /*) ;; *) t="$CWD/$t" ;; esac
-  top=$(git -C "$(dirname "$t")" rev-parse --show-toplevel 2>/dev/null) || top=""
+  top=$(git_toplevel "$(dirname "$t")") || top="" # same form as $t (hook-lib)
   rel=${t#"${top:+$top/}"}
   printf '%s\n' "$rel" | grep -qE "$CICD_RE" && { HIT=$t; break; }
 done <<< "$TARGETS"

@@ -18,7 +18,7 @@ deps_state() {
   local f
   f=$("$(dirname "$0")/deps-install.sh" state)
   [ -n "$f" ] && [ -f "$f" ] || { echo none; return; }
-  shasum <"$f" | cut -d' ' -f1
+  sha_hash 1 <"$f" | cut -d' ' -f1 # shasum or sha1sum (hook-lib)
 }
 fingerprint() {
   local tree

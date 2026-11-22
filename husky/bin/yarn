@@ -15,7 +15,9 @@ if [ "$#" -eq 1 ] && [ "$1" = "typecheck" ]; then
   # Typecheck stamp (CLAUDE.md Heavy Run Queue), repo root only: fresh → skip
   # (re-save = this run's token, so the wrapper restamps); pass → stamp pre-run tree.
   stamp="$HOME/.claude/hooks/typecheck-stamp.sh"
-  if [ -x "$stamp" ] && [ "$(pwd -P)" = "$(git rev-parse --show-toplevel 2>/dev/null)" ]; then
+  # Toplevel via cd + pwd -P: same form as $(pwd -P) on Git for Windows too (git prints C:/…, pwd /c/…).
+  top=$(git rev-parse --show-toplevel 2>/dev/null)
+  if [ -x "$stamp" ] && [ -n "$top" ] && [ "$(pwd -P)" = "$(cd "$top" && pwd -P)" ]; then
     if fp=$("$stamp" fresh); then
       "$stamp" save "$fp"
       echo "[typecheck] skipped: tree unchanged since last pass (force: rm <git-dir>/claude-typecheck-ok)"
