@@ -118,9 +118,10 @@ restore_skills() {
     # shellcheck disable=SC2086 # missing = space-separated skill names
     npx -y skills add "$source" -g -y -s $missing ${agents[@]+-a "${agents[@]}"} \
       || echo "warn skills $source: add failed"
-  done < <(jq -r --slurpfile l <(json_or_empty "$SKILL_LOCK") '
+  # Lock passed as --argjson, not --slurpfile <(…): native Windows jq.exe can't open the /proc/<pid>/fd path.
+  done < <(jq -r --argjson lock "$(json_or_empty "$SKILL_LOCK")" '
     .agentSkills.sources | to_entries[]
-    | [.key, (.value - (($l[0].skills // {}) | keys) | join(" "))] | @tsv' "$STACK")
+    | [.key, (.value - (($lock.skills // {}) | keys) | join(" "))] | @tsv' "$STACK")
 }
 
 restore() {

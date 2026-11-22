@@ -208,6 +208,13 @@ install_settings() {
     printf '%s' "$(jq --arg be "$(cygpath -m "$CLAUDE_DIR/hooks/win-bash-env.sh")" \
       '.env = ((.env // {}) + {CLAUDE_CODE_USE_POWERSHELL_TOOL: "0", BASH_ENV: $be})' "$dst")" > "$dst"
     echo "merge settings: env CLAUDE_CODE_USE_POWERSHELL_TOOL=0 + BASH_ENV"
+    # claude-mem's worker needs Bun but only probes ~/.bun/bin + fixed dirs, never winget's package dir → env BUN.
+    local bun_exe
+    bun_exe=$(command -v bun || ls "$(cygpath -u "${LOCALAPPDATA:-}")"/Microsoft/WinGet/Packages/Oven-sh.Bun_*/bun-windows-x64/bun.exe 2>/dev/null | head -1) || true
+    if [ -n "$bun_exe" ] && [ ! -x "$HOME/.bun/bin/bun.exe" ]; then
+      printf '%s' "$(jq --arg b "$(cygpath -m "$bun_exe")" '.env.BUN = $b' "$dst")" > "$dst"
+      echo "merge settings: env BUN=$bun_exe (claude-mem worker)"
+    fi
   fi
 
   # statusLine runs the sibling cc-statusline repo through the stable link
