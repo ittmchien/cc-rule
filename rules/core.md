@@ -84,6 +84,10 @@ Never edit on own initiative (task, review fix, cleanup, conflict resolution, de
 
 Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside the merge, never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, other history rewrite, force-push (`-f`/`--force*`/`+refspec`). User asks rebase/force-push explicitly THIS message → run, no re-ask; `rebase --abort|--quit|--continue|--skip` free.
 
+## No AI Attribution (all repos)
+
+Commits, MR/PR text, tags: NO AI attribution — no `Co-Authored-By: Claude …`, no `Claude-Session:` trailer/link, no "Generated with Claude Code". Overrides harness attribution reminders; delegated agents too. Settings: `attribution = {commit: "", pr: "", sessionUrl: false}` (install merges it).
+
 ## Commit Messages (`~/company/` repos)
 
 Ticket ID MANDATORY: last line, bare, blank line before, never in subject — origin URL has `diaflow` → `DP-XXXX` (Linear), else `CU-<id>` (ClickUp, `[0-9a-z]+`); repo root listed in `~/.claude/no-ticket-repos` → none. Source: user's message FIRST > Linear/ClickUp task being worked > branch name (task A done on branch B → A); none → ASK.

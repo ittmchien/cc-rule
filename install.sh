@@ -186,9 +186,11 @@ install_settings() {
   [ -f "$src" ] || { echo "skip settings: no settings.example.json"; return; }
   command -v jq >/dev/null 2>&1 || { echo "skip settings: jq not installed"; return; }
 
-  local portable hooks
+  local portable hooks attribution
   portable=$(sed -E "s#/Users/[^/\"]+#$HOME#g" "$src")
   hooks=$(printf '%s' "$portable" | jq '.hooks')
+  # .attribution enforces rule No AI Attribution → installed like hooks, not machine-local.
+  attribution=$(printf '%s' "$portable" | jq '.attribution')
   # Windows home may hold spaces: a command's leading $HOME/… word becomes "$HOME"/… (quoted args stay as is).
   if [ "$OS" = win ]; then
     hooks=$(jq 'walk(if type == "object" and (.command | type) == "string"
@@ -197,10 +199,10 @@ install_settings() {
 
   if [ -f "$dst" ]; then
     cp "$dst" "$dst.bak-$(date +%Y%m%d%H%M%S)"
-    printf '%s' "$(jq --argjson h "$hooks" '.hooks = $h' "$dst")" > "$dst"
-    echo "merge settings: .hooks replaced (previous file backed up)"
+    printf '%s' "$(jq --argjson h "$hooks" --argjson a "$attribution" '.hooks = $h | .attribution = $a' "$dst")" > "$dst"
+    echo "merge settings: .hooks + .attribution replaced (previous file backed up)"
   else
-    printf '%s' "$portable" | jq --argjson h "$hooks" '{hooks: $h, permissions, model, effortLevel}' > "$dst"
+    printf '%s' "$portable" | jq --argjson h "$hooks" '{hooks: $h, attribution, permissions, model, effortLevel}' > "$dst"
     echo "write settings: $dst (hooks + permissions from example)"
   fi
   if [ "$OS" = win ]; then

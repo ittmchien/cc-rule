@@ -2,7 +2,7 @@
 
 EVERY rule binds main loop AND every subagent/Workflow agent — no opt-out. Dispatch → put task's relevant rules in agent prompt; agent output breaks rule = not done, fix before report.
 
-Portable rules (Language, Non-Interactive Runs, Answer Questions, Linear Ticket Links, Approach Note, Existing Work Check, No Fabrication, Design Reference, Type Safety, Code Quality, i18n Mandatory, Code Comments, Docs Sync, Search/Check Tool Priority, Confirmed Bug & Sibling Sweep, Completion Check, CI/CD & DevOps Files, Merge Never Rebase, Commit Messages, Branch Base & Sync, MRs & Tags, Old Project Reference) → `rules/core.md` (auto-loaded; also Codex `AGENTS.md`).
+Portable rules (Language, Non-Interactive Runs, Answer Questions, Linear Ticket Links, Approach Note, Existing Work Check, No Fabrication, Design Reference, Type Safety, Code Quality, i18n Mandatory, Code Comments, Docs Sync, Search/Check Tool Priority, Confirmed Bug & Sibling Sweep, Completion Check, CI/CD & DevOps Files, Merge Never Rebase, No AI Attribution, Commit Messages, Branch Base & Sync, MRs & Tags, Old Project Reference) → `rules/core.md` (auto-loaded; also Codex `AGENTS.md`).
 
 Personal chat persona (per user, local, not in repo; missing file → none): @~/.claude/persona.md
 
