@@ -1,11 +1,11 @@
 ---
 name: seo
-description: SEO for public pages via Core Web Vitals + crawlable media (LCP image first, no CLS, background/hero video never delays first paint, alt text, VideoObject when it applies). Triggers - SEO work ("SEO", "tối ưu SEO", "PageSpeed", "Lighthouse", "LCP", "Core Web Vitals"), or building/fixing a background/hero/decorative looping video ("video nền", "hero video", "background video").
+description: SEO for public pages via Core Web Vitals + crawlable media + crawlable render (LCP image first, no CLS, background/hero video never delays first paint, alt text, VideoObject when it applies, robots.txt allows every render resource, Search Console triage + report). Triggers - SEO work ("SEO", "tối ưu SEO", "PageSpeed", "Lighthouse", "LCP", "Core Web Vitals", "robots.txt", "sitemap", "Search Console", "GSC", "indexing", "canonical", "soft 404"), or building/fixing a background/hero/decorative looping video ("video nền", "hero video", "background video").
 ---
 
-# SEO (Core Web Vitals + Media)
+# SEO (Core Web Vitals + Media + Crawl)
 
-Ranking: Google page experience = CWV p75 field data — LCP ≤2.5s, CLS ≤0.1, INP ≤200ms. Content: crawler sees server HTML (images + `alt`, structured data). Media drives both.
+Ranking: Google page experience = CWV p75 field data — LCP ≤2.5s, CLS ≤0.1, INP ≤200ms. Content: Google indexes RENDERED page (server HTML → JS hydrate + client fetches) — images + `alt`, structured data must survive render. Media drives both.
 
 ## LCP image
 - One per page = first above-fold image: Next ≥16 `next/image` `preload` (`priority` deprecated) + `fetchPriority="high"`; Next <16 `priority`. Rest lazy (default).
@@ -28,5 +28,12 @@ Reference impl (Next 16): `~/company/career-sites-admin*/packages/page-sections/
 6. File: short loop, no audio track, `<source>` smallest-first (`video/webm` VP9/AV1, then `video/mp4` H.264).
 7. Decorative → no `VideoObject`. Video IS the content (demo, tutorial) → not this pattern: `<video controls>` in server HTML + `VideoObject` JSON-LD (name, description, thumbnailUrl, uploadDate, contentUrl).
 
+## Crawl & render (robots.txt, Search Console)
+Googlebot renders JS + obeys robots.txt for EVERY subresource (JS/CSS/images AND `fetch`/XHR). Page refetches blocked API on hydrate (React Query `refetchOnMount`…) → fails → error/empty state replaces server content → every page renders same error shell. Real case (diaflow marketplace `apps/admin/src/app/robots.ts`): `Disallow: /` allow-list had page routes + `/_next/*`, no `/api/v1/*` reads → 547 detail pages Duplicate canonical + Soft 404; fix = allow exact public read endpoints.
+- Deny-by-default robots (`Disallow: /` + allow-list) → allow page routes, `/_next/static/`, `/_next/image`, asset prefixes + EVERY same-origin API called at load (incl. refetch on mount/focus): exact public read paths (`/api/v1/<resource>`, `/*/public$`), never whole `/api`. Longest match wins (RFC 9309).
+- GSC triage: many same-template pages "Duplicate, Google chose different canonical" + "Soft 404" together → Google sees identical/error render → blocked resources + rendered output FIRST, canonical tags after. "Discovered/Crawled – currently not indexed" → crawl priority (recovers after root fix) or thin/duplicate content (content work, not code). "Excluded by noindex"/404 already fixed → Request indexing, no code.
+- Report (team GSC/SEO audit): summary first — statuses sharing one root cause, fix status (branch/MR + deployed ref, checked fresh: merged/tag/prod), what is NOT broken (canonical, redirect…), GSC refresh 2–4 weeks after deploy. Per status: count → what Google sees → cause → action (code fix / none, resolves with root / Request indexing / content). Technical vs content, per domain; 0-count statuses listed too.
+
 ## Verify
 `lighthouse_audit` / `performance_start_trace` (mobile): LCP element = intended `<img>`, CLS ≈0, video request after `load`; reduced-motion emulation → no video request. Field data (CrUX/Search Console) decides ranking — lab pass ≠ done while field red.
+Crawl (robots/SEO audit, or public page adds/changes client fetch → same task): load page, `list_network_requests` → each same-origin URL vs robots rules → any blocked = bug. GSC URL Inspection → Test live URL → no resource "blocked by robots.txt" + screenshot shows real content. Page path allowed ≠ done.
