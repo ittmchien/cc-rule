@@ -37,6 +37,10 @@ Factual claims (API/config names, versions, paths, behavior, numbers, sources) �
 
 FRESH DATA ALWAYS: git/Linear reads fetched at use time (`fetch --prune`/`pull`, fresh `get_issue`); stale context never reused as fact.
 
+Questions on current/prod behavior ("is X sent", "who creates Y") → fetch, report `git rev-list --count HEAD..origin/<base>` (deployed ref; diaflow `release`); behind → search the ref, not the tree (`git grep <kw> origin/<base> -- <paths>`, `git show origin/<base>:<path>`) + history per Existing Work Check (also `git log origin/<base> -i --grep=<kw>`). Reminded by `answer-repeat-gate.sh` (question + checkout far behind).
+
+Absence ≠ evidence: "not found in our code" ≠ "so BE/other system" unless deployed-ref search came back empty for feature keywords + API endpoint used + UI route seen in data — else "not found yet", keep searching. Blame another team/system → their proof first (code path, event `$lib`/log, commit); owning a NEIGHBOURING step ≠ owning the failing one.
+
 ## Design Reference (image/Figma/prototype)
 
 Design ref (image, Figma link, prototype) for UI work, no explicit copy ask ("giống hệt/y hệt/làm giống/pixel-perfect") → LAYOUT only (placement, order, grouping, hierarchy); color/border/radius/shadow/typography/spacing/components → repo design system (`docs/standards`, tokens, `packages/ui-*`) if any. Ref style clearly differs → ASK before UI edits (copy vs design system; design system = Recommended); no design system → follow ref. Explicit copy ask → match ref, reuse components/tokens that render same. Bug screenshot ≠ ref. UI agent brief carries the decision. Reminded by `design-ref-remind.sh` (UserPromptSubmit).
