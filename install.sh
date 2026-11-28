@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # install: link this repo into picked AI tools. claude → ~/.claude items + skills, settings hooks, MCP, shell;
-# codex → ~/.codex/AGENTS.md (= rules/core.md, portable rules only) + CODEX_SKILLS. Real dst backed up to <name>.bak-<timestamp>.
+# codex → ~/.codex/AGENTS.md (generated: rules/*.md + CLAUDE.md, hooks/codex-agents.sh) + every repo skill. Real dst backed up to <name>.bak-<timestamp>.
 # Links are absolute → repo moved / home renamed: re-run to re-point. Bash 3.2 safe (macOS).
 # Windows (native): run from Git Bash (Git for Windows); needs jq (`winget install jqlang.jq`), git, node, rg, perl.
 # Dirs link as NTFS junctions (no admin, no Developer Mode), ~/.claude/CLAUDE.md = @import stub, Codex AGENTS.md =
-# copy (re-run after pulling). Degraded there: macOS dialogs/notifications, process/port gates (pgrep/lsof), zsh shell.
+# generated file (refreshed each Claude session start). Degraded there: macOS dialogs/notifications, process/port gates (pgrep/lsof), zsh shell.
 # Windows first-run checks (platform untested): docs/windows-verify.md (agent-runnable).
 set -euo pipefail
 
@@ -16,8 +16,6 @@ CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 SUPPORTED=(claude codex)
 # Reported when found, never installed (no adapter).
 UNSUPPORTED=(cursor gemini)
-# Skills with no Claude-only deps (Skill/Agent tools, hooks, markers).
-CODEX_SKILLS=(seo)
 # bin: agents reach repo scripts (ui-audit.js) via ~/.claude/bin, no repo path
 ITEMS=(CLAUDE.md rules hooks commands agents shell bin)
 
@@ -72,7 +70,7 @@ link_path() {
 
 # Windows (symlinks need Developer Mode): dir → NTFS junction (no admin), "already linked" = dst resolves to src
 # (-ef), so a real dir that already IS the repo (hooks/state inside) is never moved; CLAUDE.md → @import stub;
-# any other file (Codex AGENTS.md) → copy. Stub/copy unchanged → ok, no .bak pile-up.
+# any other file → copy. Stub/copy unchanged → ok, no .bak pile-up.
 link_path_win() {
   local src=$1 dst=$2 label=$3 tmp q="'" w_src w_dst
   if [ -d "$src" ]; then
@@ -327,18 +325,17 @@ install_claude() {
   if [ "$OS" = win ]; then echo "skip shell: zsh functions are not ported to Windows"; else install_shell; fi
 }
 
-# Codex reads $CODEX_HOME/AGENTS.md + skills through symlinks; hooks/agents stay Claude-only.
+# Codex has no @import: AGENTS.md is generated (all rules + CLAUDE.md, Claude-only mechanics marked), refreshed by
+# the Claude SessionStart hook; every repo skill linked (Claude-only steps inside are skipped per AGENTS.md header).
 install_codex() {
   mkdir -p "$CODEX_DIR/skills"
-  link_path "$REPO_DIR/rules/core.md" "$CODEX_DIR/AGENTS.md" "codex AGENTS.md"
-  local s
-  for s in "${CODEX_SKILLS[@]}"; do
-    [ -d "$REPO_DIR/skills/$s" ] || { echo "skip codex skills/$s: missing in repo"; continue; }
-    link_path "$REPO_DIR/skills/$s" "$CODEX_DIR/skills/$s" "codex skills/$s"
+  "$REPO_DIR/hooks/codex-agents.sh" && echo "write codex AGENTS.md: generated from rules/*.md + CLAUDE.md"
+  local src
+  for src in "$REPO_DIR"/skills/*/; do
+    src=${src%/}
+    link_path "$src" "$CODEX_DIR/skills/$(basename "$src")" "codex skills/$(basename "$src")"
   done
-  echo "note codex: AGENTS.md = rules/core.md only (no Claude workflow rules/persona); hooks not ported"
-  # Codex has no @import: the Windows AGENTS.md is a copy that goes stale on pull.
-  if [ "$OS" = win ]; then echo "note codex: Windows AGENTS.md is a copy — re-run install.sh after pulling"; fi
+  echo "note codex: hooks not ported (Claude-only); persona stays Claude-only (local file, not in repo)"
 }
 
 for t in "${TARGETS[@]}"; do "install_$t"; done

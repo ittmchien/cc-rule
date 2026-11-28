@@ -41,13 +41,13 @@ Restart Claude Code now (settings `env` is read at start). Remaining checks run 
 | 19 | Scratchpad exempt | main-loop Write to the session scratchpad | allowed, no edit-routing deny | `hook-lib.sh` `is_project_path` / `is_win_tmp` |
 | 20 | Git scope gate | in a `~/company` repo: `git add -A` | denied by `git-rules-guard.sh` | `gate-lib.sh` CWD/REPO_ROOT normalization |
 | 21 | Machine-wide gate | in any repo: `git rebase main` | denied (Merge Never Rebase) | `git-rules-guard.sh` |
-| 22 | Codex test gate | main-loop Edit of `*.test.ts` in `~/company` with no Codex run | denied, msg names `codex exec` | `codex-test-gate.sh` (`gated_test_path`, `norm_payload`) |
-| 23 | Codex background stamp | run the tdd-tester step-2 `codex exec` with `run_in_background`, wait, then edit the test | allowed | `codex-test-gate.sh` `task_output_path` (`scratchpad_dir` → `../tasks/<id>.output`) |
+| 22 | Codex test gate | `~/.claude/hooks/codex-exec.sh --check; echo $?`, then main-loop Edit of `*.test.ts` in `~/company` with no Codex run | `3` (no Codex) → edit allowed; `0` → denied, msg names `codex exec` | `hook-lib.sh` `codex_available`; `codex-test-gate.sh` (`gated_test_path`, `norm_payload`) |
+| 23 | Codex background stamp (only if check 22 printed `0`) | run the tdd-tester step-2 `codex exec` with `run_in_background`, wait, then edit the test | allowed | `codex-test-gate.sh` `task_output_path` (`scratchpad_dir` → `../tasks/<id>.output`) |
 | 24 | Statusline | look at the status bar | renders | settings `statusLine` (quoted node path) |
 | 25 | Browser MCP | `claude mcp list` (terminal) | `chrome-devtools` connected, command = absolute `bash.exe` | `install.sh` MCP registration; `bin/browser-mcp.sh` (Chrome Beta path, `cygpath -w` args) |
 | 26 | Skills via junction | `/skills` (or ask the agent to list skills) | repo skills listed (`commit-flow`, `read-task`…) | junction issue (#41177) → fall back to copy for `skills/*` in `link_path_win` |
 | 27 | Rules loaded | ask the agent whether `rules/core.md` "Core Rules" is in context | yes | rules junction; check 26 |
-| 28 | Codex install (if codex present) | `bash install.sh --target codex; cmp ~/.codex/AGENTS.md rules/core.md && echo same` | `same` | `install.sh` `install_codex` (copy on Windows) |
+| 28 | Codex install (if codex present) | `bash install.sh --target codex; head -1 ~/.codex/AGENTS.md; ls ~/.codex/skills` | `# Rules for Codex (generated …`; every repo skill listed | `install.sh` `install_codex` → `hooks/codex-agents.sh` |
 
 ## Report
 

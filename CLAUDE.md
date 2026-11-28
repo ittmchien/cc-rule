@@ -8,7 +8,7 @@ Personal chat persona (per user, local, not in repo; missing file → none): @~/
 
 ## AskUserQuestion Dialog
 
-Main-loop AskUserQuestion → macOS dialog (`ask-dialog.sh`; other OS → chat): "Answer in chat" → chat UI, typed "Other" = answer, 2+ questions = ONE tabbed dialog, no GUI → chat UI. User away from Mac (idle/screen locked, also while dialog open) → NO dialogs anywhere (this, Usage Limit): ask in chat. "(Recommended)" only sets Return-key default.
+Question + option text in Vietnamese (core.md Language). Main-loop AskUserQuestion → macOS dialog (`ask-dialog.sh`; other OS → chat): "Answer in chat" → chat UI, typed "Other" = answer, 2+ questions = ONE tabbed dialog, no GUI → chat UI. User away from Mac (idle/screen locked, also while dialog open) → NO dialogs anywhere (this, Usage Limit): ask in chat. "(Recommended)" only sets Return-key default.
 
 ## Git Rules Scope
 
@@ -62,16 +62,18 @@ Office/ebook/mail (`.docx`/`.pptx`/`.xlsx`/`.xls`/`.epub`/`.msg`) → Read can't
 
 Auto-route; no inline work where dedicated agent fits better.
 
+Codex offload (optional per machine): available = `~/.claude/hooks/codex-exec.sh --check` exit 0 (CLI + timeout, no 24h quota flag). Codex step: available → `codex-exec.sh ask <dir> <scratchpad out> <<'BRIEF'` (read-only, run_in_background, prints `exit=` + reply); else / exit ≠ 0 → the Claude step. Findings = third-party → main verifies; edits stay Claude.
+
 | Task | Route |
 |---|---|
-| Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output) |
+| Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output); multi-repo / git-history sweep → Codex `ask`, main verifies |
 | Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs Bash (scoped lint/single test file) → `sonnet-<effort>`) |
-| Review diff / PR / file | diff/branch → `[review] ` Claude agent, model + effort per risk (skill `commit-flow`); file → `cavecrew-reviewer` |
+| Review diff / PR / file | diff/branch → reviewer tiers per skill `commit-flow` (Codex / `[review] ` Claude agent by risk); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
-| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-xhigh`): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → main verifies + fixes, re-reviews changed parts till clean (≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
+| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-xhigh`) ∥ Codex `ask` (same brief; round 1): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → wait both, main verifies + fixes, re-reviews changed parts till clean (rounds 2-3 = Codex alone; opus if changed part risky or Codex unavailable; ≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
 | Big multi-file feature | plan + plan review (above) → agent per Edit Model Routing |
-| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → fresh `[opus] ` agent, clean context |
-| Write/edit test files (outside TDD; Claude only — Codex never calls itself) | Codex drafts first: `~/.claude/agents/tdd-tester.md` step 2 (`codex exec`, brief + fallback; no spec → case list = what the change must prove) → writer (per Edit row) reviews vs cases + writes. Enforced `codex-test-gate.sh` |
+| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → Codex `ask` first (brief = failing output + hypotheses ruled out + files), still stuck → fresh `[opus] ` agent, clean context |
+| Write/edit test files (outside TDD; Claude only — Codex never calls itself) | Codex available → Codex drafts first: `~/.claude/agents/tdd-tester.md` step 2 (`codex exec`, brief + fallback; no spec → case list = what the change must prove) → writer (per Edit row) reviews vs cases + writes; else writer drafts. Enforced `codex-test-gate.sh` (no-op when Codex unavailable) |
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first; UI docs read per agent before UI edits + no new raw form tags/hardcoded colors (`ui-doc-gate.sh`); browser-tester runs `bin/ui-audit.js` (contrast, row height) |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 

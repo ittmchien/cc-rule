@@ -24,6 +24,8 @@ ESCAPE="${CODEX_GATE_DIR:-/tmp}/claude-codex-test-ok-$SID"
 STAMP_TTL_SECS=1800
 
 case "$AGENT_TYPE" in tdd-tester | tdd-coder | codex:*) exit 0 ;; esac
+# Codex is optional per machine: unavailable (no CLI/timeout, quota flag) → writer drafts, nothing gated.
+codex_available || exit 0
 
 # `codex exec`/`codex e` at a command position: line start or after ;&|( (covers `$(`), optional env
 # assignments and `timeout N`. A quoted mention (`echo 'codex exec'`) never matches.

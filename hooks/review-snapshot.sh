@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse (Skill|Agent): review start (Skill code-review, review Agent) →
+# PreToolUse (Skill|Agent|Bash): review start (Skill code-review, review Agent, `codex-exec.sh review`) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
 # post-review-change check. Cleanup gate: main-loop Skill simplify records done;
 # review start with pending code and no done marker → deny asking for simplify (one-shot skip marker waives it).
@@ -7,10 +7,21 @@
 # commit-flow turn — a non-commit "…review…" agent spawned in that turn still moves it.
 set -u
 IN=$(cat)
+# Cheap pre-check (runs on every Bash call): no codex-exec.sh in a Bash payload → exit before jq/hook-lib.
+case "$IN" in *codex-exec.sh*) ;; *'"tool_name":"Bash"'*) exit 0 ;; esac
 . "$(dirname "$0")/hook-lib.sh"
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
+BCMD=""
 case "$TOOL" in
+  Bash)
+    # Codex commit review = `codex-exec.sh review` at command position (env prefix, quote/path prefix like
+    # `~/…`, `"$HOME"/…`, after `cd <repo> &&`); quoted mention never matches, `ask` never counts.
+    # ponytail: separator inside quotes (`echo "a; codex-exec.sh review"`) still matches, like is_git_commit.
+    BCMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
+    CODEX_REVIEW_RE="(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*codex-exec\\.sh[\"']?[[:space:]]+[\"']?review([\"'[:space:]]|\$)"
+    [[ "$BCMD" =~ $CODEX_REVIEW_RE ]] || exit 0
+    [ -n "$SID" ] && commit_turn_active "$SID" || exit 0 ;;
   Skill)
     SKILL=$(printf '%s' "$IN" | jq -r '.tool_input.skill // empty')
     SKILL="${SKILL#/}"
@@ -36,7 +47,7 @@ esac
 [ -z "$SID" ] && exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
-CMD="" # gate-lib needs CMD (set -u); no command here → repo resolves from cwd
+CMD="$BCMD" # gate-lib resolves `cd <repo> && codex-exec.sh review …` to that repo; empty → cwd
 . "$(dirname "$0")/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 # Cleanup gate: review needs the cleanup leftover pass first (marker lives until the commit, so re-reviews pass).

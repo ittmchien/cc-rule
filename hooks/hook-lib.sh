@@ -429,11 +429,20 @@ is_subagent() {
   jq -e '((.agent_type // "") != "") or ((.agent_id // "") != "")' <<< "$1" >/dev/null 2>&1
 }
 
-# DRY: Stop payload ($1) lists a running subagent/workflow (background_tasks).
-# shell/monitor entries never count (dev servers would defer forever); missing
-# field or invalid JSON → false.
+# DRY: Stop payload ($1) background_tasks has a running subagent/workflow or `codex-exec.sh` run (reviews like an
+# agent); other shell/monitor entries never count (dev servers would defer forever). Missing/invalid JSON → false.
 has_running_agents() {
-  jq -e '[(.background_tasks // [])[]? | select((.type // "") == "subagent" or (.type // "") == "workflow")] | length > 0' <<< "$1" >/dev/null 2>&1
+  jq -e '[(.background_tasks // [])[]? | select((.type // "") == "subagent" or (.type // "") == "workflow"
+    or ((.command // "") | test("codex-exec\\.sh")))] | length > 0' <<< "$1" >/dev/null 2>&1
+}
+
+# Codex available = `codex` + timeout/gtimeout on PATH, no quota flag <24h old (codex-exec.sh writes it on a quota
+# hit; marker_fresh drops a stale one; rm = reset). CODEX_QUOTA_FLAG = test seam.
+CODEX_QUOTA_FLAG=${CODEX_QUOTA_FLAG:-$HOME/.claude/hooks/state/codex-quota-out}
+CODEX_QUOTA_RE='quota exhausted|insufficient_quota|exceeded your current quota|hit your usage limit'
+codex_timeout_cmd() { command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null; }
+codex_available() {
+  command -v codex >/dev/null 2>&1 && codex_timeout_cmd >/dev/null && ! marker_fresh "$CODEX_QUOTA_FLAG" 86400
 }
 
 # DRY: merge in progress (MERGE_HEAD) in the repo at $1. --absolute-git-dir so

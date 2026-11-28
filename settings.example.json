@@ -289,7 +289,7 @@
         "matcher": "Edit|Write|MultiEdit|NotebookEdit"
       },
       {
-        "matcher": "Skill|Agent",
+        "matcher": "Skill|Agent|Bash",
         "hooks": [
           {
             "type": "command",
@@ -368,6 +368,11 @@
     "SessionStart": [
       {
         "hooks": [
+          {
+            "async": true,
+            "command": "$HOME/.claude/hooks/codex-agents.sh",
+            "type": "command"
+          },
           {
             "async": true,
             "command": "~/.claude/hooks/browser-profile-prune.sh",

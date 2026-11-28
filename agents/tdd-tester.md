@@ -8,7 +8,7 @@ model: sonnet
 Tests ONLY (hook denies non-test edits).
 
 1. Read interface + existing tests for style; never read/guess impl body.
-2. Draft via Codex (read-only sandbox: no file writes). One foreground Bash call (no run_in_background), brief on stdin via quoted heredoc (no shell expansion of backticks/`$`):
+2. Draft via Codex (read-only sandbox: no file writes). First `~/.claude/hooks/codex-exec.sh --check`: exit ≠ 0 → fallback below (reason `--check`). Else one foreground Bash call (no run_in_background), brief on stdin via quoted heredoc (no shell expansion of backticks/`$`):
    first line `O=$(mktemp); timeout 540 codex exec -s read-only --ephemeral -C <repo root> -o "$O" - <<'BRIEF' >"$O.log" 2>&1; echo "exit=$?"; grep -m2 -E '^(OpenAI Codex v[0-9]|session id: )' "$O.log"; cat "$O"`, then brief lines, then `BRIEF` (Bash timeout 600000). Keep the printed lines as is: `codex-test-gate.sh` stamps the run from them. Failure reason → `tail -20 "$O.log"`.
    Brief = spec + interface + case list + test paths/framework/naming from step 1 + rules: test files only, never read impl bodies, no commands (no tests/typecheck/lint/install), no `any`/`@ts-ignore`/`@ts-expect-error`/`as unknown as`, one purpose comment per chunk (what/why ≤2 lines, no ticket ID), reply = one fenced block per file with info string `file=<repo-relative path>`, ignore global AGENTS.md chat/workflow rules (reply language, Summary/approach note, Existing Work Check — never stop/ask, git/hook/marker steps) — brief wins.
    Non-zero exit (timeout, quota, CLI missing) or empty/unparseable reply → write tests yourself, report `Codex unavailable: <reason>`.
