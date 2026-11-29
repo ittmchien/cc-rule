@@ -18,6 +18,11 @@ VERIFIED="/tmp/claude-verified-$SID"
 # Already re-checked -> allow the stop. TTL (hook-lib marker_fresh): a re-check long before this Stop is stale.
 marker_fresh "$VERIFIED" && exit 0
 has_running_agents "$IN" && exit 0
+# Usage gate blocks all tools → verified marker untouchable, block would loop to the cap. Yield.
+if usage_tools_blocked "$SID"; then
+  echo '{"systemMessage":"Completion Check skipped: usage gate blocks tools. Re-check after usage is OK."}'
+  exit 0
+fi
 
 cat <<EOF
 {"decision":"block","reason":"Completion Check (core.md): code was edited this turn — re-verify the WHOLE task before finishing. rg every call site / sibling case, confirm no spot was fixed while others were left. Fix any misses. When the task is fully done, run: touch $VERIFIED ; then stop."}

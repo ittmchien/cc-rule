@@ -117,7 +117,7 @@ Parallel agents: plan each task's files + intent, check overlap. Non-overlapping
 
 ## Completion Check
 
-Rule → core.md Completion Check. Enforced `completion-check-gate.sh` (Stop): code edited this turn (Edit/Write, or Bash via `bash-edit-guard.sh` bashEditDiff) → blocks stop until re-check + `touch` verified marker; defers while subagent/workflow tasks run (Stop `background_tasks`) — never touch verified marker just to stop while agents run.
+Rule → core.md Completion Check. Enforced `completion-check-gate.sh` (Stop): code edited this turn (Edit/Write, or Bash via `bash-edit-guard.sh` bashEditDiff) → blocks stop until re-check + `touch` verified marker; defers while subagent/workflow tasks run (Stop `background_tasks`); yields while usage gate blocks all tools — never touch verified marker just to stop while agents run.
 
 Delegated agents never run typecheck/test suites (single test file OK; TDD agents exempt; `heavy-queue-guard.sh`) → once, in commit/push flow (Heavy Run Queue).
 

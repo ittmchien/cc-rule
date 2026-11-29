@@ -392,7 +392,8 @@ usage_override_ok() {
 
 # True when the usage gate currently denies every tool for session $1: no override marker AND a window
 # is >=100%, or in [90,100) without its near-ok marker. Used by usage-limit-gate (limit_ended_turn)
-# and hotfix-sync-gate (Stop yields while the model cannot act). No/bad snapshot → false (gate fails open).
+# and hotfix-sync-gate + completion-check-gate (Stop yields while the model cannot act).
+# No/bad snapshot → false (gate fails open).
 # Env seams: USAGE_LIMIT_SNAPSHOT, USAGE_LIMIT_MARKER_DIR.
 usage_tools_blocked() {
   local sid=$1 snap label pct reset secs
