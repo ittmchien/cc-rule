@@ -135,7 +135,7 @@ in_conflict_op() {
 
 has_draft_or_escape() { marker_fresh "$STAMP" "$STAMP_TTL_SECS" || marker_fresh "$ESCAPE" || pending_draft_ok; }
 
-HOWTO="1) The agent that writes the file runs Codex itself (stamps are per agent — another agent's or the main loop's run doesn't count): \`codex exec\` per ~/.claude/agents/tdd-tester.md step 2 — ONE foreground Bash call (no run_in_background, Bash timeout 600000; an auto-backgrounded run still counts once it finishes), brief on stdin via quoted heredoc; no spec → case list = what the change must prove. 2) Review the draft vs the case list, then write (a successful run stamps THIS agent for $((STAMP_TTL_SECS / 60)) min). Codex failed (non-zero exit, timeout, quota, CLI missing, empty reply) or trivial rename → main loop: \`touch $ESCAPE\` (own Bash call; session-wide escape for EVERY agent for $((MARKER_TTL_SECS / 60)) min), report \`Codex unavailable: <reason>\`; subagent: stop, first report line \`BLOCKED: codex-test-ok — <why>\` (only when Codex itself failed). cavecrew-builder has no Bash → route test edits to a sonnet-<effort> agent."
+HOWTO="1) The agent that writes the file runs Codex itself (stamps are per agent — another agent's or the main loop's run doesn't count): \`codex exec\` per ~/.claude/agents/tdd-tester.md step 2 — ONE Bash call, brief on stdin via quoted heredoc; no spec → case list = what the change must prove. Source edits left → start it FIRST with run_in_background, edit non-test files meanwhile, tests after its completion notification; else foreground (Bash timeout 600000). 2) Review the draft vs the case list, then write (a successful run stamps THIS agent for $((STAMP_TTL_SECS / 60)) min). Codex failed (non-zero exit, timeout, quota, CLI missing, empty reply) or trivial rename → main loop: \`touch $ESCAPE\` (own Bash call; session-wide escape for EVERY agent for $((MARKER_TTL_SECS / 60)) min), report \`Codex unavailable: <reason>\`; subagent: stop, first report line \`BLOCKED: codex-test-ok — <why>\` (only when Codex itself failed). cavecrew-builder has no Bash → route test edits to a sonnet-<effort> agent."
 
 # PostToolUse Bash: stamp a Codex draft run, then check test files a file-writing command wrote.
 if [ "${1:-}" = stamp ]; then
@@ -181,6 +181,14 @@ FILE=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<< "
 gated_test_path "$FILE" || exit 0
 in_conflict_op "$DIR" && exit 0
 has_draft_or_escape && exit 0
+# Pending background draft without `exit=` yet → wait, no second run. Finished + failed → HOWTO below.
+if marker_fresh "$PENDING" "$STAMP_TTL_SECS"; then
+  TID=$(head -1 "$PENDING")
+  OUT=$(task_output_path "$TID") && grep -q '^exit=' "$OUT" || {
+    pretool_decision deny "Codex test-draft gate: this agent's Codex draft (task $TID) still running → edit non-test files meanwhile, $REL after its completion notification; no second Codex run."
+    exit 0
+  }
+fi
 
 # Self-recoverable deny: no subagent-blocked log (it would block main Stop and nudge the escape); a subagent
 # reports BLOCKED itself only when Codex fails (HOWTO).
