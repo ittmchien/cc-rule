@@ -31,7 +31,7 @@ trap '[ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null; echo "RESUME-CANCELL
 TARGET=$(date +%s) # no window >=95% any more → resume after the buffer
 while :; do
   [ -e "$CKPT" ] || { echo "RESUME-CANCELLED: checkpoint $CKPT removed — nothing to do"; exit "$CANCEL_EXIT"; }
-  LATEST=$(usage_windows "$SNAP" 95 | awk '$3 > m { m = $3 } END { print m + 0 }')
+  LATEST=$(usage_windows "$(usage_checked_snap "$SID")" 95 | awk '$3 > m { m = $3 } END { print m + 0 }')
   [ "$LATEST" -gt 0 ] && TARGET="$LATEST"
   [ "$(date +%s)" -ge $((TARGET + BUFFER)) ] && { echo "RESUME: read $CKPT and continue the task"; exit 0; }
   sleep "$TICK" &

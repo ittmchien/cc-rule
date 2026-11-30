@@ -316,6 +316,37 @@ review_needs_opus() {
 # rate_limits. The shared rate-limits.json was last-writer-wins across sessions on different accounts
 # (old account's 98% after a switch). No file yet (first turn) → unreadable → fail open.
 usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-limits/$1.json}"; }
+# NEAR threshold (%) for 5h + 7d: at/above it the usage gate asks first; 100 = HIT.
+USAGE_NEAR_PCT=${USAGE_NEAR_PCT:-95}
+
+# Live account usage (undocumented /api/oauth/usage, as /usage) → snapshot-format file, 60s cache; prints path.
+# No token/network/bad reply → non-zero (fail open). Fake USAGE_LIMIT_SNAPSHOT w/o USAGE_REAL_SNAP → no network.
+usage_real_snap() {
+  local f=${USAGE_REAL_SNAP:-$HOME/.claude/state/rate-limits/oauth-usage.json} tok tmp
+  [ -s "$f" ] && [ $(($(date +%s) - $(mtime "$f"))) -lt 60 ] && { printf '%s' "$f"; return 0; }
+  [ -n "${USAGE_LIMIT_SNAPSHOT:-}" ] && [ -z "${USAGE_REAL_SNAP:-}" ] && return 1
+  tok=$({ security find-generic-password -s "Claude Code-credentials" -w 2>/dev/null ||
+    cat "$HOME/.claude/.credentials.json" 2>/dev/null; } | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+  [ -n "$tok" ] || return 1
+  tmp=$(mktemp "$f.XXXXXX" 2>/dev/null) || return 1
+  # Token via stdin header (-H @-) → never in argv/ps.
+  printf 'Authorization: Bearer %s\nanthropic-beta: oauth-2025-04-20\n' "$tok" |
+    curl -sf -m 3 -H @- https://api.anthropic.com/api/oauth/usage |
+    jq -e 'def w: if (.utilization // null) == null then {used_percentage: null, resets_at: null}
+        else {used_percentage: .utilization, resets_at: (.resets_at | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601)} end;
+      {five_hour: (.five_hour | w), seven_day: (.seven_day | w), updated_at: now | floor}' >"$tmp" 2>/dev/null &&
+    mv -f "$tmp" "$f" && { printf '%s' "$f"; return 0; }
+  rm -f "$tmp"
+  return 1
+}
+
+# Snapshot for session $1: statusline one; NEAR+ there → live usage instead (stale % never blocks).
+usage_checked_snap() {
+  local snap real
+  snap=$(usage_snap "$1")
+  [ -n "$(usage_windows "$snap" "$USAGE_NEAR_PCT")" ] && real=$(usage_real_snap) && snap=$real
+  printf '%s' "$snap"
+}
 
 # DRY: "Next server stopped on purpose" mark for repo root $1 — next-server-gate writes it on kill
 # (blocks a `.next`/`.turbo` wipe that treats the stop as a crash), dev-server-port-gate clears it on start.
@@ -391,20 +422,20 @@ usage_override_ok() {
 }
 
 # True when the usage gate currently denies every tool for session $1: no override marker AND a window
-# is >=100%, or in [90,100) without its near-ok marker. Used by usage-limit-gate (limit_ended_turn)
+# is >=100%, or in [USAGE_NEAR_PCT,100) without its near-ok marker. Used by usage-limit-gate (limit_ended_turn)
 # and hotfix-sync-gate + completion-check-gate (Stop yields while the model cannot act).
 # No/bad snapshot → false (gate fails open).
 # Env seams: USAGE_LIMIT_SNAPSHOT, USAGE_LIMIT_MARKER_DIR.
 usage_tools_blocked() {
   local sid=$1 snap label pct reset secs
-  snap=$(usage_snap "$sid")
-  [ -r "$snap" ] || return 1
   usage_override_ok "$sid" && return 1
+  snap=$(usage_checked_snap "$sid")
+  [ -r "$snap" ] || return 1
   while read -r label pct reset secs; do
     [ -n "$label" ] || continue
     [ "$pct" -ge 100 ] && return 0
     [ -e "$(usage_near_ok_marker "$label" "$reset")" ] || return 0
-  done <<< "$(usage_windows "$snap" 90)"
+  done <<< "$(usage_windows "$snap" "$USAGE_NEAR_PCT")"
   return 1
 }
 

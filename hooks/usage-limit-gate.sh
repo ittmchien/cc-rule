@@ -1,8 +1,8 @@
 #!/bin/bash
 # Usage Limit rule (global CLAUDE.md): 5h or 7d window at >=100% means Claude
 # Code is likely billing extra usage → stop all work until the user says go.
-# Hooks don't receive rate_limits, so read the snapshot cc-statusline writes.
-# Near limit (90 <= pct < 100) also blocks until the user OKs that window period
+# Hooks don't receive rate_limits, so read the snapshot cc-statusline writes; NEAR+ there → live re-check first.
+# Near limit (USAGE_NEAR_PCT <= pct < 100, hook-lib) also blocks until the user OKs that window period
 # (shared marker claude-usage-near-ok-<label>-<resets_at>: one OK covers every chat), to keep quota for hotfixes.
 # Prompt mode shows a Continue/Pause macOS dialog for NEAR (never HIT); Continue touches the markers.
 # Pretool shows the same dialog once per window period on the first denied tool (NEAR crossed mid-turn);
@@ -11,9 +11,9 @@
 # (checkpoint <RESUME_DIR>/<sid>.md, bare usage-resume-wait.sh <sid>) always pass.
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
 #   usage-limit-gate.sh prompt   UserPromptSubmit: inject additionalContext on HIT/NEAR,
-#                                systemMessage warning once per window at >=90%
+#                                systemMessage warning once per window at NEAR
 #   usage-limit-gate.sh stop     Stop (main loop only): kill a live resume loop unless limit_ended_turn;
-#                                while any window >=90%, delete the shared near-ok markers (kept while
+#                                while any window at NEAR, delete the shared near-ok markers (kept while
 #                                another chat is mid-turn); the override marker lasts until end of its day
 # Pretool also denies a nested `claude` that skips user hooks (--bare / --setting-sources w/o user).
 # Fails OPEN on any error (missing/bad snapshot) so it never bricks a session.
@@ -28,7 +28,7 @@ norm_payload # Windows: payload paths C:\… → /c/… (hook-lib)
 deny() { pretool_decision deny "$1"; }
 
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"' 2>/dev/null) || exit 0
-SNAP=$(usage_snap "$SID") # this session's own account usage, never another chat's
+SNAP=$(usage_checked_snap "$SID") # this session's account usage; NEAR+ → live re-check (hook-lib)
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty' 2>/dev/null)
 MARKER="$MARKER_DIR/claude-usage-override-$SID"
 CKPT="$RESUME_DIR/$SID.md"
@@ -45,7 +45,7 @@ fmt_reset() { printf '%dh %dm' $(($1 / 3600)) $(($1 % 3600 / 60)); }
 # Near-ok marker path per window period. $1 = label, $2 = resets_at (NEAR gate + Stop cancel).
 near_ok_marker() { usage_near_ok_marker "$1" "$2"; } # DRY: shared with hotfix-sync-gate via hook-lib
 # True when the limit (not a normal finish) ended the turn: the gate blocks every tool (>=100%, or
-# [90,100) without its near-ok marker → user paused). Same check hotfix-sync-gate yields on.
+# NEAR without its near-ok marker → user paused). Same check hotfix-sync-gate yields on.
 limit_ended_turn() { usage_tools_blocked "$SID"; }
 # Exactly "<real hook path> <sid>" (~, $HOME or the expanded home); nothing chained, no other dir.
 is_resume_launch() {
@@ -139,11 +139,11 @@ pass() {
   exit 0
 }
 
-# Windows at >=90 with reset still in the future (expired window = ignore).
-WINDOWS=$(usage_windows "$SNAP" 90) || pass # DRY: shared snapshot reader (hook-lib)
+# Windows at >=USAGE_NEAR_PCT (hook-lib) with reset still in the future (expired window = ignore).
+WINDOWS=$(usage_windows "$SNAP" "$USAGE_NEAR_PCT") || pass # DRY: shared snapshot reader (hook-lib)
 [ -z "$WINDOWS" ] && pass
 
-# Stop: still >=90% after a finished turn → drop the shared near OK (user decides again next prompt);
+# Stop: still at NEAR after a finished turn → drop the shared near OK (user decides again next prompt);
 # override kept (day-scoped). Main loop only; never rm on an empty dir/sid prefix; prints nothing, never blocks.
 if [ "$MODE" = "stop" ]; then
   is_subagent "$IN" && exit 0 # DRY: shared main-loop guard (hook-lib)
@@ -163,7 +163,7 @@ fi
 # the arm still applies (pass).
 usage_override_ok "$SID" && pass
 
-# HIT = used >= 100. NEAR = 90 <= used < 100 without an OK marker for that window period
+# HIT = used >= 100. NEAR = USAGE_NEAR_PCT <= used < 100 without an OK marker for that window period
 # (keyed per label+resets_at so an OK never carries over to the next window or the other one).
 SUMMARY="" NEAR_SUMMARY="" NEAR_MARKERS="" NEAR_TITLE="" NEAR_RESETS="" NEAR_KEY=""
 while read -r label pct reset secs; do
@@ -203,7 +203,7 @@ NEAR_REASON=""
 [ -n "$NEAR_SUMMARY" ] && NEAR_REASON="Usage near limit ($NEAR_SUMMARY) — keep remaining quota for hotfixes. STOP and ASK the user in Vietnamese whether to continue. User says yes → main loop runs: touch $NEAR_MARKERS (own call), then retry. User says no/no answer → pause, do nothing more."
 
 if [ "$MODE" = "prompt" ]; then
-  # Early warning: 90 <= pct < 100, once per window period (state file per label+resets_at).
+  # Early warning: NEAR (pct < 100), once per window period (state file per label+resets_at).
   # Never blocks; only the UserPromptSubmit mode warns.
   WARN=""
   STATE_DIR="${USAGE_LIMIT_STATE_DIR:-$HOME/.claude/state}"
@@ -247,7 +247,7 @@ fi
 
 [ -z "$REASON" ] && [ -z "$NEAR_REASON" ] && pass # the arm decides the rest
 
-# Mid-turn NEAR (crossed 90% during a turn, so no prompt dialog): same Continue/Pause dialog on the first
+# Mid-turn NEAR (crossed it during a turn, so no prompt dialog): same Continue/Pause dialog on the first
 # denied tool, main loop only, ONCE per window period per session (atomic noclobber flag → parallel tool
 # calls / a Pause don't re-pop it). Continue → markers written, tool allowed now. HIT stays chat-only.
 if [ -n "$NEAR_SUMMARY" ] && [ -z "$SUMMARY" ] && ! is_subagent "$IN" && mkdir -p "$RESUME_DIR" 2>/dev/null; then
