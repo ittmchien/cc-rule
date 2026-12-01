@@ -36,7 +36,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 ## Usage Limit
 
-`usage-limit-gate.sh` (5h/7d; statusline % re-checked live before any block) owns it — every deny carries exact step + marker path; follow verbatim (≥NEAR, default 99% → ASK continue + arm auto-resume; ≥100% → STOP till explicit OK). NEAR live → `/usage-limit <50-100|reset>` (gate lets it through).
+`usage-limit-gate.sh` (5h/7d; statusline % re-checked live before any block) owns it — every deny carries exact step + marker path; follow verbatim (≥NEAR, default 99% → ASK continue + arm auto-resume; ≥100% → STOP till explicit OK). NEAR live → `/usage-limit <50-100|reset>` (gate lets it through). Gateway session (`ANTHROPIC_BASE_URL` not Anthropic, e.g. `mycc -l`) → gate off (no sub quota spent).
 Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` / exit 3 → one line, no tool call (no output read/re-arm).
 
 ## Spawned Process Cleanup

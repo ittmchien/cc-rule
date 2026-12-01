@@ -342,9 +342,14 @@ usage_real_snap() {
   return 1
 }
 
+# Non-Anthropic gateway session (mycc --local → j97; hooks inherit env) spends no Claude sub quota → nothing to guard.
+usage_gateway_session() { [ -n "${ANTHROPIC_BASE_URL:-}" ] && [[ "$ANTHROPIC_BASE_URL" != *api.anthropic.com* ]]; }
+
 # Snapshot for session $1: statusline one; NEAR+ there → live usage instead (stale % never blocks).
+# Gateway session → prints nothing (callers fail open).
 usage_checked_snap() {
   local snap real
+  usage_gateway_session && return 0
   snap=$(usage_snap "$1")
   [ -n "$(usage_windows "$snap" "$USAGE_NEAR_PCT")" ] && real=$(usage_real_snap) && snap=$real
   printf '%s' "$snap"
