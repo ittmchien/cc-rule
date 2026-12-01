@@ -1,13 +1,13 @@
 #!/bin/bash
 # Usage Limit auto-resume loop: usage-resume-wait.sh <session_id>, started by the main loop via Bash
-# run_in_background (usage-limit-gate.sh hands it the exact command at >=95%); its exit output
+# run_in_background (usage-limit-gate.sh hands it the exact command at >=USAGE_NEAR_PCT); its exit output
 # wakes the main loop. Pid → <RESUME_DIR>/<sid>.pid (gate's Stop kills it by that pid). Each tick:
-# checkpoint gone → RESUME-CANCELLED; target = latest resets_at of windows still >=95% (kept once
+# checkpoint gone → RESUME-CANCELLED; target = latest resets_at of windows still >=USAGE_NEAR_PCT (kept once
 # the window drops out); now >= target + RESUME_BUFFER_SEC → RESUME.
 # ponytail: RESUME_TICK_SEC sleeps + wall-clock compare — macOS system sleep stalls one long sleep.
 set -u
 # Cancel exits with its own code: the task notification shows it, so a woken chat knows to do nothing
-# without reading the output (the >=95% gate denies that read once the checkpoint is gone).
+# without reading the output (the >=USAGE_NEAR_PCT gate denies that read once the checkpoint is gone).
 CANCEL_EXIT=3
 SID="${1:?usage: usage-resume-wait.sh <session_id>}"
 . "$(dirname "$0")/hook-lib.sh" # usage_windows + RESUME_DIR
@@ -28,10 +28,10 @@ trap '[ "$(cat "$PIDF" 2>/dev/null)" = "$$" ] && rm -f -- "$PIDF"' EXIT
 SLEEP_PID=""
 trap '[ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null; echo "RESUME-CANCELLED: task ended below limit — nothing to do"; exit "$CANCEL_EXIT"' TERM INT
 
-TARGET=$(date +%s) # no window >=95% any more → resume after the buffer
+TARGET=$(date +%s) # no window >=USAGE_NEAR_PCT any more → resume after the buffer
 while :; do
   [ -e "$CKPT" ] || { echo "RESUME-CANCELLED: checkpoint $CKPT removed — nothing to do"; exit "$CANCEL_EXIT"; }
-  LATEST=$(usage_windows "$(usage_checked_snap "$SID")" 95 | awk '$3 > m { m = $3 } END { print m + 0 }')
+  LATEST=$(usage_windows "$(usage_checked_snap "$SID")" "$USAGE_NEAR_PCT" | awk '$3 > m { m = $3 } END { print m + 0 }')
   [ "$LATEST" -gt 0 ] && TARGET="$LATEST"
   [ "$(date +%s)" -ge $((TARGET + BUFFER)) ] && { echo "RESUME: read $CKPT and continue the task"; exit 0; }
   sleep "$TICK" &

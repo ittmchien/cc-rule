@@ -7,7 +7,7 @@
 # Prompt mode shows a Continue/Pause macOS dialog for NEAR (never HIT); Continue touches the markers.
 # Pretool shows the same dialog once per window period on the first denied tool (NEAR crossed mid-turn);
 # Continue → markers written and that tool is allowed. Needs a long hook timeout (settings: 600, not 5).
-# Any window >= 95%: deny ONCE per window period with the auto-resume arm steps; both steps
+# Any window >= USAGE_NEAR_PCT: deny ONCE per window period with the auto-resume arm steps; both steps
 # (checkpoint <RESUME_DIR>/<sid>.md, bare usage-resume-wait.sh <sid>) always pass.
 #   usage-limit-gate.sh          PreToolUse (all tools): deny while HIT or NEAR (no OK marker)
 #   usage-limit-gate.sh prompt   UserPromptSubmit: inject additionalContext on HIT/NEAR,
@@ -99,18 +99,19 @@ fi
 
 [ -r "$SNAP" ] || exit 0
 
-# Always-pass (pretool), exact shapes only so nothing chains past: override/near-OK touch (else
-# the gate can't be lifted), bare resume-loop launch (real hook path), checkpoint Write/Edit.
+# Always-pass (pretool), exact shapes only so nothing chains past: override/near-OK touch (else gate
+# can't lift), bare resume-loop launch, bare usage-limit-set.sh [word], checkpoint Write/Edit.
 if [ "$MODE" = pretool ]; then
   CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty' 2>/dev/null)
   printf '%s' "$CMD" | grep -qE "^[[:space:]]*touch[[:space:]]+[^;&|]*claude-usage-(override|near-ok)-[^;&|]*$" && exit 0
+  printf '%s' "$CMD" | grep -qE '^[[:space:]]*bash[[:space:]]+(~|\$HOME|'"$HOME"')/\.claude/hooks/usage-limit-set\.sh([[:space:]]+[a-z0-9]+)?[[:space:]]*$' && exit 0
   is_resume_launch "$CMD" && exit 0
   case "$TOOL" in
     Write | Edit) [ "$(printf '%s' "$IN" | jq -r '.tool_input.file_path // empty' 2>/dev/null)" = "$CKPT" ] && exit 0 ;;
   esac
 fi
 
-# Auto-resume arm: any window >= 95%, main loop (subagents can't arm and would burn the one deny),
+# Auto-resume arm: any window >= USAGE_NEAR_PCT, main loop (subagents can't arm and would burn the one deny),
 # no live loop → deny ONCE per window period (asked flag per label+resets_at). pretool only.
 ARM_REASON="" ARM_FLAGS=() ARM_SUMMARY=""
 if [ "$MODE" = pretool ] && ! is_subagent "$IN" && ! resume_loop_pid "$SID" >/dev/null; then
@@ -120,8 +121,8 @@ if [ "$MODE" = pretool ] && ! is_subagent "$IN" && ! resume_loop_pid "$SID" >/de
     [ -e "$flag" ] && continue
     ARM_FLAGS+=("$flag")
     ARM_SUMMARY+="$label $pct%, resets in $(fmt_reset "$secs"); "
-  done <<< "$(usage_windows "$SNAP" 95)"
-  [ -n "$ARM_SUMMARY" ] && ARM_REASON="Usage ≥95% (${ARM_SUMMARY%; }) — arm auto-resume NOW (main loop; this gate lets both steps through): 1) Write checkpoint $CKPT (task, done so far, next steps, repo/branch/files in progress). 2) Bash run_in_background: true, no timeout, this exact command alone: $HOME/.claude/hooks/usage-resume-wait.sh $SID — it prints RESUME after the reset and wakes you. After both:"
+  done <<< "$(usage_windows "$SNAP" "$USAGE_NEAR_PCT")"
+  [ -n "$ARM_SUMMARY" ] && ARM_REASON="Usage ≥${USAGE_NEAR_PCT}% (${ARM_SUMMARY%; }) — arm auto-resume NOW (main loop; this gate lets both steps through): 1) Write checkpoint $CKPT (task, done so far, next steps, repo/branch/files in progress). 2) Bash run_in_background: true, no timeout, this exact command alone: $HOME/.claude/hooks/usage-resume-wait.sh $SID — it prints RESUME after the reset and wakes you. After both:"
 fi
 # Deny once with the arm steps, then $1 (HIT/NEAR reason) or a plain retry. Flags unwritable →
 # fail open: never a deny loop the main loop can't clear.

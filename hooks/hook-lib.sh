@@ -316,8 +316,10 @@ review_needs_opus() {
 # rate_limits. The shared rate-limits.json was last-writer-wins across sessions on different accounts
 # (old account's 98% after a switch). No file yet (first turn) → unreadable → fail open.
 usage_snap() { printf '%s' "${USAGE_LIMIT_SNAPSHOT:-$HOME/.claude/state/rate-limits/$1.json}"; }
-# NEAR threshold (%) for 5h + 7d: at/above it the usage gate asks first; 100 = HIT.
-USAGE_NEAR_PCT=${USAGE_NEAR_PCT:-95}
+# NEAR threshold (%) for 5h + 7d: at/above it the usage gate asks + arms auto-resume; 100 = HIT.
+# Override: env, else ~/.claude/state/usage-near-pct (read per hook call → applies mid-session).
+USAGE_NEAR_PCT=${USAGE_NEAR_PCT:-$(cat "$HOME/.claude/state/usage-near-pct" 2>/dev/null)}
+[[ "$USAGE_NEAR_PCT" =~ ^[0-9]+$ ]] || USAGE_NEAR_PCT=99
 
 # Live account usage (undocumented /api/oauth/usage, as /usage) → snapshot-format file, 60s cache; prints path.
 # No token/network/bad reply → non-zero (fail open). Fake USAGE_LIMIT_SNAPSHOT w/o USAGE_REAL_SNAP → no network.
