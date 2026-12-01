@@ -46,7 +46,8 @@ case "${1:-}" in
       [ -n "$TIP" ] && git -C "$ROOT" merge-base --is-ancestor "$TIP" "refs/remotes/origin/$TGT" 2>/dev/null && continue
       KEEP="$KEEP$ROOT	$SRC	$TGT	$LINK
 "
-      LINKS="$LINKS $LINK"
+      # Repo name tells same-target MRs apart (FE + BE both `dev`).
+      LINKS="$LINKS $LINK (${ROOT##*/})"
     done 3< "$F"
     if [ -z "$KEEP" ]; then rm -f "$F"; exit 0; fi
     printf '%s' "$KEEP" > "$F.tmp" && mv "$F.tmp" "$F"
