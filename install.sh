@@ -289,6 +289,26 @@ install_shell() {
   echo "add  shell: ~/.zshrc now sources ~/.claude/shell/*.zsh"
 }
 
+# claude-mem observer runs on the j97 gateway (Gemini 4 Hydrogen ≈ Sonnet) so it never spends the Claude
+# subscription quota. Key: DEVTIFY_API_KEY (~/.zshrc) → ~/.claude-mem/.env only, never this repo or settings.json.
+install_claude_mem() {
+  local settings="$HOME/.claude-mem/settings.json" envf="$HOME/.claude-mem/.env" port
+  [ -f "$settings" ] || { echo "skip claude-mem: $settings missing (start Claude Code once, then rerun)"; return; }
+  [ -n "${DEVTIFY_API_KEY:-}" ] || { echo "skip claude-mem j97: DEVTIFY_API_KEY unset"; return; }
+  cp "$settings" "$settings.bak-$(date +%Y%m%d%H%M%S)"
+  printf '%s' "$(jq '. + {CLAUDE_MEM_PROVIDER: "openai-compatible",
+    CLAUDE_MEM_OPENAI_COMPAT_BASE_URL: "https://j97.devtify.com/gw/v1", CLAUDE_MEM_OPENAI_COMPAT_MODEL: "gemini-4-hydrogen",
+    CLAUDE_MEM_OPENAI_COMPAT_API_KEY: "", CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER: "", CLAUDE_MEM_QUOTA_FALLBACK_MODEL: ""}' \
+    "$settings")" > "$settings"
+  # umask 077: the key file is never world-readable, not even before the mv
+  (umask 077; { grep -v '^OPENAI_COMPAT_API_KEY=' "$envf" 2>/dev/null
+    printf 'OPENAI_COMPAT_API_KEY=%s\n' "$DEVTIFY_API_KEY"; } > "$envf.tmp") && mv "$envf.tmp" "$envf"
+  # Running observer sessions cache their model at start → restart the worker (no-op when it is down)
+  port=$(jq -r '.CLAUDE_MEM_WORKER_PORT // "37701"' "$settings")
+  curl -s -m 10 -X POST "http://127.0.0.1:$port/api/admin/restart" >/dev/null 2>&1 || true
+  echo "claude-mem: observer on j97 gemini-4-hydrogen (key in ~/.claude-mem/.env)"
+}
+
 install_claude() {
   mkdir -p "$CLAUDE_DIR"
   local item src
@@ -320,6 +340,7 @@ install_claude() {
   # whatever the snapshot lists and this machine lacks (after install_mcp, so the
   # repo-owned chrome-devtools entry wins). A failed restore never aborts install.
   "$REPO_DIR/bin/stack.sh" restore || echo "warn stack restore failed — rerun bin/stack.sh restore"
+  install_claude_mem
 
   # zsh functions: macOS/Linux only.
   if [ "$OS" = win ]; then echo "skip shell: zsh functions are not ported to Windows"; else install_shell; fi
