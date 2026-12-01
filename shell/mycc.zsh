@@ -8,11 +8,35 @@ mycc() {
   # --update / -u: upgrade claude-code before launching (no automatic upgrade)
   for a in "$@"; do
     case "$a" in
-      --local | -l) gw=(env ANTHROPIC_BASE_URL="https://j97.devtify.com/gw" ANTHROPIC_AUTH_TOKEN="$DEVTIFY_API_KEY") ;;
+      # Gateway serves Gemini only → Claude aliases remapped by role: fable/opus=Neon (≥ Carbon, far faster),
+      # sonnet=Hydrogen, haiku=3.8 Flash (Flash-Lite too weak)
+      --local | -l) gw=(env ANTHROPIC_BASE_URL="https://j97.devtify.com/gw" ANTHROPIC_AUTH_TOKEN="$DEVTIFY_API_KEY"
+        ANTHROPIC_DEFAULT_FABLE_MODEL=gemini-4-neon ANTHROPIC_DEFAULT_FABLE_MODEL_NAME="Gemini 4 Neon (fable)"
+        ANTHROPIC_DEFAULT_FABLE_MODEL_DESCRIPTION="j97 · ≈ Claude Opus 5.5; scores ≥ Carbon, much faster"
+        ANTHROPIC_DEFAULT_OPUS_MODEL=gemini-4-neon ANTHROPIC_DEFAULT_OPUS_MODEL_NAME="Gemini 4 Neon (opus)"
+        ANTHROPIC_DEFAULT_OPUS_MODEL_DESCRIPTION="j97 · ≈ Claude Opus 5.5"
+        ANTHROPIC_DEFAULT_SONNET_MODEL=gemini-4-hydrogen ANTHROPIC_DEFAULT_SONNET_MODEL_NAME="Gemini 4 Hydrogen (sonnet)"
+        ANTHROPIC_DEFAULT_SONNET_MODEL_DESCRIPTION="j97 · ≈ Claude Sonnet 5.5"
+        ANTHROPIC_DEFAULT_HAIKU_MODEL=gemini-3.8-flash ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME="Gemini 3.8 Flash (haiku)"
+        ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION="j97 · ≈ Claude Haiku 5.5") ;;
       --update | -u) force_update=1 ;;
       *) args+=("$a") ;;
     esac
   done
+  # Gateway discovery keeps only claude/anthropic ids → list j97 chat models in /model (image-only skipped)
+  if (( ${#gw} )); then
+    extra+=(--settings '{"modelPicker":{"options":[
+      {"model":"gemini-4-neon","label":"Gemini 4 Neon","description":"≈ Claude Opus 5.5 · strongest practical, gateway default"},
+      {"model":"gemini-4-carbon","label":"Gemini 4 Carbon","description":"≈ Claude Fable 5.2 tier · fewer hallucinations, very slow"},
+      {"model":"gemini-4-hydrogen","label":"Gemini 4 Hydrogen","description":"≈ Claude Sonnet 5.5"},
+      {"model":"gemini-4-argon","label":"Gemini 4 Argon","description":"≈ Claude Sonnet 5 · older, superseded by Neon"},
+      {"model":"gemini-3.8-flash","label":"Gemini 3.8 Flash","description":"≈ Claude Haiku 5.5 · fast"},
+      {"model":"gemini-3.5-flash-lite","label":"Gemini 3.5 Flash-Lite","description":"Below Claude Haiku 5.5 · cheapest, weak at coding"},
+      {"model":"gemini-3.1-pro-preview","label":"Gemini 3.1 Pro","description":"≈ Claude Opus 4.6 era (Feb 2026)"},
+      {"model":"gemini-pro-latest","label":"Gemini Pro (latest)","description":"Alias: newest Gemini Pro"},
+      {"model":"gemini-flash-latest","label":"Gemini Flash (latest)","description":"Alias: newest Gemini Flash"},
+      {"model":"DeepSeek-V4-Pro","label":"DeepSeek V4 Pro","description":"j97 answers it with Gemini 4 Neon"}]}}')
+  fi
   # Upgrade path picked from the resolved binary: brew cask lives under Caskroom, else native installer
   if (( force_update )); then
     if [[ "${$(command -v claude):A}" == */Caskroom/* ]]; then
