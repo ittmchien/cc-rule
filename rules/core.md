@@ -67,7 +67,7 @@ Change alters logic/business rules/architecture/API contracts/conventions → up
 
 ## Search/Check Tool Priority
 
-Code search/check: `rg` (symbols/callers: LSP references when available), never recursive/fan-out grep (piped grep OK). Non-code: normal tools. rg: never guess flags (`rg --help`; `-r` = replace, rg recurses by default); always pass a path unless stdin is real (`… | rg`, `< file`) — else hang.
+Code search/check: `rg` (symbols/callers: LSP references when available), never recursive/fan-out grep (piped grep OK). Non-code: normal tools. rg: never guess flags (`rg --help`; `-r` = replace, rg recurses by default); always pass a path unless stdin is real (`… | rg`, `< file`) — else hang. Enforced `rg-prefer-gate.sh`.
 
 ## Confirmed Bug & Sibling Sweep
 
@@ -82,11 +82,11 @@ Fix re-test: every fix (incl. sweep twins) re-tested BEFORE report/commit — UI
 
 ## CI/CD & DevOps Files
 
-Never edit on own initiative (task, review fix, cleanup, conflict resolution, delegated agents): pipelines (`.gitlab-ci*`, `.gitlab/`, `.github/workflows|actions`…), `Dockerfile*`/`*.dockerignore`/compose/`docker/`, `nginx/`, k8s/helm/terraform/infra, `eas.json`, deploy-service configs. Change needed → STOP, ASK (what + why); edit only after user OK.
+Never edit on own initiative (task, review fix, cleanup, conflict resolution, delegated agents): pipelines (`.gitlab-ci*`, `.gitlab/`, `.github/workflows|actions`…), `Dockerfile*`/`*.dockerignore`/compose/`docker/`, `nginx/`, k8s/helm/terraform/infra, `eas.json`, deploy-service configs. Change needed → STOP, ASK (what + why); edit only after user OK. Enforced `cicd-guard.sh` (Bash `rm`/`mv`/`cp`/git restore unseen → hold the line).
 
 ## Merge Never Rebase (all repos)
 
-Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside the merge, never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, other history rewrite, force-push (`-f`/`--force*`/`+refspec`). User asks rebase/force-push explicitly THIS message → run, no re-ask; `rebase --abort|--quit|--continue|--skip` free.
+Sync/integrate = MERGE always (`git pull` / `git merge origin/<base>`); conflict → resolve inside the merge (skill `merge-branch`), never restart as rebase. Never on own initiative, any repo/branch, incl. "tidy history before MR": `git rebase`, `pull --rebase|-r`, `pull.rebase=true`, other history rewrite, force-push (`-f`/`--force*`/`+refspec`). User asks rebase/force-push explicitly THIS message → run, no re-ask; `rebase --abort|--quit|--continue|--skip` free. Enforced `git-rules-guard.sh` (machine-wide).
 
 ## No AI Attribution (all repos)
 
@@ -102,18 +102,21 @@ One commit per related group (feature/area/layer), `git add <paths>` per group, 
 
 Per task: stage only THIS task's files (never `git add -A`/`.`); foreign files stay unstaged, report; review scope = this task's files; skip branch merge until tree clean or user confirms; task's own commits only, never mixed with another task.
 
+Enforced `commit-msg-length-gate.sh` + `commit-file-count-gate.sh` + `git-rules-guard.sh` (staging).
+
 ## Branch Base & Sync (`~/company/` repos)
 
-- Base: ALL new branches (feat/fix/hotfix/chore) from `release`; user-named base wins; no ask. Does NOT change MR target (still asked).
+- Base: ALL new task branches (feat/fix/hotfix/chore) from `release`; user-named base wins; no ask. `-test`/`sync/*`/`deploy/*` → their skill (`hotfix-flow`/`sync-release`/`deploy-prod`). Does NOT change MR target (still asked).
 - Name: `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/dp-XXXX-<short-kebab>` = urgent prod bug only, skill `read-task`/`hotfix-flow`; no ticket → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it.
 - Create: branch FROM local `<base>`, never track/upstream it (no `checkout -b <new> origin/<base>` / `--track`): `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).
 - Direction: `origin/release` → task branch = OK. Task branch → `release` = NEVER (deploy-owned; deploy MR only). `origin/dev` → task branch = NEVER; dev merge only on `<branch>-test` (skill `hotfix-flow`) or branch based FROM dev. Exception: `sync/*` (skill `sync-release`). Work ON `dev` (merge into it, `…:dev` push) → only if user asks THIS message; other protected bases never.
 - Sync before ANY git work: `fetch --prune`; behind → `pull` (dirty tree → stash, pull, pop: skill `commit-flow` Sync); unpushed → push per rules. Local branches only, no detached HEAD/origin refs.
+- Enforced `git-rules-guard.sh` (name prefix, no base tracking, protected bases; user-named branch / work ON `dev` → marker from deny msg).
 
 ## MRs & Tags (`~/company/` repos)
 
-NO MR/PR/tag/release creation (CLI, API, `git tag`, tag push) — output copy-paste title + description + prefilled link; user creates them.
+NO MR/PR/tag/release creation (CLI, API, `git tag`, tag push) — output copy-paste title + description + prefilled link; user creates them. Enforced `git-rules-guard.sh` (no marker).
 
 ## Old Project Reference (diaflow only)
 
-In diaflow, "src cũ"/"project cũ" = `~/company/diaflow-admin` (read-only reference; edits stay in current project). Elsewhere: ask.
+In diaflow, "src cũ"/"project cũ" = `~/company/diaflow-admin` (read-only reference; edits stay in current project). Elsewhere: ask. Enforced `old-project-readonly-gate.sh`.

@@ -24,7 +24,7 @@ deploy-prod :: \b(chuẩn bị|deploy) :: \b(prod|release) :: !chuẩn bị mr
 deploy-prod :: \bmerge\b.*\bdeploy\b
 hotfix-flow :: tạo hotfix|\bhotfix dp-[0-9]+|\bmr (public-app|admin-portal) dev\b
 mr-prep :: chuẩn bị mr|viết mr|\bmr (dev|release|main|master|uat|staging|deploy/[^ ]+)([^a-z0-9]|$)|^[[:space:]]*mr [a-z0-9._]*[/_0-9.-][a-z0-9/_.-]* :: !\bmr (public-app|admin-portal) dev\b
-mr-review-feedback :: code review
+mr-review-feedback :: code review :: !\bcode review (this|the|my|branch|diff|pr|mr|nhánh|cho|giúp|giùm|lại|đi)\b
 read-task :: \b(đọc|xem)(\s+\S+){0,3}\s+tasks?\b :: \b(dp-[0-9]+|cu-[0-9a-z]+)\b|linear\.app/|clickup\.com/t/
 read-task :: ^\s*https?://(linear\.app/\S+/issue/|app\.clickup\.com/t/)\S+\s*$
 sync-release :: sync release vào

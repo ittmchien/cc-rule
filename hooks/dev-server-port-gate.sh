@@ -29,10 +29,9 @@ START_ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --sho
 # A server paused on code edit still serves this dir → resume it (reuse rule below then applies to a live one).
 [ -n "$START_ROOT" ] && next_resume "$START_ROOT"
 printf '%s' "$CMD" | grep -q 'DEV_PORT_SKIP=1' && exit 0
-# Sessions opened before 2026-10-14 still carry the old "rm -rf .next on every start" rule in context
-# (CLAUDE.md loads at session start; this hook is live) → tell them. A real cache symptom → own command.
+# `rm -rf .next` chained onto a start → deny (keep .next); a real cache symptom → own command.
 if printf '%s' "$CMD_N" | grep -qE 'rm[[:space:]]+-[a-zA-Z]*[rR][a-zA-Z]*[[:space:]]+[^;&|]*\.next([[:space:]/]|$|[;&|])'; then
-  pretool_decision deny "Rule changed (CLAUDE.md Spawned Process Cleanup, 2026-10-14): keep .next on Next start — Next 16.3 prunes stale output itself and the Turbopack dev cache makes restarts fast; wiping it forces cold compiles (CPU/RAM). Start without \`rm -rf .next\`. Real cache symptom (stuck/slow compile, stale code served, Turbopack panic) → run \`rm -rf .next\` as its own command first."
+  pretool_decision deny "CLAUDE.md Spawned Process Cleanup: keep .next on Next start — Next 16.3 prunes stale output itself and the Turbopack dev cache makes restarts fast; wiping it forces cold compiles (CPU/RAM). Start without \`rm -rf .next\`. Real cache symptom (stuck/slow compile, stale code served, Turbopack panic) → run \`rm -rf .next\` as its own command first."
   exit 0
 fi
 # User-requested port override: one-shot marker lets an explicit, free port
