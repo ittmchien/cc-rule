@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# install: link this repo into picked AI tools. claude → ~/.claude items + skills, settings hooks, MCP, shell;
-# codex → ~/.codex/AGENTS.md (generated: rules/*.md + CLAUDE.md, hooks/codex-agents.sh) + every repo skill. Real dst backed up to <name>.bak-<timestamp>.
+# install: link this repo into picked AI tools. claude → ~/.claude items + skills, settings hooks, MCP, shell.
+# Real dst backed up to <name>.bak-<timestamp>.
 # Links are absolute → repo moved / home renamed: re-run to re-point. Bash 3.2 safe (macOS).
 # Windows (native): run from Git Bash (Git for Windows); needs jq (`winget install jqlang.jq`), git, node, rg, perl.
-# Dirs link as NTFS junctions (no admin, no Developer Mode), ~/.claude/CLAUDE.md = @import stub, Codex AGENTS.md =
-# generated file (refreshed each Claude session start). Degraded there: macOS dialogs/notifications, process/port gates (pgrep/lsof), zsh shell.
+# Dirs link as NTFS junctions (no admin, no Developer Mode), ~/.claude/CLAUDE.md = @import stub. Degraded there: macOS dialogs/notifications, process/port gates (pgrep/lsof), zsh shell.
 # Windows first-run checks (platform untested): docs/windows-verify.md (agent-runnable).
 set -euo pipefail
 
@@ -12,14 +11,13 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # win = Git Bash / MSYS2 / Cygwin on native Windows; $OSTYPE, same test as hooks/hook-lib.sh.
 case "${OSTYPE:-}" in darwin*) OS=mac ;; msys* | cygwin*) OS=win ;; *) OS=linux ;; esac
 CLAUDE_DIR="$HOME/.claude"
-CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
-SUPPORTED=(claude codex)
+SUPPORTED=(claude)
 # Reported when found, never installed (no adapter).
 UNSUPPORTED=(cursor gemini)
 # bin: agents reach repo scripts (ui-audit.js) via ~/.claude/bin, no repo path
 ITEMS=(CLAUDE.md rules hooks commands agents shell bin)
 
-usage() { echo "usage: $0 [--target claude,codex|all] [--no-settings]" >&2; exit 1; }
+usage() { echo "usage: $0 [--target claude|all] [--no-settings]" >&2; exit 1; }
 
 TARGET_ARG="" NO_SETTINGS=0
 while [ $# -gt 0 ]; do
@@ -106,7 +104,6 @@ import_ref() {
 is_detected() {
   case "$1" in
     claude) command -v claude >/dev/null 2>&1 || [ -d "$CLAUDE_DIR" ] ;;
-    codex) command -v codex >/dev/null 2>&1 || [ -d "$CODEX_DIR" ] ;;
     *) command -v "$1" >/dev/null 2>&1 || [ -d "$HOME/.$1" ] ;;
   esac
 }
@@ -346,19 +343,6 @@ install_claude() {
   if [ "$OS" = win ]; then echo "skip shell: zsh functions are not ported to Windows"; else install_shell; fi
 }
 
-# Codex has no @import: AGENTS.md is generated (all rules + CLAUDE.md, Claude-only mechanics marked), refreshed by
-# the Claude SessionStart hook; every repo skill linked (Claude-only steps inside are skipped per AGENTS.md header).
-install_codex() {
-  mkdir -p "$CODEX_DIR/skills"
-  "$REPO_DIR/hooks/codex-agents.sh" && echo "write codex AGENTS.md: generated from rules/*.md + CLAUDE.md"
-  local src
-  for src in "$REPO_DIR"/skills/*/; do
-    src=${src%/}
-    link_path "$src" "$CODEX_DIR/skills/$(basename "$src")" "codex skills/$(basename "$src")"
-  done
-  echo "note codex: hooks not ported (Claude-only); persona stays Claude-only (local file, not in repo)"
-}
-
 for t in "${TARGETS[@]}"; do "install_$t"; done
 
 # Tools the hooks/rules shell out to. Missing ones are a warning, not a failure —
@@ -373,6 +357,5 @@ command -v markitdown >/dev/null 2>&1 || uv tool install 'markitdown[all]' || ec
 for t in "${TARGETS[@]}"; do
   case "$t" in
     claude) echo "done claude: restart Claude Code so it reloads ~/.claude/settings.json." ;;
-    codex) echo "done codex: start a new Codex session to load AGENTS.md + skills." ;;
   esac
 done

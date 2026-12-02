@@ -2,7 +2,7 @@
 
 EVERY rule binds main loop AND every subagent/Workflow agent — no opt-out. Dispatch → put task's relevant rules in agent prompt; agent output breaks rule = not done, fix before report.
 
-Portable rules → `rules/core.md` (auto-loaded; also Codex `AGENTS.md`; its `Enforced x.sh` notes name the hooks).
+Portable rules → `rules/core.md` (auto-loaded; its `Enforced x.sh` notes name the hooks).
 
 Personal chat persona (per user, local, not in repo; missing file → none): @~/.claude/persona.md
 
@@ -52,18 +52,18 @@ Office/ebook/mail (`.docx`/`.pptx`/`.xlsx`/`.xls`/`.epub`/`.msg`) → Read can't
 
 Auto-route; no inline work where dedicated agent fits better.
 
-Codex offload (optional per machine): available = `~/.claude/hooks/codex-exec.sh --check` exit 0 (CLI + timeout, no 24h quota flag). Codex step: available → `codex-exec.sh ask <dir> <scratchpad out> <<'BRIEF'` (read-only, run_in_background, prints `exit=` + reply); else / exit ≠ 0 → the Claude step. Findings = third-party → main verifies; edits stay Claude.
+j97 offload (Claude CLI on j97 Gemini gateway, no sub quota): available = `~/.claude/hooks/j97-exec.sh --check` exit 0 (`claude` + timeout + `DEVTIFY_API_KEY`). j97 step: available → `j97-exec.sh ask <dir> <scratchpad out> <<'BRIEF'` (Read/Grep/Glob only, no Bash → brief carries git data; run_in_background, prints `exit=` + reply); else / exit ≠ 0 → the Claude step. Findings = third-party → main verifies; edits stay Claude.
 
 | Task | Route |
 |---|---|
-| Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output); multi-repo / git-history sweep → Codex `ask`, main verifies |
+| Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output); multi-repo sweep → j97 `ask`, main verifies |
 | Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` + `model: haiku` (no Bash), needs Bash (scoped lint/single test file) → `sonnet-<effort>`) |
-| Review diff / PR / file | diff/branch → reviewer tiers per skill `commit-flow` (Codex / `[review] ` Claude agent by risk); file → `cavecrew-reviewer` |
+| Review diff / PR / file | diff/branch → reviewer tiers per skill `commit-flow` (j97 / `[review] ` Claude agent by risk); file → `cavecrew-reviewer` |
 | Plan feature | `superpowers:brainstorming` → main already read the code → main plans; else `Plan` (hook forces opus) |
-| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-high`) ∥ Codex `ask` (same brief; round 1): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → wait both, main verifies + fixes, re-reviews changed parts till clean (rounds 2-3 = Codex alone; opus if changed part risky or Codex unavailable; ≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
+| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-high`) ∥ j97 `ask` (same brief; round 1): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → wait both, main verifies + fixes, re-reviews changed parts till clean (rounds 2-3 = j97 alone; opus if changed part risky or j97 unavailable; ≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
 | Big multi-file feature | plan + plan review (above) → agent per Edit Model Routing |
-| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → Codex `ask` first (brief = failing output + hypotheses ruled out + files), still stuck → fresh `[opus] ` agent, clean context |
-| Write/edit test files (outside TDD; Claude only — Codex never calls itself) | Code + tests in one task → main pins interface FIRST (paths, exports, signatures/props, error cases) → code agent ∥ test agent, same interface in both briefs; reconcile by running tests. Codex available → writer's Codex drafts first: `~/.claude/agents/tdd-tester.md` step 2 (no spec → case list = what the change must prove; writer with source edits left starts it FIRST, run_in_background, edits source meanwhile (beats repo test-first rule), then proves RED per deny msg) → writer reviews vs cases + writes; else writer drafts. ≤40 net new lines into existing test file → no draft. Enforced `codex-test-gate.sh` (no-op when Codex unavailable; deny msg = run/background steps) |
+| Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → j97 `ask` first (brief = failing output + hypotheses ruled out + files), still stuck → fresh `[opus] ` agent, clean context |
+| Write/edit test files (outside TDD) | Code + tests in one task → main pins interface FIRST (paths, exports, signatures/props, error cases) → code agent ∥ test agent, same interface in both briefs; reconcile by running tests. >40 net new test lines + j97 available → writer's j97 `ask` drafts first (`~/.claude/agents/tdd-tester.md` step 2; no spec → case list = what the change must prove) → writer reviews vs cases + writes; else writer drafts. |
 | Frontend in a repo | repo `CLAUDE.md` + `docs/standards/` first; UI docs read per agent before UI edits + no new raw form tags/hardcoded colors (`ui-doc-gate.sh`); browser-tester runs `bin/ui-audit.js` (contrast, row height) |
 | Multi-agent orchestration (explicit opt-in only) | `Workflow` — model policy below |
 

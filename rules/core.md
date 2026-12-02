@@ -1,4 +1,4 @@
-# Core Rules (portable: Claude via ~/.claude/rules, Codex via ~/.codex/AGENTS.md)
+# Core Rules (portable: Claude via ~/.claude/rules)
 
 Hook/marker/skill/agent mentions (`x.sh`, `touch` markers, deny msgs, skill `commit-flow`, `[review]` agent…) = Claude enforcement notes; other agents skip them — the rule still binds. Tool-specific steps (`get_issue`, `Explore`, `simplify`, UI agent brief, "(Recommended)" dialog default, browser re-test…) apply if available.
 
@@ -8,7 +8,7 @@ Reply Vietnamese always. Repo output (code/comments/commits/docs/MR title+desc) 
 
 ## Non-Interactive Runs
 
-External non-Claude agent run (e.g. `codex exec`) under a caller brief → brief wins ONLY for: reply language, `Summary:` line, Approach Note, ticket-link format; ASK/STOP steps → report instead (never stop to ask). Code/git/quality rules still bind. Claude subagents: no exception.
+Headless offload run (e.g. `j97-exec.sh`) under a caller brief → brief wins ONLY for: reply language, `Summary:` line, Approach Note, ticket-link format; ASK/STOP steps → report instead (never stop to ask). Code/git/quality rules still bind. Claude subagents: no exception.
 
 ## Answer Questions
 

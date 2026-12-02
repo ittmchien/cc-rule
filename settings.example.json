@@ -64,11 +64,6 @@
             "type": "command",
             "command": "$HOME/.claude/hooks/deploy-push-status-remind.sh",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "$HOME/.claude/hooks/codex-test-gate.sh stamp",
-            "timeout": 5
           }
         ]
       },
@@ -279,16 +274,6 @@
         "matcher": "Edit|Write|MultiEdit"
       },
       {
-        "hooks": [
-          {
-            "command": "$HOME/.claude/hooks/codex-test-gate.sh",
-            "timeout": 5,
-            "type": "command"
-          }
-        ],
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit"
-      },
-      {
         "matcher": "Skill|Agent|Bash",
         "hooks": [
           {
@@ -368,11 +353,6 @@
     "SessionStart": [
       {
         "hooks": [
-          {
-            "async": true,
-            "command": "$HOME/.claude/hooks/codex-agents.sh",
-            "type": "command"
-          },
           {
             "async": true,
             "command": "~/.claude/hooks/browser-profile-prune.sh",
@@ -587,7 +567,6 @@
     "claude-md-management@claude-plugins-official": false,
     "code-review@claude-plugins-official": false,
     "code-simplifier@claude-plugins-official": false,
-    "codex@openai-codex": true,
     "context7@claude-plugins-official": false,
     "figma@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": false,
@@ -615,12 +594,6 @@
         "repo": "forrestchang/andrej-karpathy-skills"
       },
       "autoUpdate": true
-    },
-    "openai-codex": {
-      "source": {
-        "source": "github",
-        "repo": "openai/codex-plugin-cc"
-      }
     },
     "ponytail": {
       "source": {

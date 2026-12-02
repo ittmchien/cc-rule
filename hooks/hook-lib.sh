@@ -471,20 +471,11 @@ is_subagent() {
   jq -e '((.agent_type // "") != "") or ((.agent_id // "") != "")' <<< "$1" >/dev/null 2>&1
 }
 
-# DRY: Stop payload ($1) background_tasks has a running subagent/workflow or `codex-exec.sh` run (reviews like an
+# DRY: Stop payload ($1) background_tasks has a running subagent/workflow or `j97-exec.sh` run (reviews like an
 # agent); other shell/monitor entries never count (dev servers would defer forever). Missing/invalid JSON → false.
 has_running_agents() {
   jq -e '[(.background_tasks // [])[]? | select((.type // "") == "subagent" or (.type // "") == "workflow"
-    or ((.command // "") | test("codex-exec\\.sh")))] | length > 0' <<< "$1" >/dev/null 2>&1
-}
-
-# Codex available = `codex` + timeout/gtimeout on PATH, no quota flag <24h old (codex-exec.sh writes it on a quota
-# hit; marker_fresh drops a stale one; rm = reset). CODEX_QUOTA_FLAG = test seam.
-CODEX_QUOTA_FLAG=${CODEX_QUOTA_FLAG:-$HOME/.claude/hooks/state/codex-quota-out}
-CODEX_QUOTA_RE='quota exhausted|insufficient_quota|exceeded your current quota|hit your usage limit'
-codex_timeout_cmd() { command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null; }
-codex_available() {
-  command -v codex >/dev/null 2>&1 && codex_timeout_cmd >/dev/null && ! marker_fresh "$CODEX_QUOTA_FLAG" 86400
+    or ((.command // "") | test("j97-exec\\.sh")))] | length > 0' <<< "$1" >/dev/null 2>&1
 }
 
 # DRY: merge in progress (MERGE_HEAD) in the repo at $1. --absolute-git-dir so
@@ -494,7 +485,7 @@ is_merging() {
   g=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) && [ -f "$g/MERGE_HEAD" ]
 }
 
-# Test surface (tdd-role-guard, codex-test-gate): test/spec files, test dirs, snapshots/mocks, test runner
+# Test surface (tdd-role-guard): test/spec files, test dirs, snapshots/mocks, test runner
 # config. Delimiters cover paths embedded in Bash commands (space/quote/=).
 TEST_PATH_RE='(^|[/[:space:]"'"'"'=])(__tests__|__mocks__|__snapshots__|tests?|e2e)(/|[[:space:]"'"'"']|$)|[._-](test|spec)\.[[:alnum:]]+|(^|[/[:space:]"'"'"'=])test_[^/[:space:]]*\.py|(jest|vitest|playwright|cypress)\.config\.|setupTests\.'
 
@@ -515,7 +506,7 @@ is_bg_proc() {
 # marker-guard.sh denies subagent Bash refs, edit-routing-gate.sh denies Write/Edit.
 # ONE list so the two can't drift — a new marker in any hook → add its name here.
 # cc-rule/hooks/state: real path behind the ~/.claude/hooks symlink.
-MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|dev-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|comment-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|rule-trim-done|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok|ui-ok|deploy-merge-ok|cicd-ok|codex-test-ok|codex-draft'
+MARKER_NAMES='reviewed|docsync|branch-ok|branch-name-ok|edit-routing|verified|edit-dirty|rebase-ok|dev-ok|worktree-ok|destroy-ok|hotfix-sync|debug-ok|comment-ok|type-ok|usage-override|usage-near-ok|rereview-ok|review-snap|review-round|mr-size-ok|browser-main-ok|browser-keep|browser-close|dev-port-ok|i18n-ok|review-sonnet-ok|rule-trim-ok|rule-trim-done|cleanup-done|cleanup-skip|skill-ok|env-ok|next-rm-ok|check-ok|ui-ok|deploy-merge-ok|cicd-ok'
 MARKER_TMP_RE="/tmp/claude-($MARKER_NAMES)-"
 MARKER_STATE_RE='(\.claude|cc-rule)/hooks/state/'
 MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
@@ -523,7 +514,7 @@ MARKER_RE="$MARKER_TMP_RE|$MARKER_STATE_RE"
 MARKER_CMD_RE="claude-($MARKER_NAMES)-|$MARKER_STATE_RE"
 # Hook-only proofs (subset of MARKER_NAMES): written by hooks alone — marker-guard.sh denies Bash writes by the
 # main loop too (it would self-approve the gate, e.g. skip the `[trim]` agent).
-HOOK_ONLY_MARKER_NAMES='rule-trim-done|codex-draft'
+HOOK_ONLY_MARKER_NAMES='rule-trim-done'
 
 # Subagent denies never reach the main loop: log them for subagent-blocked-gate.sh
 # (Stop hook). One TSV line per block: ts, agent_type, tag, cmd (one line, ≤200).

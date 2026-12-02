@@ -18,7 +18,7 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # cheap pre-filter: nothing marker-ish anywhere → allow
 printf '%s' "$CMD" | grep -qE "$MARKER_CMD_RE" || exit 0
 
-# (a) Drop bodies of heredocs consumed by cat/tee/codex-exec.sh (data, not commands). The `<<'EOF'`
+# (a) Drop bodies of heredocs consumed by cat/tee/j97-exec.sh (data, not commands). The `<<'EOF'`
 # line stays. Kept (fail closed): heredocs fed to interpreters, `$(`/backtick before the
 # `<<` (`bash -c "$(cat <<EOF`), here-strings.
 strip_data_heredocs() {
@@ -33,7 +33,7 @@ strip_data_heredocs() {
       sub("^[ \t]*[\"" q "]?", "", rest)
       if (!match(rest, /^[A-Za-z0-9_]+/)) next
       delim = substr(rest, 1, RLENGTH); tail = substr(rest, RLENGTH + 1)
-      if (pre !~ /(^|[^A-Za-z0-9_.\/-])(cat|tee)([ \t]|$)/ && pre !~ /codex-exec\.sh/) next
+      if (pre !~ /(^|[^A-Za-z0-9_.\/-])(cat|tee)([ \t]|$)/ && pre !~ /j97-exec\.sh/) next
       if (pre ~ /\$\(|`/) next
       interp = "(^|[|;&(][ \t]*)(bash|sh|zsh|dash|ksh|python[0-9.]*|node|perl|ruby|php|osascript|deno|bun)([ \t]|$)"
       if (pre ~ interp || tail ~ interp) next
@@ -89,7 +89,6 @@ if [ -z "$AGENT_TYPE" ]; then
     # Per marker: which hook records it + the legit path.
     case "$(printf '%s' "$CHK" | grep -oE "claude-($HOOK_ONLY_MARKER_NAMES)-" | head -1)" in
       claude-rule-trim-done-) HOW='only the SubagentStop hook writes it when a `[trim]` agent finishes. Spawn the `[trim]` agent the rule-trim gate names, wait for it, retry the commit.' ;;
-      claude-codex-draft-) HOW='recorded by codex-test-gate.sh after a real `codex exec` / codex-companion draft by the writing agent (pending-* = its auto-backgrounded run). Run Codex per ~/.claude/agents/tdd-tester.md step 2, or use the codex-test-ok escape the gate names.' ;;
       *) HOW='only its hook records it.' ;;
     esac
     pretool_decision deny "Hook-only proof marker: never create, copy or touch it yourself — $HOW"
