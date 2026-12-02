@@ -1,6 +1,6 @@
 ---
 name: mr-review-feedback
-description: MR Review Feedback (verify each pasted finding, ownership check, reject → reply draft only, fix → commit+push with review score, deploy MR → fix on `deploy/*`, logic change → propose). Trigger - ONLY when the user's message says "code review" (pasted MR review feedback).
+description: MR Review Feedback (verify each pasted finding, ownership check, reject → reply draft only, fix → commit+push with review score, deploy MR → fix on `deploy/*`, logic change → propose). Trigger - ONLY when the user's message says "code review" (pasted MR review feedback); a request to review ("code review this/the/my/branch/diff/pr/mr/nhánh", "code review cho/giúp/lại/đi") ≠ trigger.
 ---
 
 # MR Review Feedback
