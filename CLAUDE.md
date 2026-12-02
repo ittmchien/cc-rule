@@ -2,7 +2,7 @@
 
 EVERY rule binds main loop AND every subagent/Workflow agent — no opt-out. Dispatch → put task's relevant rules in agent prompt; agent output breaks rule = not done, fix before report.
 
-Portable rules (Language, Non-Interactive Runs, Answer Questions, Linear Ticket Links, Approach Note, Existing Work Check, No Fabrication, Design Reference, Type Safety, Code Quality, i18n Mandatory, Code Comments, Docs Sync, Search/Check Tool Priority, Confirmed Bug & Sibling Sweep, Completion Check, CI/CD & DevOps Files, Merge Never Rebase, No AI Attribution, Commit Messages, Branch Base & Sync, MRs & Tags, Old Project Reference) → `rules/core.md` (auto-loaded; also Codex `AGENTS.md`).
+Portable rules → `rules/core.md` (auto-loaded; also Codex `AGENTS.md`; its `Enforced x.sh` notes name the hooks).
 
 Personal chat persona (per user, local, not in repo; missing file → none): @~/.claude/persona.md
 
@@ -16,27 +16,17 @@ Git rules apply ONLY when MAIN checkout under `~/company/` (linked worktrees cou
 
 Exception: rule repo (cc-rule = `CLAUDE.md` + `hooks/hook-lib.sh` at root) → trim pending diff before EVERY commit (rule text → finished `[trim]` agent; hooks-only → inline + `rule-trim-ok`); steps in `rule-trim-gate.sh` deny msg, merge exempt.
 
-## core.md Rule Enforcement
-
-- Merge Never Rebase: conflict → skill `merge-branch`; user-asked rebase/force-push → touch marker from deny msg first. Enforced `git-rules-guard.sh` (machine-wide, before `~/company/` filter).
-- CI/CD & DevOps Files: user OK → `touch` marker from deny msg (one write each). Enforced `cicd-guard.sh` (repo-relative paths; Bash `rm`/`mv`/`cp`/git restore not seen → hold the line).
-- Search/Check Tool Priority: enforced `rg-prefer-gate.sh` (rewrite hints + skip marker in deny msg).
-- Commit Messages: enforced `commit-msg-length-gate.sh` (ticket footer + length + conventional type) + `commit-file-count-gate.sh`; per-task staging (no `git add -A`/`.`) → `git-rules-guard.sh`.
-- Branch Base & Sync: enforced `git-rules-guard.sh` (name prefix, no base tracking, protected bases); user-named branch → marker from deny msg; work ON `dev` → `dev-ok` marker from deny msg (one-shot).
-- MRs & Tags: enforced `git-rules-guard.sh` (CLI, glab/gh api, curl writes to MR/PR/tag/release endpoints, `git tag`, tag push; no marker).
-- Old Project Reference: enforced `old-project-readonly-gate.sh` (edits/Bash writes into it denied unless session cwd inside it).
-
 ## Heavy Run Queue (machine-wide)
 
 SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope → heavy, wrapper mandatory; hook list = backstop, NOT definition. Heavy by default: typecheck, whole-repo lint, build/bundle, test suite, dep install (reinstall → `deps-install.sh`), commit in husky-typecheck repo. Free: scoped `eslint <path>`, test with file path, dev servers/watchers/daemons (long-lived — queue = deadlock). Never two heavy at once.
 
 - Heavy → `~/.claude/hooks/typecheck-queue.sh '<full command>'` run_in_background, no timeout param; compound → ONE quoted arg (install+commit = one slot); report queued, read task output. Wrapper does ALL waiting — never poll/sleep-check from chat. `deploy/*`|`release` checkout jumps the queue. Enforced `heavy-queue-guard.sh` (deny msgs carry husky batch/cherry-pick/`TYPECHECK_FORCE` steps).
-- Typecheck + test suites run ONLY in commit/push flow (skill `commit-flow`); never on own initiative. User asks for a check THIS message → `touch` `check-ok` marker from deny msg (one-shot). Single test file (path arg) free. Fresh typecheck stamp (passed full typecheck, same tree) → plain foreground `git commit` (no wrapper).
-- Next server on commit/branch switch/code edit → hook acts (`next-server-gate.sh`, `/next-mode`), I do nothing: killed → start again before a browser test; paused → auto-resumes (`next-resume.sh`), never restart; paused = hanging requests, never "crashed". Heavy run in that repo is never killed; hook denies once → rerun same command via wrapper.
+- Typecheck + test suites run ONLY in commit/push flow (skill `commit-flow`); never on own initiative, never in delegated agents (TDD agents exempt). User asks for a check THIS message → `touch` `check-ok` marker from deny msg (one-shot). Single test file (path arg) free. Fresh typecheck stamp (passed full typecheck, same tree) → plain foreground `git commit` (no wrapper).
+- Next server on commit/branch switch/code edit → hook acts (`next-server-gate.sh`, `/next-mode`): killed → start again before a browser test; paused (hanging requests, not crashed) → auto-resumes, never restart. Hook denies a heavy run once → rerun same command via wrapper.
 
 ## Usage Limit
 
-`usage-limit-gate.sh` (5h/7d; statusline % re-checked live before any block) owns it — every deny carries exact step + marker path; follow verbatim (≥NEAR, default 99% → ASK continue + arm auto-resume; ≥100% → STOP till explicit OK). NEAR live → `/usage-limit <50-100|reset>` (gate lets it through). Gateway session (`ANTHROPIC_BASE_URL` not Anthropic, e.g. `mycc -l`) → gate off (no sub quota spent).
+`usage-limit-gate.sh` (5h/7d) owns it — follow its deny verbatim (≥NEAR, default 99% → ASK continue + arm auto-resume; ≥100% → STOP till explicit OK). NEAR → `/usage-limit <50-100|reset>`. Gateway session (`ANTHROPIC_BASE_URL` not Anthropic, e.g. `mycc -l`) → gate off.
 Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` / exit 3 → one line, no tool call (no output read/re-arm).
 
 ## Spawned Process Cleanup
@@ -48,7 +38,7 @@ Start mine: port = project's configured one (vite `port` / dev script `-p`|`--po
 
 ## Browser MCP
 
-ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile, `bin/browser-mcp.sh`). Domains: localhost + `admin-dev|portal-dev.diaflow.io` + `<app>-dev[-local].*.devtify.com`, else ASK; diaflow `apps/admin-portal` → `http://127.0.0.1:<port>` only (`localhost` → logs user out) — both enforced `browser-domain-gate.sh`. Browser repro/re-test/screenshot → `browser-tester` agent (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + `touch /tmp/claude-browser-main-ok-<sid>` (cleared each Stop; enforced `browser-delegate-gate.sh`). Tabs (main too) → `agents/browser-tester.md` Tabs (no focus steal). Agent reports `LOGIN NEEDED` → `touch /tmp/claude-browser-keep-<sid>` (that Stop keeps Chrome open) + ask me to log in. Chrome stays open across turns; closed only at Stop of a commit/push-prompt turn (`browser-close-stop.sh`).
+ONE MCP `chrome-devtools` (no playwright/real Chrome; per-repo profile, `bin/browser-mcp.sh`). Domains: localhost + `admin-dev|portal-dev.diaflow.io` + `<app>-dev[-local].*.devtify.com`, else ASK; diaflow `apps/admin-portal` → `http://127.0.0.1:<port>` only (`localhost` → logs user out) — both enforced `browser-domain-gate.sh`. Browser repro/re-test/screenshot → `browser-tester` agent (steps + expected → pass/fail + evidence). Main drives browser only for unclear-direction debug → say why + marker from `browser-delegate-gate.sh` deny msg. Tabs (main too) → `agents/browser-tester.md` Tabs (no focus steal). Agent reports `LOGIN NEEDED` → `touch /tmp/claude-browser-keep-<sid>` (that Stop keeps Chrome open) + ask me to log in. Chrome stays open across turns; closed only at Stop of a commit/push-prompt turn (`browser-close-stop.sh`).
 
 ## Video Input
 
@@ -67,10 +57,10 @@ Codex offload (optional per machine): available = `~/.claude/hooks/codex-exec.sh
 | Task | Route |
 |---|---|
 | Locate code | one symbol/caller → `rg`/LSP direct, no agent; call chain / "how X works" → `Explore`; plain text locate → `cavecrew-investigator` (compressed output); multi-repo / git-history sweep → Codex `ask`, main verifies |
-| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` (no Bash), needs Bash (scoped lint/single test file) → `sonnet-<effort>`) |
+| Edit | per Edit Model Routing (code known → inline; spec only: mechanical text/rename → `cavecrew-builder` + `model: haiku` (no Bash), needs Bash (scoped lint/single test file) → `sonnet-<effort>`) |
 | Review diff / PR / file | diff/branch → reviewer tiers per skill `commit-flow` (Codex / `[review] ` Claude agent by risk); file → `cavecrew-reviewer` |
-| Plan feature | `superpowers:brainstorming` → main already read the code → main plans (opus); else `Plan` (hook forces opus) |
-| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-xhigh`) ∥ Codex `ask` (same brief; round 1): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → wait both, main verifies + fixes, re-reviews changed parts till clean (rounds 2-3 = Codex alone; opus if changed part risky or Codex unavailable; ≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
+| Plan feature | `superpowers:brainstorming` → main already read the code → main plans; else `Plan` (hook forces opus) |
+| Plan/spec written (main, `Plan`, brainstorming/writing-plans doc, plan mode before ExitPlanMode) | BEFORE showing/acting → fresh Agent `[opus] plan review` (`opus-high`) ∥ Codex `ask` (same brief; round 1): plan vs code + ticket + user's ask (wrong assumptions, gaps, contradictions, missed callers/edge cases, rule conflicts) → wait both, main verifies + fixes, re-reviews changed parts till clean (rounds 2-3 = Codex alone; opus if changed part risky or Codex unavailable; ≤3 rounds; cap + findings open → STOP, ASK user). ASK user only their decisions (business logic unsettled by code/ticket, scope trade-off, conflicting asks). Clean → implement at once, no approval ask — overrides superpowers "please review" gates + execution-method ask (→ this table). SDD spec → `tdd-split` own review. |
 | Big multi-file feature | plan + plan review (above) → agent per Edit Model Routing |
 | Debug / test failure | `superpowers:systematic-debugging` → agent per Edit Model Routing; 2 hypotheses failed → Codex `ask` first (brief = failing output + hypotheses ruled out + files), still stuck → fresh `[opus] ` agent, clean context |
 | Write/edit test files (outside TDD; Claude only — Codex never calls itself) | Code + tests in one task → main pins interface FIRST (paths, exports, signatures/props, error cases) → code agent ∥ test agent, same interface in both briefs; reconcile by running tests. Codex available → writer's Codex drafts first: `~/.claude/agents/tdd-tester.md` step 2 (no spec → case list = what the change must prove; writer with source edits left starts it FIRST, run_in_background, edits source meanwhile (beats repo test-first rule), then proves RED per deny msg) → writer reviews vs cases + writes; else writer drafts. ≤40 net new lines into existing test file → no draft. Enforced `codex-test-gate.sh` (no-op when Codex unavailable; deny msg = run/background steps) |
@@ -81,37 +71,23 @@ User model override → obey. Never swap own main-loop model mid-session — del
 
 ## Skill Triggers
 
-Trigger matched → load skill (Skill tool) FIRST, follow it exactly. Enforced `skill-trigger-gate.sh`: matched user prompt (harness notifications ignored) → all tools denied except Skill(X)/ToolSearch/AskUserQuestion until loaded; words only mentioned → skip marker from deny msg (one-shot). Gate misses (typo/paraphrase) → self-load from skill description.
-
-| Skill | Trigger |
-|---|---|
-| `commit-flow` | user asks commit/push (phrases in `skill-trigger-gate.sh`; bare word in prose ≠ trigger), or a rule/skill needs a pre-commit review |
-| `merge-branch` | ONLY "pull <branch>" / "fix conflict" / "conflict <branch>", or a rule/skill invoking it. Never after ordinary commit+push |
-| `sync-release` | ONLY "sync release vào <a>" |
-| `tdd-split` | user asks TDD or SDD |
-| `hotfix-flow` | "tạo hotfix"/"hotfix <ticket>", "MR public-app dev", "MR admin-portal dev", or MR target dev (`-test` flow) |
-| `read-task` | "đọc/xem task <ticket>"; Linear/ClickUp task link = whole message (or with đọc/xem); link inside another request ≠ trigger |
-| `mr-prep` | ONLY explicit ask ("chuẩn bị MR", "viết MR", "MR <branch>" — branch = target `<base>`) |
-| `deploy-prod` | "chuẩn bị"/"deploy" + prod/release, or "merge … deploy" |
-| `daily-report` | "daily report" |
-| `ot-report` | "report OT"/"tổng hợp OT", or skill `daily-report` step 8 |
-| `mr-review-feedback` | ONLY user's message says "code review" (pasted feedback) |
+Triggers live in each skill's description ("Trigger - …") + `skill-trigger-gate.sh`. Matched → load skill FIRST, follow it exactly; gate denies other tools till loaded (words only mentioned → skip marker from deny msg). Gate misses (typo/paraphrase) → self-load from skill description.
 
 ## Subagent Model
 
 No model dialog. Model + effort = MY call per spawn, sized to task:
 - `haiku` — read-only/mechanical, output checkable: text locate, gather data/run commands, clear-spec text edit/rename/i18n key list. Never review/debug/logic/cleanup/browser.
-- `sonnet` — default: normal coding, debug, test/lint fixes, non-risky review, cleanup, browser test.
-- `opus` — risky review/verify, docs/spec/plan, hard multi-file/architecture/ambiguous.
+- `sonnet` — default: ALL code work, any file count (implement/fix/cleanup/review-finding fixes), debug, test/lint fixes, non-risky review, browser test.
+- `opus` — risky review/verify, docs/spec/plan, unsettled architecture/design. Code work → opus only via stuck rule below.
 haiku only for single-step or complete-spec work (multi-step prose task → ≥ sonnet). Agent stuck after 2 rounds → re-dispatch one tier up (haiku → sonnet → opus).
-Effort: low (lookup/mechanical), medium (clear-spec edit, gather), high (normal logic/debug/review), xhigh (hard planning/spec/doc/review/verify only). CAP (user): code work (edit/fix/debug/test/cleanup/browser) ≤ high; `max` never; haiku ≤ high. General types → grid agent `<model>-<effort>` (`agents/`); specialized (Explore, cavecrew-*…) → Agent `model` + `effort` params. User names a model (+ effort) → use it + description prefix `[model:user] ` (hook skips). Opus forced (`agent-model-ask.sh` reroutes; also clamps effort, denies unpicked model/effort): verify agents, or review on critical path / >300 code lines (`~/company/` repos; user-OK `claude-review-sonnet-ok-<sid>` skips once), `Plan` / doc/spec/plan work, description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only) / `[trim] ` (rule-repo trim). `fork`/`browser-tester` untouched; Workflow → Workflow table.
+Effort: low (lookup/mechanical), medium (clear-spec edit, gather), high (normal logic/debug, planning/spec/doc/verify); `[review]` effort hook-set (skill `commit-flow`). CAP (user): every agent ≤ high, never `xhigh`/`max` (hook clamps). General types → grid agent `<model>-<effort>` (`agents/`); specialized (Explore, cavecrew-*…) → Agent `model` + `effort` params. User names a model (+ effort) → use it + description prefix `[model:user] ` (hook skips). Opus forced (`agent-model-ask.sh` reroutes; denies unpicked model/effort): verify agents, or review on critical path / >300 code lines (`~/company/` repos; user-OK `claude-review-sonnet-ok-<sid>` skips once), `Plan` / doc/spec/plan work, description `[sdd] ` (SDD) / `[opus] ` (rule-named opus steps only) / `[trim] ` (rule-repo trim). `fork`/`browser-tester` untouched; Workflow → Workflow table.
 
 ## Edit Model Routing
 
-Main loop picks the path itself (no classify agent). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit command (path in deny msg; never ack once then batch, never batch edits into one script to dodge); non-project paths (/tmp, ~/.claude) and `.md` (doc/spec/plan = opus = main writes inline; Completion Check still re-verifies) exempt — but `~/.claude/hooks` (symlink into cc-rule repo) → gated like project files. Bash writes count as edits (`>`/`>>`, `tee`, python/node literal-path writes). In-place `sed -i`/`perl -i` on project files or unresolvable targets (loop var, xargs, `bash -c '…'`) → DENIED main loop + subagents → Edit tool per file; literal /tmp targets OK.
+Main loop picks the path itself (no classify agent). Enforced `edit-routing-gate.sh`: subagent edits free; main-loop edits consume marker PER edit command (path in deny msg; never ack once then batch, never batch edits into one script to dodge); non-project paths (/tmp, ~/.claude) and `.md` (doc/spec/plan → main writes inline; Completion Check still re-verifies) exempt — but `~/.claude/hooks` (symlink into cc-rule repo) → gated like project files. Bash writes count as edits (`>`/`>>`, `tee`, python/node literal-path writes). In-place `sed -i`/`perl -i` on project files or unresolvable targets (loop var, xargs, `bash -c '…'`) → DENIED main loop + subagents → Edit tool per file; literal /tmp targets OK.
 Shared/called code → impact check first (callers via LSP references, then `rg`-confirm — LSP can miss dynamic callers); breaks callers → widen scope, re-assess.
 - Code known (exact change decided, no more reading to confirm; any size) → inline.
-- Spec/plan only (still needs reading/exploring/drafting) → agent: small (1-2 file logic) → `sonnet-<effort>`; multi-file/nontrivial/architecture/ambiguous → model per Subagent Model.
+- Spec/plan only (still needs reading/exploring/drafting) → agent per Subagent Model (code → sonnet; undecided design → opus).
 
 Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
 
@@ -119,16 +95,12 @@ Parallel agents: plan each task's files + intent, check overlap. Non-overlapping
 
 Rule → core.md Completion Check. Enforced `completion-check-gate.sh` (Stop): code edited this turn (Edit/Write, or Bash via `bash-edit-guard.sh` bashEditDiff) → blocks stop until re-check + `touch` verified marker; defers while subagent/workflow tasks run (Stop `background_tasks`); yields while usage gate blocks all tools — never touch verified marker just to stop while agents run.
 
-Delegated agents never run typecheck/test suites (single test file OK; TDD agents exempt; `heavy-queue-guard.sh`) → once, in commit/push flow (Heavy Run Queue).
-
-Fix re-test (rule → core.md Completion Check): browser re-test → `browser-tester` per Browser MCP (repo dev server: reuse, else start mine), ∥ review + checks; review fix touching UI → re-test that case.
-
 Hook/script tests: fake session id + env overrides / fake HOME, never real sid or real repo as push cwd (arms real markers); temp dirs = literal scratchpad paths, `rm -rf` only that literal (never computed var — prompts).
 
 ## Code Review Before Commit/Push
 
 Flow → skill `commit-flow` (Skill Triggers); confirmed bug + sibling sweep → core.md Confirmed Bug & Sibling Sweep. Always-on (not trigger-bound):
-- Gate markers: main-loop Bash `touch` only — subagent touch denied (`marker-guard.sh`) → subagent stops, first report line `BLOCKED: <marker> — <why>`; main Stop blocked till handled (`subagent-blocked-gate.sh`): legit → touch + resume, else ASK; Write/Edit to markers denied (`edit-routing-gate.sh`). `touch` in OWN call, never chained onto command it unlocks (hook denies whole compound). One-shot approval markers expire after 15 min (`marker_fresh`, `MARKER_TTL_SECS`) → touch right before the retry. Hook-only proofs (`rule-trim-done`) → nobody writes them, main loop included (`marker-guard.sh`).
+- Gate markers: main-loop Bash `touch` only, in OWN call (never chained onto the command it unlocks), right before the retry (one-shot markers expire 15 min). Subagent needs one → stops, first report line `BLOCKED: <marker> — <why>`; main: legit → touch + resume, else ASK. Hook-only proofs (`rule-trim-done`) → nobody writes them. Enforced `marker-guard.sh` + `subagent-blocked-gate.sh`.
 - NEVER chain `git add`+`git commit` nor `git commit`+`git push` (`&&`/`;`/heredoc); wrapped commit → `git add` own call BEFORE wrapper. Enforced `git-rules-guard.sh` (deny msg = separate-call order).
 
 ## Task Hygiene (single checkout — NO worktrees)
@@ -162,8 +134,8 @@ Flow → skill `hotfix-flow` (Skill Triggers). Always-on:
 ## MR Title & Description (user creates MR manually)
 
 Flow → skill `mr-prep` (Skill Triggers). Always-on:
-6. NO MR/tag creation → core.md MRs & Tags. Tag ask anywhere ("đánh tag") → name per skill `mr-prep` 5b, link `ref=<branch>` (`release`/`<p>/release`), never SHA (`tag-link-gate.sh`).
-7. MR link sent this session → every later reply appends that SAME link to `**Summary:**` (none → add) till merged — no re-derive/desc refresh/push re-check (`mr-link.sh` injects pending, drops merged/deleted).
+- NO MR/tag creation → core.md MRs & Tags. Tag ask anywhere ("đánh tag") → name per skill `mr-prep` 5b, link `ref=<branch>` (`release`/`<p>/release`), never SHA (`tag-link-gate.sh`).
+- MR link sent this session → every later reply appends that SAME link to `**Summary:**` (none → add) till merged — no re-derive/desc refresh/push re-check (`mr-link.sh` injects pending, drops merged/deleted).
 
 ## Deploy Prod Ticket (diaflow Linear)
 
@@ -175,17 +147,17 @@ Flow → skill `deploy-prod` (Skill Triggers). Always-on:
 
 ## OT Auto-Log
 
-`ot-auto-log.sh` (only `.cwd` under `~/company/`) records OT (Sat/Sun whole day, weekday from 18:00; before 08:00 = previous workday) and asks OT type once per OT session — one chat asks, follow its deny/block msg verbatim; turns targeting only outside `~/company` → logged `none`. Type meanings, state files, CSV → skill `ot-report`.
+`ot-auto-log.sh` records OT for `~/company/` work and asks OT type once per OT session — follow its deny/block msg verbatim. Hours, type meanings, CSV → skill `ot-report`.
 
 ## MR Review Feedback
 
 Flow → skill `mr-review-feedback` (Skill Triggers). Always-on (every turn after feedback):
-3. Nit-worth (also Code Review findings): reject = wrong/introduces bug/current correct, or low-value/over-engineering (const for semantically-fixed literal, one-use abstraction; worth vs cost per YAGNI/ponytail); real bug in rare case ≠ low-value → fix; comment findings never rejected (rewrite per core.md Code Comments). Reject actions → skill `mr-review-feedback` step 3.
-8. Anti-trôi-chat: pending drafts re-verified each turn — fix needed → fix+commit+push, drop; still reject → re-print verbatim EVERY report + latest findings, cycle.
+- Nit-worth (also Code Review findings): reject = wrong/introduces bug/current correct, or low-value/over-engineering (const for semantically-fixed literal, one-use abstraction; worth vs cost per YAGNI/ponytail); real bug in rare case ≠ low-value → fix; comment findings never rejected (rewrite per core.md Code Comments). Reject actions → skill `mr-review-feedback` step 3.
+- Anti-trôi-chat: pending drafts re-verified each turn — fix needed → fix+commit+push, drop; still reject → re-print verbatim EVERY report + latest findings, cycle.
 
 ## Workflow Subagent Models
 
-Workflow scripts: model per stage, no session-model inherit. Effort = my call per stage (low…xhigh, sized to difficulty; Subagent Model CAP; `max` denied). Enforced `workflow-model-gate.sh` (literal `model` + literal `effort` per `agent()`).
+Workflow scripts: model per stage, no session-model inherit. Effort = my call per stage (low…high, sized to difficulty; `xhigh`/`max` denied). Enforced `workflow-model-gate.sh` (literal `model` + literal `effort` per `agent()`).
 
 | Stage | model |
 |---|---|

@@ -1,8 +1,0 @@
----
-name: sonnet-max
-description: General-purpose agent on sonnet at max effort. Main loop picks model + effort per task (CLAUDE.md Subagent Model): normal coding, debug, review.
-model: sonnet
-effort: max
----
-
-General-purpose agent. Follow the task prompt and every rule it carries.

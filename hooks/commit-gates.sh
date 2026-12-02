@@ -120,7 +120,7 @@ SKIP_MERGE=0
 SNAP="/tmp/claude-review-snap-$SID"
 REREVIEWOK="/tmp/claude-rereview-ok-$SID"
 # Reviewer flow shared by both denies; full tier table lives in skill commit-flow.
-REVIEW_HOW="reviewer tiers per skill commit-flow (same read-only brief + this task's paths): Codex available (\`~/.claude/hooks/codex-exec.sh --check\` exit 0) → small/normal \`codex-exec.sh review\` alone, risky/critical/>300 code lines round 1 = opus \`[review]\` Agent ∥ Codex; else / Codex failed / merge resolution → one \`[review] <summary>\` Claude Agent by risk: small → sonnet-medium, normal → sonnet-high, risky → opus-high, critical (auth/payment/API/migration/security) → opus-xhigh"
+REVIEW_HOW="reviewer tiers per skill commit-flow (same read-only brief + this task's paths): Codex available (\`~/.claude/hooks/codex-exec.sh --check\` exit 0) → small/normal \`codex-exec.sh review\` alone, risky/critical/>300 code lines round 1 = opus \`[review]\` Agent ∥ Codex; else / Codex failed / merge resolution → one \`[review] <summary>\` Claude Agent by risk: small/normal → sonnet-low, risky/critical (auth/payment/API/migration/security) → opus-medium"
 # rereview-ok = one-shot approval → TTL (hook-lib marker_fresh); reviewed/snap live until the commit.
 if [ "$SKIP_MERGE" -eq 0 ] && [ -f "$REVIEWED" ] && [ -f "$SNAP" ] && ! marker_fresh "$REREVIEWOK"; then
   IFS=$'\t' read -r SNAP_ROOT SNAP_HASH < "$SNAP"

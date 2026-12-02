@@ -57,9 +57,9 @@ mycc() {
   if [[ "${args[*]}" != *"--model"* ]]; then
     extra+=(--model opus)
   fi
-  # Default to high effort everywhere. User-passed --effort always wins.
+  # Default to medium effort everywhere (usage saver). User-passed --effort always wins.
   if [[ "${args[*]}" != *"--effort"* ]]; then
-    extra+=(--effort high)
+    extra+=(--effort medium)
   fi
   # MXterm sets no TERM_PROGRAM, so Claude Code prints markdown links as "text (url)": force OSC 8 hyperlinks
   # there (claude-code honors FORCE_HYPERLINK; a user-set value, e.g. 0, wins).

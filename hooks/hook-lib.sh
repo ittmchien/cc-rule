@@ -298,7 +298,7 @@ pending_diff_opus_reason() {
 # nothing. Used by agent-model-ask.sh to force opus. Only repos under ~/company (gate-lib IN_SCOPE).
 # ponytail: review/verify detection = /review|verif/i on subagent_type or description.
 review_needs_opus() {
-  local text
+  local text desc
   text=$(jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"' <<< "$1" 2>/dev/null) || return 1
   grep -qiE 'review|verif' <<< "$text" || return 1
   if grep -qi verif <<< "$text"; then
@@ -306,6 +306,9 @@ review_needs_opus() {
     printf 'verify agent'
     return 0
   fi
+  # Untagged fix/apply/implement/address desc = code work on review findings → no opus floor (verify checked first)
+  desc=$(jq -r '.tool_input.description // ""' <<< "$1")
+  [[ "$desc" != "["* ]] && grep -qiE '(^|[^a-z])(fix(es|ing)?|apply|implement|address)([^a-z]|$)' <<< "$desc" && return 1
   pending_diff_opus_reason "$1"
 }
 
