@@ -18,7 +18,7 @@ CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
 # cheap pre-filter: nothing marker-ish anywhere → allow
 printf '%s' "$CMD" | grep -qE "$MARKER_CMD_RE" || exit 0
 
-# (a) Drop bodies of heredocs consumed by cat/tee/j97-exec.sh (data, not commands). The `<<'EOF'`
+# (a) Drop bodies of heredocs consumed by cat/tee/local-exec.sh (data, not commands). The `<<'EOF'`
 # line stays. Kept (fail closed): heredocs fed to interpreters, `$(`/backtick before the
 # `<<` (`bash -c "$(cat <<EOF`), here-strings.
 strip_data_heredocs() {
@@ -33,7 +33,7 @@ strip_data_heredocs() {
       sub("^[ \t]*[\"" q "]?", "", rest)
       if (!match(rest, /^[A-Za-z0-9_]+/)) next
       delim = substr(rest, 1, RLENGTH); tail = substr(rest, RLENGTH + 1)
-      if (pre !~ /(^|[^A-Za-z0-9_.\/-])(cat|tee)([ \t]|$)/ && pre !~ /j97-exec\.sh/) next
+      if (pre !~ /(^|[^A-Za-z0-9_.\/-])(cat|tee)([ \t]|$)/ && pre !~ /local-exec\.sh/) next
       if (pre ~ /\$\(|`/) next
       interp = "(^|[|;&(][ \t]*)(bash|sh|zsh|dash|ksh|python[0-9.]*|node|perl|ruby|php|osascript|deno|bun)([ \t]|$)"
       if (pre ~ interp || tail ~ interp) next

@@ -8,7 +8,7 @@ Reply Vietnamese always. Repo output (code/comments/commits/docs/MR title+desc) 
 
 ## Non-Interactive Runs
 
-Headless offload run (e.g. `j97-exec.sh`) under a caller brief → brief wins ONLY for: reply language, `Summary:` line, Approach Note, ticket-link format; ASK/STOP steps → report instead (never stop to ask). Code/git/quality rules still bind. Claude subagents: no exception.
+Headless offload run (e.g. `local-exec.sh`) under a caller brief → brief wins ONLY for: reply language, `Summary:` line, Approach Note, ticket-link format; ASK/STOP steps → report instead (never stop to ask). Code/git/quality rules still bind. Claude subagents: no exception.
 
 ## Answer Questions
 

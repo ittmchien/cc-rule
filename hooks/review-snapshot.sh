@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse (Skill|Agent|Bash): review start (Skill code-review, review Agent, `j97-exec.sh review`) →
+# PreToolUse (Skill|Agent|Bash): review start (Skill code-review, review Agent, `local-exec.sh review`) →
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
 # post-review-change check. Cleanup gate: main-loop Skill simplify records done;
 # review start with pending code and no done marker → deny asking for simplify (one-shot skip marker waives it).
@@ -7,20 +7,20 @@
 # commit-flow turn — a non-commit "…review…" agent spawned in that turn still moves it.
 set -u
 IN=$(cat)
-# Cheap pre-check (runs on every Bash call): no j97-exec.sh in a Bash payload → exit before jq/hook-lib.
-case "$IN" in *j97-exec.sh*) ;; *'"tool_name":"Bash"'*) exit 0 ;; esac
+# Cheap pre-check (runs on every Bash call): no local-exec.sh in a Bash payload → exit before jq/hook-lib.
+case "$IN" in *local-exec.sh*) ;; *'"tool_name":"Bash"'*) exit 0 ;; esac
 . "$(dirname "$0")/hook-lib.sh"
 TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty')
 SID=$(printf '%s' "$IN" | jq -r '.session_id // empty')
 BCMD=""
 case "$TOOL" in
   Bash)
-    # j97 commit review = `j97-exec.sh review` at command position (env prefix, quote/path prefix like
+    # Local commit review =`local-exec.sh review` at command position (env prefix, quote/path prefix like
     # `~/…`, `"$HOME"/…`, after `cd <repo> &&`); quoted mention never matches, `ask` never counts.
-    # ponytail: separator inside quotes (`echo "a; j97-exec.sh review"`) still matches, like is_git_commit.
+    # ponytail: separator inside quotes (`echo "a; local-exec.sh review"`) still matches, like is_git_commit.
     BCMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
-    J97_REVIEW_RE="(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*j97-exec\\.sh[\"']?[[:space:]]+[\"']?review([\"'[:space:]]|\$)"
-    [[ "$BCMD" =~ $J97_REVIEW_RE ]] || exit 0
+    LOCAL_REVIEW_RE="(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*local-exec\\.sh[\"']?[[:space:]]+[\"']?review([\"'[:space:]]|\$)"
+    [[ "$BCMD" =~ $LOCAL_REVIEW_RE ]] || exit 0
     [ -n "$SID" ] && commit_turn_active "$SID" || exit 0 ;;
   Skill)
     SKILL=$(printf '%s' "$IN" | jq -r '.tool_input.skill // empty')
@@ -47,7 +47,7 @@ esac
 [ -z "$SID" ] && exit 0
 CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 [ -z "$CWD" ] && exit 0
-CMD="$BCMD" # gate-lib resolves `cd <repo> && j97-exec.sh review …` to that repo; empty → cwd
+CMD="$BCMD" # gate-lib resolves `cd <repo> && local-exec.sh review …` to that repo; empty → cwd
 . "$(dirname "$0")/gate-lib.sh"
 [ "$IN_SCOPE" -eq 0 ] && exit 0
 # Cleanup gate: review needs the cleanup leftover pass first (marker lives until the commit, so re-reviews pass).

@@ -1,12 +1,12 @@
 #!/bin/bash
-# j97 offload runner: headless `claude --bare -p` on the j97 Gemini gateway → no Claude sub quota.
-# Usage: j97-exec.sh review|ask <dir> <out-file> (brief on stdin) | --check
+# Local offload runner: headless `claude --bare -p` on the j97 Gemini gateway → no Claude sub quota.
+# Usage: local-exec.sh review|ask <dir> <out-file> (brief on stdin) | --check
 # Prints `exit=<n>` + reply; stderr → <out-file>.log, sent brief → <out-file>.brief.
 # Exit: 0 ok; 3 unavailable (no claude/timeout/DEVTIFY_API_KEY, timeout, empty reply); 2 bad usage; other = failed.
 # `review` = commit review round (review-snapshot.sh counts it; `git diff HEAD` appended); `ask` = anything else.
 set -u
-unavailable() { echo "exit=3"; echo "j97-exec: $1 → j97 unavailable, use the Claude step" >&2; exit 3; }
-usage() { echo "usage: j97-exec.sh review|ask <dir> <out-file> (brief on stdin) | --check" >&2; exit 2; }
+unavailable() { echo "exit=3"; echo "local-exec: $1 → local offload unavailable, use the Claude step" >&2; exit 3; }
+usage() { echo "usage: local-exec.sh review|ask <dir> <out-file> (brief on stdin) | --check" >&2; exit 2; }
 timeout_cmd() { command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null; }
 available() { command -v claude >/dev/null 2>&1 && timeout_cmd >/dev/null && [ -n "${DEVTIFY_API_KEY:-}" ]; }
 
@@ -16,7 +16,7 @@ case "$MODE" in
   review | ask) [ $# -eq 3 ] && [ -d "$2" ] && [ -n "$3" ] || usage ;;
   *) usage ;;
 esac
-DIR=$2 OUT=$3 TIMEOUT=${J97_TIMEOUT:-900}
+DIR=$2 OUT=$3 TIMEOUT=${LOCAL_TIMEOUT:-900}
 available || unavailable "claude CLI, timeout/gtimeout or DEVTIFY_API_KEY missing"
 
 # Read/Grep/Glob only: in -p mode a Bash allowlist still let other commands run (tested) → runner feeds git data.
@@ -31,14 +31,14 @@ rm -f "$OUT"
 # Redirects outside the subshell: a relative <out-file> resolves against the caller's cwd, not <dir>.
 (cd "$DIR" && env -u ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL="https://j97.devtify.com/gw" \
   ANTHROPIC_API_KEY="$DEVTIFY_API_KEY" "$(timeout_cmd)" "$TIMEOUT" claude --bare -p --no-session-persistence \
-  --permission-mode default --model "${J97_MODEL:-gemini-4-neon}" --tools "Read,Grep,Glob" \
+  --permission-mode default --model "${LOCAL_MODEL:-gemini-4-neon}" --tools "Read,Grep,Glob" \
   --allowedTools "Read,Grep,Glob") <"$OUT.brief" >"$OUT" 2>"$OUT.log"
 RC=$?
 
 [ "$RC" -eq 124 ] && unavailable "timeout after ${TIMEOUT}s (log $OUT.log)"
 if [ "$RC" -ne 0 ]; then
   echo "exit=$RC"
-  echo "j97-exec: claude failed (log $OUT.log) → use the Claude step" >&2
+  echo "local-exec: claude failed (log $OUT.log) → use the Claude step" >&2
   exit "$RC"
 fi
 grep -q '[^[:space:]]' "$OUT" 2>/dev/null || unavailable "empty reply (log $OUT.log)"

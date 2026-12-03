@@ -1,14 +1,14 @@
 ---
 name: tdd-split
-description: SDD → TDD Split Agents (opus spec + review, serial slices, tdd-tester RED via j97 → tdd-coder GREEN, hash-verified tests). Trigger - user asks TDD or SDD ("TDD", "làm TDD", "test-driven", "red-green-refactor", "SDD", "spec-driven"). Load before writing a spec or dispatching any tdd-tester / tdd-coder agent.
+description: SDD → TDD Split Agents (opus spec + review, serial slices, tdd-tester RED via local → tdd-coder GREEN, hash-verified tests). Trigger - user asks TDD or SDD ("TDD", "làm TDD", "test-driven", "red-green-refactor", "SDD", "spec-driven"). Load before writing a spec or dispatching any tdd-tester / tdd-coder agent.
 ---
 
 # SDD → TDD Split Agents
 
 Main = dispatcher (plan/brief/verify, never edits tests/impl). Slices SERIAL; next slice → SendMessage same pair (model change → fresh agent). Opus step = main loop if opus, else Agent with the named prefix (`agent-model-ask.sh` forces opus).
-S. SDD first, ALWAYS opus (`[sdd] …`). Spec = goal, scope/non-goals, interface, behaviors + edge cases, acceptance criteria. Repo has spec dir (`docs/specs/`, `specs/`…) → add spec file per its pattern; none → chat only. Logic not settled by code/ticket → ASK user, one logic per question, never guess. Then fresh Agent `[sdd] spec review` checks spec vs code + ticket (gaps, contradictions, untestable criteria); j97 available (CLAUDE.md j97 offload) → round 1 = `[sdd]` ∥ j97 `ask` (same brief), wait both, merge → fix; re-review per CLAUDE.md plan-review rule (`[sdd]` replaces opus) → step 0, no approval wait.
+S. SDD first, ALWAYS opus (`[sdd] …`). Spec = goal, scope/non-goals, interface, behaviors + edge cases, acceptance criteria. Repo has spec dir (`docs/specs/`, `specs/`…) → add spec file per its pattern; none → chat only. Logic not settled by code/ticket → ASK user, one logic per question, never guess. Then fresh Agent `[sdd] spec review` checks spec vs code + ticket (gaps, contradictions, untestable criteria); local available (CLAUDE.md local offload) → round 1 = `[sdd]` ∥ local `ask` (same brief), wait both, merge → fix; re-review per CLAUDE.md plan-review rule (`[sdd]` replaces opus) → step 0, no approval wait.
 0. `opus` designs (`[opus] …`), `sonnet` executes. Behavior slices from spec acceptance criteria, simplest first, each with case list (input → expected, edges) by `opus`; show plan → dispatch, no wait. Tester + coder = `sonnet`. Brief: spec + cases + rules.
-1. `tdd-tester` (spec + interface + opus case list) → j97 drafts tests (read-only `j97-exec.sh ask`; unavailable → tester writes; `agents/tdd-tester.md`), tester reviews + writes → RED, right reason.
+1. `tdd-tester` (spec + interface + opus case list) → local drafts tests (read-only `local-exec.sh ask`; unavailable → tester writes; `agents/tdd-tester.md`), tester reviews + writes → RED, right reason.
 2. Heavy logic/business → `opus` checks test diff (`[opus] test check`): all cases, real asserts; gap → SendMessage tester, 2nd fail → fresh `tdd-tester` with `model: "opus"`. Then `git status` tests → `git hash-object`.
 3. `opus` implementation plan for the slice (`[opus] plan`: files, functions, minimal approach, edge handling) → `tdd-coder` (spec + test paths + plan) → GREEN → refactor. Spawn with `model: "sonnet"` (user names a model → `[model:user] `, Subagent Model).
 4. Main: hashes unchanged (else reject, redo) + rerun the slice's test files (path args). Full suite → commit/push flow only (CLAUDE.md Heavy Run Queue).

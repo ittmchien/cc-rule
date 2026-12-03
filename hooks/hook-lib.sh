@@ -471,11 +471,11 @@ is_subagent() {
   jq -e '((.agent_type // "") != "") or ((.agent_id // "") != "")' <<< "$1" >/dev/null 2>&1
 }
 
-# DRY: Stop payload ($1) background_tasks has a running subagent/workflow or `j97-exec.sh` run (reviews like an
+# DRY: Stop payload ($1) background_tasks has a running subagent/workflow or `local-exec.sh` run (reviews like an
 # agent); other shell/monitor entries never count (dev servers would defer forever). Missing/invalid JSON → false.
 has_running_agents() {
   jq -e '[(.background_tasks // [])[]? | select((.type // "") == "subagent" or (.type // "") == "workflow"
-    or ((.command // "") | test("j97-exec\\.sh")))] | length > 0' <<< "$1" >/dev/null 2>&1
+    or ((.command // "") | test("local-exec\\.sh")))] | length > 0' <<< "$1" >/dev/null 2>&1
 }
 
 # DRY: merge in progress (MERGE_HEAD) in the repo at $1. --absolute-git-dir so
