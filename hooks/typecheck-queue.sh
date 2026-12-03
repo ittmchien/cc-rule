@@ -13,6 +13,10 @@ LOCK="$HOME/.claude/hooks/.typecheck-lock"
 [ -f "$HOME/.config/husky/init.sh" ] && . "$HOME/.config/husky/init.sh"
 STAMP="$HOME/.claude/hooks/typecheck-stamp.sh"
 export CLAUDE_TC_RUN="$$.$RANDOM"
+# Runs niced (yield CPU to interactive work); TYPECHECK_URGENT=1 (user said "gấp") → no nice + queue priority.
+URGENT="${TYPECHECK_URGENT:-}"
+NICE=""
+[ -z "$URGENT" ] && command -v nice >/dev/null 2>&1 && NICE="nice -n 10"
 IS_COMMIT=""
 is_git_commit "$*" && IS_COMMIT=1
 # Queued commit holds its repo lock past turn end (hook-lib repo_hold_live): another chat switching branches
@@ -31,7 +35,7 @@ fi
 # multi arg = plain argv
 run_cmd() {
   local rc
-  if [ $# -eq 1 ]; then bash -c "$1"; else "$@"; fi
+  if [ $# -eq 1 ]; then $NICE bash -c "$1"; else $NICE "$@"; fi
   rc=$?
   [ -n "$IS_COMMIT" ] && [ $rc -eq 0 ] && "$STAMP" restamp "$CLAUDE_TC_RUN"
   # Queued commit = background task: review-mark-clear.sh fires at launch and leaves the markers → clear
@@ -53,14 +57,14 @@ fi
 # fresh lock → two holders. mv renames the dir first (only one mv wins),
 # loser's mv fails harmlessly.
 steal() { local g="$LOCK.stale.$$"; mv "$LOCK" "$g" 2>/dev/null && rm -rf "$g"; }
-# Deploy/release priority (2026-10-15): a run from a deploy/* or release checkout jumps the
+# Priority (2026-10-15): a run from a deploy/* or release checkout, or TYPECHECK_URGENT, jumps the
 # queue (never kills the running holder) — its waiter posts $LOCK.prio-<pid>; other waiters
 # hold off while a live one exists. ponytail: wrapper cwd only, a `cd` inside the command is not seen.
 PRIO=""
 # Signal → exit, so the EXIT trap cleans up (a cleanup-only INT/TERM trap kept the wrapper
 # running after removing its lock → command ran unlocked).
 trap 'exit 143' INT TERM
-if is_priority_app "$PWD"; then
+if [ -n "$URGENT" ] || is_priority_app "$PWD"; then
   PRIO="$LOCK.prio-$$"
   touch "$PRIO"
   trap 'rm -f "$PRIO" "$HOLD"' EXIT # hold kept until the wrapper exits
@@ -76,7 +80,7 @@ prio_waiting() {
 }
 while { [ -z "$PRIO" ] && prio_waiting; } || ! mkdir "$LOCK" 2>/dev/null; do
   if [ -z "$PRIO" ] && prio_waiting && [ -z "${PRIO_SEEN:-}" ]; then
-    echo "[queue] deploy/release typecheck has priority → waiting for it"
+    echo "[queue] priority run (deploy/release or urgent) → waiting for it"
     PRIO_SEEN=1
   fi
   owner=$(cat "$LOCK/pid" 2>/dev/null)
