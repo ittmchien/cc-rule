@@ -89,7 +89,7 @@ Shared/called code → impact check first (callers via LSP references, then `rg`
 - Code known (exact change decided, no more reading to confirm; any size) → inline.
 - Spec/plan only (still needs reading/exploring/drafting) → agent per Subagent Model (code → sonnet; undecided design → opus).
 
-Parallel agents: plan each task's files + intent, check overlap. Non-overlapping → parallel (multiple Agent calls, one message). Overlapping → serialize — never edit one file from parallel agents.
+Parallel agents: delegate (incl. user "spawn/gọi agent", "agent làm toàn bộ/test/rà soát") = fan out ≥2 agents, ONE message, no cap — split by file/area (edit), aspect logic/security/i18n/callers (review), test group, repo/module/hypothesis (investigate). Plan each one's files + intent; overlapping files → serialize, never one file from parallel agents. Single agent only if unsplittable (one file, sequential steps) or fixed role (`browser-tester` one Chrome, `[trim]`, `Plan`, `[opus] plan review`, `[review]`) → say why, one line.
 
 ## Completion Check
 
@@ -135,7 +135,7 @@ Flow → skill `hotfix-flow` (Skill Triggers). Always-on:
 
 Flow → skill `mr-prep` (Skill Triggers). Always-on:
 - NO MR/tag creation → core.md MRs & Tags. Tag ask anywhere ("đánh tag") → name per skill `mr-prep` 5b, link `ref=<branch>` (`release`/`<p>/release`), never SHA (`tag-link-gate.sh`).
-- MR link sent this session → every later reply appends that SAME link to `**Summary:**` (none → add) till merged — no re-derive/desc refresh/push re-check (`mr-link.sh` injects pending, drops merged/deleted).
+- MR link sent → `mr-link.sh save` (skill `mr-prep` 5) pins it in statusline (cc-statusline `mr`) till merged/source deleted — NO resend in replies/Summary.
 
 ## Deploy Prod Ticket (diaflow Linear)
 
