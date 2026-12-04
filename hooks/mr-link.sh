@@ -3,7 +3,7 @@
 # (cc-statusline `mr` section reads the state file) until its source branch is merged into the target.
 #   mr-link.sh save <repo-root> <source-branch> <target> <markdown-link>   main loop, own Bash call after a send
 #   mr-link.sh check                                                     UserPromptSubmit hook (stdin = hook JSON)
-# State: one TSV file per session (repo, source, target, link); same repo+source+target → replaced.
+# State: one TSV file per session (repo, source, target, link, turn); old 4-column rows count as turn 0.
 # check: per entry, source tip ancestor of origin/<target> (local refs) or source in <sid>.gone → dropped;
 # every MR_LINK_CHECK_EVERY (3) prompts a detached fetch refreshes refs (SSH outlasts a hook budget).
 # No output, never blocks.
@@ -19,10 +19,13 @@ case "${1:-}" in
     ROOT=$(git -C "$2" rev-parse --show-toplevel 2>/dev/null) || { echo "mr-link save: not a git repo: $2" >&2; exit 2; }
     mkdir -p "$STATE_DIR"
     F="$STATE_DIR/$SID"
-    # Replace an older link for the same MR (re-derived title) instead of stacking duplicates.
-    { [ -f "$F" ] && awk -F'\t' -v r="$ROOT" -v s="$3" -v t="$4" '!($1 == r && $2 == s && $3 == t)' "$F"
-      printf '%s\t%s\t%s\t%s\n' "$ROOT" "$3" "$4" "$5"; } > "$F.tmp" && mv "$F.tmp" "$F"
-    rm -f "$F.n" # new send restarts the merge-check cadence
+    # A send supersedes this repo's links from earlier turns (split → merged MR, retitle); links sent in
+    # the same turn (dev + admin-portal/dev) stay together. Turn = prompt count in <sid>.n.
+    # ponytail: a later turn resending only one of two live same-repo MRs drops the other.
+    TURN=$(cat "$F.n" 2>/dev/null || echo 0)
+    { [ -f "$F" ] && awk -F'\t' -v r="$ROOT" -v s="$3" -v t="$4" -v n="$TURN" \
+        '!($1 == r && (($2 == s && $3 == t) || $5 == "" || $5 + 0 < n + 0))' "$F"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$ROOT" "$3" "$4" "$5" "$TURN"; } > "$F.tmp" && mv "$F.tmp" "$F"
     echo "saved: $3 → $4"
     ;;
   check)
@@ -34,7 +37,7 @@ case "${1:-}" in
     TIMEOUT=$(command -v timeout || command -v gtimeout)
     KEEP=""
     # fd 3: git/ssh inside the loop must not swallow the state file from stdin
-    while IFS=$'\t' read -r ROOT SRC TGT LINK <&3; do
+    while IFS=$'\t' read -r ROOT SRC TGT LINK TURN <&3; do
       [ -n "$LINK" ] && [ -d "$ROOT" ] || continue # malformed / repo gone → dropped
       # Source deleted on origin (seen by an earlier background fetch) → MR closed/merged.
       grep -qxF "$ROOT	$SRC" "$F.gone" 2>/dev/null && continue
@@ -42,7 +45,7 @@ case "${1:-}" in
         git -C "$ROOT" rev-parse -q --verify "refs/heads/$SRC" 2>/dev/null)
       # Merged (pushed tip already in the target) → dropped for good. No tip/target locally → keep (fail open).
       [ -n "$TIP" ] && git -C "$ROOT" merge-base --is-ancestor "$TIP" "refs/remotes/origin/$TGT" 2>/dev/null && continue
-      KEEP="$KEEP$ROOT	$SRC	$TGT	$LINK
+      KEEP="$KEEP$ROOT	$SRC	$TGT	$LINK	$TURN
 "
       [ "$IS_FETCH_TURN" -eq 1 ] || continue
       # One round-trip for both refs; a deleted source fails with "couldn't find remote ref" → gone list.
