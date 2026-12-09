@@ -371,6 +371,11 @@
             "command": "$HOME/.claude/hooks/next-resume.sh",
             "timeout": 5,
             "type": "command"
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/state-prune.sh",
+            "async": true
           }
         ]
       }
@@ -427,6 +432,11 @@
             "command": "$HOME/.claude/hooks/browser-delegate-gate.sh stop",
             "timeout": 5,
             "type": "command"
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/mr-link.sh autosave",
+            "timeout": 5
           }
         ]
       },
@@ -524,6 +534,11 @@
             "command": "$HOME/.claude/hooks/usage-limit-gate.sh prompt",
             "timeout": 600,
             "type": "command"
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/claude-mem-failover.sh",
+            "async": true
           }
         ]
       },

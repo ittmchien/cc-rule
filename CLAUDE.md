@@ -135,7 +135,7 @@ Flow → skill `hotfix-flow` (Skill Triggers). Always-on:
 
 Flow → skill `mr-prep` (Skill Triggers). Always-on:
 - NO MR/tag creation → core.md MRs & Tags. Tag ask anywhere ("đánh tag") → name per skill `mr-prep` 5b, link `ref=<branch>` (`release`/`<p>/release`), never SHA (`tag-link-gate.sh`).
-- MR link sent → `mr-link.sh save` (skill `mr-prep` 5) pins it in statusline (cc-statusline `mr`) till merged/source deleted — NO resend in replies/Summary.
+- MR link sent → `mr-link.sh save` (skill `mr-prep` 5) pins it in statusline (cc-statusline `mr`) till merged/source deleted — NO resend in replies/Summary. Any reply with prefilled MR link (incl. outside `mr-prep`) → save; missed → Stop `mr-link.sh autosave` pins it.
 
 ## Deploy Prod Ticket (diaflow Linear)
 

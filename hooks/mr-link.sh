@@ -3,6 +3,7 @@
 # (cc-statusline `mr` section reads the state file) until its source branch is merged into the target.
 #   mr-link.sh save <repo-root> <source-branch> <target> <markdown-link>   main loop, own Bash call after a send
 #   mr-link.sh check                                                     UserPromptSubmit hook (stdin = hook JSON)
+#   mr-link.sh autosave                                                  Stop hook: pins links the reply sent but never saved
 # State: one TSV file per session (repo, source, target, link, turn); old 4-column rows count as turn 0.
 # check: per entry, source tip ancestor of origin/<target> (local refs) or source in <sid>.gone → dropped;
 # every MR_LINK_CHECK_EVERY (3) prompts a detached fetch refreshes refs (SSH outlasts a hook budget).
@@ -56,6 +57,45 @@ case "${1:-}" in
     if [ -z "$KEEP" ]; then rm -f "$F" "$F.n" "$F.gone"; exit 0; fi
     printf '%s' "$KEEP" > "$F.tmp" && mv "$F.tmp" "$F"
     ;;
-  *) echo "usage: mr-link.sh save <repo-root> <source-branch> <target> <markdown-link> | check" >&2; exit 2 ;;
+  autosave)
+    # Stop backstop: a reply carried a prefilled GitLab MR link whose `save` was skipped → statusline kept the old MR.
+    # Each link → repo root (origin path = link project; prefers the checkout on the source branch) → `save`.
+    # Rows already pinned are left alone (a resend must not supersede its siblings).
+    # ponytail: GitLab `/-/merge_requests/new` links only; no matching local clone → skipped.
+    IN=$(cat)
+    . "$(dirname "$0")/hook-lib.sh" || exit 0
+    is_subagent "$IN" && exit 0
+    TRANSCRIPT=$(jq -r '.transcript_path // empty' <<<"$IN" 2>/dev/null)
+    SID=$(jq -r '.session_id // empty' <<<"$IN" 2>/dev/null)
+    CWD_ROOT=$(git -C "$(jq -r '.cwd // empty' <<<"$IN" 2>/dev/null)" rev-parse --show-toplevel 2>/dev/null)
+    [ -r "$TRANSCRIPT" ] && [ -n "$SID" ] || exit 0
+    # Final reply only: assistant text after the last user entry (tool results count as user entries).
+    TEXT=$(jq -rs '(map(.type == "user") | rindex(true) // -1) as $u
+      | [ .[$u+1:][] | select(.type == "assistant") | .message.content
+          | if type == "array" then .[] | select(.type == "text") | .text else empty end ] | join("\n")' \
+      "$TRANSCRIPT" 2>/dev/null) || exit 0
+    F="$STATE_DIR/$SID"
+    origin_path() { git -C "$1" remote get-url origin 2>/dev/null | sed -E 's#^[a-z+]+://[^/]*/##; s#^[^/@]+@[^:/]+:##; s#\.git$##'; }
+    decode() { printf '%b' "$(sed 's/%/\\x/g' <<<"$1")"; }
+    while IFS= read -r MD; do
+      [ -n "$MD" ] || continue
+      URL=${MD#*](}; URL=${URL%)}
+      PROJ=${URL%%/-/merge_requests/new*}; PROJ=${PROJ#*://*/}
+      SRC=$(decode "$(sed -nE 's/.*merge_request\[source_branch\]=([^&]*).*/\1/p' <<<"$URL")")
+      TGT=$(decode "$(sed -nE 's/.*merge_request\[target_branch\]=([^&]*).*/\1/p' <<<"$URL")")
+      [ -n "$SRC" ] && [ -n "$TGT" ] || continue
+      BEST=""
+      for C in "$CWD_ROOT" $(cut -f1 "$F" 2>/dev/null) "$HOME"/company/*/; do
+        [ -e "$C/.git" ] && [ "$(origin_path "$C")" = "$PROJ" ] || continue
+        [ "$(git -C "$C" symbolic-ref -q --short HEAD 2>/dev/null)" = "$SRC" ] && { BEST=$C; break; }
+        BEST=${BEST:-$C}
+      done
+      [ -n "$BEST" ] || continue
+      ROOT=$(git -C "$BEST" rev-parse --show-toplevel 2>/dev/null) || continue
+      awk -F'\t' -v r="$ROOT" -v s="$SRC" -v t="$TGT" '$1 == r && $2 == s && $3 == t { f = 1 } END { exit !f }' "$F" 2>/dev/null && continue
+      CLAUDE_CODE_SESSION_ID=$SID "$0" save "$ROOT" "$SRC" "$TGT" "$MD" >/dev/null 2>&1
+    done < <(grep -oE '\[[^]]*\]\([^)]*/-/merge_requests/new\?[^)]*\)' <<<"$TEXT")
+    ;;
+  *) echo "usage: mr-link.sh save <repo-root> <source-branch> <target> <markdown-link> | check | autosave (Stop hook)" >&2; exit 2 ;;
 esac
 exit 0
