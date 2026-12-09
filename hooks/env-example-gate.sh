@@ -46,4 +46,4 @@ done <<< "$ADDED"
 [ -n "$MISSING" ] || exit 0
 marker_fresh "$MARK" && { rm -f "$MARK"; exit 0; } # one-shot, TTL (hook-lib)
 
-pretool_decision deny "core.md Code Quality: new env var(s) in this commit are missing from .env.example — ${MISSING%, }. Add each to the matching file ($(paste -sd' ' - <<< "$EXAMPLES")) with a placeholder value, stage it, retry. Not a configurable var (false positive) and the user OKs skipping → touch $MARK (one commit)."
+pretool_decision deny "core.md Code Quality: new env var(s) in this commit are missing from .env.example — ${MISSING%, }. Not a secret / unreleased-feature flag → drop the env, use a constant or existing config. Else add each to the matching file ($(paste -sd' ' - <<< "$EXAMPLES")) with a placeholder value, stage it, retry. Not a configurable var (false positive) and the user OKs skipping → touch $MARK (one commit)."
