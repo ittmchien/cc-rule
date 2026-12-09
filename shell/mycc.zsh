@@ -53,9 +53,9 @@ mycc() {
     repo=$(command git rev-parse --show-toplevel 2>/dev/null)
     extra+=(--remote-control --remote-control-session-name-prefix "${${repo:-$PWD}:t}")
   fi
-  # Default to opus everywhere. User-passed --model always wins.
+  # Default to sonnet everywhere (usage saver). User-passed --model always wins.
   if [[ "${args[*]}" != *"--model"* ]]; then
-    extra+=(--model opus)
+    extra+=(--model sonnet)
   fi
   # Default to medium effort everywhere (usage saver). User-passed --effort always wins.
   if [[ "${args[*]}" != *"--effort"* ]]; then
