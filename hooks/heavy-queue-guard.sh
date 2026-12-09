@@ -223,7 +223,7 @@ if ! printf '%s' "$CMD" | grep -q 'TYPECHECK_FORCE=1' && husky_typechecks; then
   RUN=$(cd "$ROOT" && "$HOME/.claude/hooks/deps-install.sh" run)
   # commit-flow turn: its checks slot IS the wanted typecheck (stamps tree → husky skips) → ask for the force flag
   if ! is_subagent "$IN" && commit_turn_active "$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')"; then
-    deny "Typecheck in commit flow (skill commit-flow checks slot): $ROOT husky pre-commit typechecks, so this run needs the force flag. Rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && $RUN typecheck && $RUN test' at the repo root with run_in_background: true (pass stamps the tree → the commit skips husky typecheck + queue)."
+    deny "Typecheck in commit flow (skill commit-flow checks slot): $ROOT husky pre-commit typechecks, so this run needs the force flag. Rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && $RUN typecheck && <tests>' (<tests> = tests related to the changed files, skill commit-flow) at the repo root with run_in_background: true (pass stamps the tree → the commit skips husky typecheck + queue)."
     exit 0
   fi
   deny "Typecheck BLOCKED (global CLAUDE.md): $ROOT husky pre-commit typechecks on commit — do NOT run typecheck, proceed straight to commit (commit itself routes through the commit queue). Genuinely needed (type-error debugging / user explicitly asked) → rerun as: TYPECHECK_FORCE=1 ~/.claude/hooks/typecheck-queue.sh <your command> (a passing full \`$RUN typecheck\` at repo root stamps the tree → the next commit on the same tree skips husky typecheck + queue)"
