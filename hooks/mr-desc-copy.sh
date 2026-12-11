@@ -31,6 +31,8 @@ BLOCK=$(printf '%s\n' "$TEXT" | awk '
   !inb { next }
   /^[[:space:]]*$/ { blanks = blanks "\n"; next }
   /^[[:space:]]*[-*][[:space:]]/ { buf = buf blanks "\n" $0; blanks = ""; bullets = 1; next }
+  # Dash dropped by the model: a bare inline-code line is still one change → restore "- ".
+  /^[[:space:]]*`[^`].*`[[:space:]]*$/ { line = $0; sub(/^[[:space:]]+/, "", line); buf = buf blanks "\n- " line; blanks = ""; bullets = 1; next }
   /^[[:space:]]+[^[:space:]]/ && bullets { buf = buf blanks "\n" $0; blanks = ""; next }
   { flush() }
   END { flush(); if (last != "") print last }
