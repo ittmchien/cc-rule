@@ -3,7 +3,7 @@
 # by git-rules-guard.sh), block the stop until <release-ref> is merged into the
 # orig hotfix branch AND pushed (origin/<orig> contains it). Passed -> marker
 # removed. Marker line: `<orig> <release-ref> <repo-root>`.
-# ponytail: no fetch here (Stop must stay fast) — relies on refs fetched during
+# no fetch here (Stop must stay fast) — relies on refs fetched during
 # the flow; a stale origin/<release> can pass early or block until the next fetch.
 set -u
 IN=$(cat)

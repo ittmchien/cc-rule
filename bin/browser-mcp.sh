@@ -48,7 +48,7 @@ prune_clones
 
 # Pick PROFILE: repo master when free (logins persist), else clone at
 # $CLONE_ROOT/<repo>-<owning claude pid>.
-# ponytail: clone logins reach master only via cookie_sync (cookies, no deletions/localStorage).
+# clone logins reach master only via cookie_sync (cookies, no deletions/localStorage).
 # Busy check runs at MCP startup, not first use → two chats on one repo starting
 # while master is free both pick it (second Chrome fails at first use).
 NAME=$(repo_name)

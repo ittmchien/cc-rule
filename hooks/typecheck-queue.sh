@@ -43,7 +43,7 @@ run_cmd() {
   [ -n "$IS_COMMIT" ] && [ $rc -eq 0 ] && clear_commit_markers "${CLAUDE_CODE_SESSION_ID:-}"
   return $rc
 }
-# ponytail: stamp is checked in the wrapper's cwd repo → a `cd`/`git -C` commit
+# stamp is checked in the wrapper's cwd repo → a `cd`/`git -C` commit
 # always queues (another repo's stamp could be fresh).
 if [ -n "$IS_COMMIT" ] && ! printf '%s' "$*" | grep -qE '(^|[;&|][[:space:]]*)cd[[:space:]]|git[[:space:]]+-C' \
    && "$STAMP" fresh >/dev/null 2>&1; then
@@ -59,7 +59,7 @@ fi
 steal() { local g="$LOCK.stale.$$"; mv "$LOCK" "$g" 2>/dev/null && rm -rf "$g"; }
 # Priority (2026-10-15): a run from a deploy/* or release checkout, or TYPECHECK_URGENT, jumps the
 # queue (never kills the running holder) — its waiter posts $LOCK.prio-<pid>; other waiters
-# hold off while a live one exists. ponytail: wrapper cwd only, a `cd` inside the command is not seen.
+# hold off while a live one exists. wrapper cwd only, a `cd` inside the command is not seen.
 PRIO=""
 # Signal → exit, so the EXIT trap cleans up (a cleanup-only INT/TERM trap kept the wrapper
 # running after removing its lock → command ran unlocked).

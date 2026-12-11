@@ -26,7 +26,7 @@ decide() { pretool_decision "$1" "$2"; exit 0; }
 #  2. inline:   git commit -m "<subject>" [-m "<body>"]
 #     -> each -m value up to its matching closing quote (may span lines);
 #        values joined by a blank line, as git joins -m paragraphs
-# ponytail: escaped quotes inside a value (\") cut it short; add a real
+# escaped quotes inside a value (\") cut it short; add a real
 # parser if that shows up in practice.
 if printf '%s' "$CMD" | grep -qE '<<-?['\''"]?[A-Za-z_]'; then
   MARKER=$(printf '%s' "$CMD" | grep -oE "<<-?['\''\"]?[A-Za-z_][A-Za-z0-9_]*" | head -1 | sed -E "s/^<<-?['\''\"]?//")

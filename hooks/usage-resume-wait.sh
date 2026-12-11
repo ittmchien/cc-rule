@@ -4,7 +4,7 @@
 # wakes the main loop. Pid → <RESUME_DIR>/<sid>.pid (gate's Stop kills it by that pid). Each tick:
 # checkpoint gone → RESUME-CANCELLED; target = latest resets_at of windows still >=USAGE_NEAR_PCT (kept once
 # the window drops out); now >= target + RESUME_BUFFER_SEC → RESUME.
-# ponytail: RESUME_TICK_SEC sleeps + wall-clock compare — macOS system sleep stalls one long sleep.
+# RESUME_TICK_SEC sleeps + wall-clock compare — macOS system sleep stalls one long sleep.
 set -u
 # Cancel exits with its own code: the task notification shows it, so a woken chat knows to do nothing
 # without reading the output (the >=USAGE_NEAR_PCT gate denies that read once the checkpoint is gone).

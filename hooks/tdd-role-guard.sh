@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse (Edit|Write|NotebookEdit|Bash): skill `tdd-split` — tdd-tester
 # edits tests only, tdd-coder never edits tests (weakening a test fakes GREEN).
-# ponytail: Bash check is a verb+path heuristic; main-loop hash check backstops.
+# Bash check is a verb+path heuristic; main-loop hash check backstops.
 set -u
 IN=$(cat)
 ROLE=$(printf '%s' "$IN" | jq -r '.agent_type // empty')

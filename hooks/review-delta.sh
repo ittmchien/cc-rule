@@ -1,7 +1,7 @@
 #!/bin/bash
 # Re-review delta (commit-flow Review rounds): code changed since the last review round started, as
 # `path:start-end` lines for the re-review focus. Run inside the repo. Exit 1 = no round yet → full review.
-# ponytail: round file = newest one for this repo (sid unknown to the caller); per-sid arg if chats collide.
+# round file = newest one for this repo (sid unknown to the caller); per-sid arg if chats collide.
 set -u
 . "$(dirname "$0")/hook-lib.sh"
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "review-delta: not a git repo" >&2; exit 1; }

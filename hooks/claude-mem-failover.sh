@@ -4,7 +4,7 @@
 # so this flips CLAUDE_MEM_PROVIDER itself, keyed on its cooldown file:
 #   preferred provider armed a cooldown today → switch to CLAUDE_MEM_QUOTA_FALLBACK_PROVIDER
 #   on fallback and preferred has no cooldown from today → switch back (daily retry; a failed probe re-arms → flips again)
-# ponytail: date-granular; a failed daily probe leaves capture paused until the worker's probe window ends.
+# date-granular; a failed daily probe leaves capture paused until the worker's probe window ends.
 set -u
 MEM_DIR=${CLAUDE_MEM_DIR:-$HOME/.claude-mem}
 SETTINGS="$MEM_DIR/settings.json"

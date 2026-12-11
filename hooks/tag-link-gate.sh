@@ -4,7 +4,7 @@
 # commit SHA — the user tags from the branch they just merged into.
 #   tag-link-gate.sh   Stop (main loop): reply holds such a link whose ref/target is a hex SHA
 #                      → block once with the fix
-# ponytail: SHA = 7-40 hex chars; a branch literally named like hex would be flagged — accepted.
+# SHA = 7-40 hex chars; a branch literally named like hex would be flagged — accepted.
 set -u
 IN=$(cat)
 . "$(dirname "$0")/hook-lib.sh" || exit 0

@@ -3,7 +3,7 @@
 # logged-in Chrome profile: local + trusted hosts flow, rest asks.
 # Approved hosts pass the rest of the session (state/browser-allow/<sid>; subagents share sid).
 #   no arg: PreToolUse gate · `record`: PostToolUse, remember ran host · `allow <host>…`: chat OK
-# ponytail: checks URL args only; in-page clicks / back can still leave.
+# checks URL args only; in-page clicks / back can still leave.
 set -u
 ALLOW_DIR=${BROWSER_ALLOW_DIR:-$HOME/.claude/hooks/state/browser-allow}
 if [ "${1:-}" = allow ]; then
@@ -38,7 +38,7 @@ fi
 # `localhost` are shared with Next admin (cookies ignore ports) → portal boot logs
 # the user out of admin. A localhost|*.localhost|[::1] URL whose PORT is served by an
 # apps/admin-portal process → deny, browse 127.0.0.1 (separate cookie jar).
-# ponytail: first listener pid only; port-less (80/443) URLs skipped; cwd match is
+# first listener pid only; port-less (80/443) URLs skipped; cwd match is
 # path-based (`*/apps/admin-portal/*`), a portal started from elsewhere slips past
 PORTAL_URL_RE='^(https?)://(localhost|[^/:?#]+\.localhost|\[::1\]):([0-9]+)([/?#].*)?$'
 if [[ "$URL" =~ $PORTAL_URL_RE ]]; then

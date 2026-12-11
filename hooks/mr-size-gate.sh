@@ -35,7 +35,7 @@ g() { git -C "$TARGET_DIR" "$@" 2>/dev/null; }
 
 # Pushed branch: 2nd positional arg (after the remote), else current branch.
 # `src:dst` -> name from dst, content from src.
-# ponytail: first refspec only, flags taking a separate value (-o x) not
+# first refspec only, flags taking a separate value (-o x) not
 # skipped — multi-refspec pushes of dev MRs haven't shown up in the flow.
 REFSPEC=$(printf '%s' "$ARGS" | tr ' \t' '\n\n' | grep -vE '^(-|$)' | sed -n 2p)
 if [ -n "$REFSPEC" ]; then

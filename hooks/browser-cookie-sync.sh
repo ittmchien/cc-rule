@@ -13,7 +13,7 @@ clone_master() { local b; b=$(basename "$1"); echo "$PROFILE_ROOT/${b%-*}"; }
 # Merge clone $1's cookies into master $2: each clone row newer than the master row with the
 # same unique key (or without one) wins. Returns 1 (pending) while a Chrome holds either dir;
 # missing Cookies DB → no-op; sqlite error → logged, 0 (a retry would fail the same way).
-# ponytail: upsert only — clone logouts/deletions and localStorage/IndexedDB logins don't
+# upsert only — clone logouts/deletions and localStorage/IndexedDB logins don't
 # propagate; add a deletion pass / LevelDB copy if those logins matter.
 cookie_sync() {
   local clone_db="$1/Default/Cookies" master_db="$2/Default/Cookies" q="'"
@@ -45,7 +45,7 @@ prune_clones() {
 
 # Idle masters whose HTTP + code cache exceed CACHE_TRIM_MB (default 500) → delete both;
 # logins (cookies/storage) untouched, Chrome rebuilds caches on demand.
-# ponytail: a Chrome launching mid-delete sees a half cache → Chrome resets it itself.
+# a Chrome launching mid-delete sees a half cache → Chrome resets it itself.
 trim_master_caches() {
   local m kb
   for m in "$PROFILE_ROOT"/*; do

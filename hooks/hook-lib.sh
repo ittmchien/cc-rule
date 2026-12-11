@@ -11,7 +11,7 @@ AGENT_NAME=${AGENT_NAME:-Claude}
 case "${OSTYPE:-}" in msys* | cygwin*) CC_WIN=1 ;; *) CC_WIN=0 ;; esac
 
 # Windows path (C:\a\b, C:/a/b) → Git Bash form /c/a/b so prefix checks against $HOME (/c/Users/…) match; else as is.
-# ponytail: only the drive letter is lowercased — other case differences vs $HOME still miss; case-fold if seen.
+# only the drive letter is lowercased — other case differences vs $HOME still miss; case-fold if seen.
 norm_path() {
   local p=$1
   [ "$CC_WIN" = 1 ] || { printf '%s' "$p"; return; }
@@ -189,7 +189,7 @@ dialog_notify() {
 
 # Every dialog: user at the Mac = HID idle < DIALOG_IDLE_MAX s (120) and screen unlocked; away (remote) → chat.
 # Test seams: DIALOG_FORCE=1, DIALOG_IDLE_OVERRIDE=<secs>. Idle unreadable → present.
-# ponytail: locked-state output of CGSSessionScreenIsLocked unverified; idle alone covers an untouched locked screen.
+# locked-state output of CGSSessionScreenIsLocked unverified; idle alone covers an untouched locked screen.
 user_at_mac() {
   [ "${DIALOG_FORCE:-0}" = 1 ] && return 0
   command -v osascript >/dev/null 2>&1 || return 1 # no macOS dialogs (Windows/Linux) → chat
@@ -279,7 +279,7 @@ payload_in_company_scope() {
 
 # Pending diff of Agent payload $1 risky enough for opus (critical-area path / .sql file, or >300 changed code
 # lines) → prints reason ("critical path X" / "N changed code lines"), returns 0; else 1, silent. For review_needs_opus.
-# ponytail: critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
+# critical-path match = whole path-segment names (`auth/`, `auth.ts`, `auth-x`), so
 # `author.ts` no longer hits `auth`; `authorize`/`oauth` miss — add names when a real critical area slips.
 pending_diff_opus_reason() {
   local lines critical
@@ -296,7 +296,7 @@ pending_diff_opus_reason() {
 # Code Review rule: Agent payload $1 is a review/verify agent doing risky work → prints the reason
 # (verify agent, critical-area path, >300 changed code lines), returns 0; else returns 1, prints
 # nothing. Used by agent-model-ask.sh to force opus. Only repos under ~/company (gate-lib IN_SCOPE).
-# ponytail: review/verify detection = /review|verif/i on subagent_type or description.
+# review/verify detection = /review|verif/i on subagent_type or description.
 review_needs_opus() {
   local text desc
   text=$(jq -r '"\(.tool_input.subagent_type // "") \(.tool_input.description // "")"' <<< "$1" 2>/dev/null) || return 1
@@ -614,7 +614,7 @@ mtime() {
 }
 
 # Type Safety banned patterns (type-safety-gate.sh + bash-edit-guard.sh).
-# ponytail: `\bany\b` skips "company"/"anything"; "any" after `:` in strings/
+# `\bany\b` skips "company"/"anything"; "any" after `:` in strings/
 # comments can still false-positive — accepted.
 TYPE_BAN_RE='(:|<|,|\||&|\(|\bas)[[:space:]]*any\b|\bany\[\]|@ts-ignore|@ts-expect-error|as[[:space:]]+unknown[[:space:]]+as'
 

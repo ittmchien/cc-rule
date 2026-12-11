@@ -3,7 +3,7 @@
 #   /tmp/claude-<marker>[-<sid>] files older than MARKER_TTL_MIN (default 1 day) — one-shot ones expire in 15 min anyway.
 #   Per-session/per-repo state under state/ older than STATE_TTL_DAYS (default 7) — dead sessions' leftovers.
 # Kept: ot-log (OT data), next-edit-mode (config), repo-lock (lock owner manages it), dirs, claude-501* (harness).
-# ponytail: mtime-based; a session resumed after the TTL re-asks its session-wide markers.
+# mtime-based; a session resumed after the TTL re-asks its session-wide markers.
 set -u
 MARKER_DIR=${STATE_PRUNE_TMP:-/tmp}/ # trailing slash: find follows macOS /tmp → /private/tmp symlink
 STATE_DIR=${STATE_PRUNE_STATE:-$HOME/.claude/hooks/state}

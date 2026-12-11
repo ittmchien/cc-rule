@@ -4,7 +4,7 @@
 # (marker-guard.sh denies Bash writes, edit-routing-gate.sh Write/Edit), so the main loop can't skip the agent.
 # Description: SubagentStop carries agent_id/agent_type/agent_transcript_path but not the Agent description
 # (CC hook types) → read it from the transcript's sibling <agent>.meta.json.
-# ponytail: meta.json is an observed CC layout, not documented hook API; it moves → no proof → gate keeps
+# meta.json is an observed CC layout, not documented hook API; it moves → no proof → gate keeps
 # denying (fail closed) and its deny message says to tell the user.
 set -u
 IN=$(cat)

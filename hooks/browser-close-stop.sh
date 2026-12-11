@@ -4,7 +4,7 @@
 # — SIGTERM by pid, never pkill; chrome-devtools-mcp relaunches it on the
 # next call. Chrome main = descendant of this session's claude, --remote-debugging-pipe, no
 # --type=. Deferred while a subagent/workflow runs. Never blocks. BROWSER_CLOSE_DRY_RUN=1 → print.
-# ponytail: claude pid = nearest `claude` ancestor of $PPID (12 hops); none → no-op.
+# claude pid = nearest `claude` ancestor of $PPID (12 hops); none → no-op.
 set -u
 . "$(dirname "$0")/hook-lib.sh" || exit 0
 . "$(dirname "$0")/browser-cookie-sync.sh" || exit 0
@@ -38,7 +38,7 @@ find_claude_pid() {
 
 # Clone profile dir of Chrome pid $1 (its --user-data-dir under CLONE_ROOT); empty otherwise.
 # Read BEFORE the SIGTERM — the process may be gone right after.
-# ponytail: user-data-dir parsed up to the first space (profile paths have none).
+# user-data-dir parsed up to the first space (profile paths have none).
 clone_dir_of() {
   local dir
   dir=$(ps -o command= -p "$1" 2>/dev/null | sed -n 's/.*--user-data-dir=\([^ ]*\).*/\1/p')

@@ -53,7 +53,7 @@ MERGING=0; is_merging "$REPO_ROOT" && MERGING=1
 
 # Code Quality: no console.log/debugger on ADDED staged lines of code files.
 # Runs before the markers early-exit so reviewed commits are still scanned.
-# ponytail: staged diff only (`commit -a`/pathspec commits unscanned), merge
+# staged diff only (`commit -a`/pathspec commits unscanned), merge
 # commits skipped (incoming hunks aren't mine); widen if leftovers slip through.
 if [ "$MERGING" -eq 0 ]; then
   DEBUG_HITS=$(git -C "$REPO_ROOT" diff --cached -U0 --no-color 2>/dev/null | RE="$CODE_FILE_RE" awk '
@@ -71,7 +71,7 @@ $DEBUG_HITS"
     fi
   fi
   # Code Comments gate on ADDED lines: ticket ID / non-English / chronology / >2-line block (lint directives skipped).
-  # ponytail: line heuristic, `//` inside a string can false-positive → marker; missing comments → cleanup (simplify) sweep.
+  # line heuristic, `//` inside a string can false-positive → marker; missing comments → cleanup (simplify) sweep.
   COMMENT_HITS=$(git -C "$REPO_ROOT" diff --cached -U0 --no-color 2>/dev/null | RE="$CODE_FILE_RE" perl -CS -Mutf8 -ne '
     sub flush { print "$rf:$rs [block of $rc comment lines, max 2]\n" if $rc > 2; $rc = 0 }
     END { flush() }
@@ -114,7 +114,7 @@ SKIP_MERGE=0
 # when the review started; code changed since → post-review fixes that the
 # main loop must judge (re-review or self-approve). No snapshot (trivial-diff
 # skip, no review ran) → gates behave as before.
-# ponytail: snapshot cleared per commit (review-mark-clear.sh), so in a
+# snapshot cleared per commit (review-mark-clear.sh), so in a
 # multi-group commit only the first group is compared; keep per-file hashes +
 # subset check if later groups need it.
 SNAP="/tmp/claude-review-snap-$SID"
@@ -142,7 +142,7 @@ if [ ! -f "$REVIEWED" ]; then
 fi
 
 # docs-sync: only fires when no doc change rides along with the code change
-# ponytail: doc detection = path heuristic (docs|specs dirs, .md files); widen if a project keeps docs elsewhere
+# doc detection = path heuristic (docs|specs dirs, .md files); widen if a project keeps docs elsewhere
 DOC_CHANGES=$(printf '%s' "$STATUS" | grep -ciE '(^|/)(docs?|specs?)/|\.(md|mdx)$' || true)
 if [ ! -f "$DOCSYNC" ] && [ "${DOC_CHANGES:-0}" -eq 0 ]; then
   gate "Docs Sync (decide after the review fixes, before commit): pending diff has $CODE_CHANGES code file(s) and NO doc changes. Per core.md Docs Sync: if this change alters project logic, business rules, architecture, API contracts, or conventions -> update the relevant EXISTING doc (docs/, specs, standards) NOW, in this same commit; if it is a refactor/visual tweak/bug fix with unchanged documented behavior -> no doc update, state that in one line. Then $DOCSYNC goes in the touch." "$DOCSYNC"

@@ -51,7 +51,7 @@ case "${1:-}" in
     [ -n "${2:-}" ] && [ "$(cat "$RUN" 2>/dev/null)" = "$2" ] || exit 0
     old=$(cat "$STAMP") && fp=$(fingerprint) || exit 0
     [ "${old#*:}" = "${fp#*:}" ] || exit 0
-    # ponytail: lint-staged (eslint --fix / prettier) on committed files is
+    # lint-staged (eslint --fix / prettier) on committed files is
     # trusted type-neutral — husky itself typechecks before lint-staged runs.
     committed=$(git diff-tree --no-commit-id --name-only -r HEAD)
     extra=$(git diff --name-only "${old%%:*}" "${fp%%:*}" | grep -vxF -e "$committed")

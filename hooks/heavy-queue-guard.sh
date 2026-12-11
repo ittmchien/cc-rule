@@ -104,7 +104,7 @@ if husky_typechecks && [ -n "$GD" ]; then
   fi
   printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}(cherry-pick|revert)[[:space:]]+[^-;&|[:space:]]" && touch "$TC_DUE"
   if [ -f "$TC_DUE" ] && printf '%s' "$CMD_NORM" | grep -qE "(^|[;&|(][[:space:]]*)${GIT_SUB}push([[:space:]]|$)"; then
-    # ponytail: stamp covers the worktree (HEAD + uncommitted) — clean tree before push = exact
+    # stamp covers the worktree (HEAD + uncommitted) — clean tree before push = exact
     if typecheck_fresh "$ROOT"; then # DRY: stamp check shared with the commit gate + next-server-gate
       rm -f "$TC_DUE"
     else
@@ -157,7 +157,7 @@ if printf '%s' "$CMD_NORM" | grep -qE "$GIT_COMMIT_RE" \
   fi
   # Stamped tree: husky's yarn shim skips typecheck, only lint-staged runs → plain foreground commit, no queue.
   # Falls through to the remaining gates (a chained `deps-install.sh &&` still queues as a heavy build).
-  # ponytail: no restamp after a foreground commit — lint-staged fixes re-queue the next group's commit.
+  # no restamp after a foreground commit — lint-staged fixes re-queue the next group's commit.
   if ! typecheck_fresh "$ROOT"; then
     deny "Commit queue (global CLAUDE.md): husky pre-commit runs typecheck — serialize machine-wide (parallel chats). Rerun as: ~/.claude/hooks/typecheck-queue.sh <your full command> with run_in_background: true. Compound command (&& or ;) → pass it as ONE quoted arg, e.g. ~/.claude/hooks/typecheck-queue.sh '~/.claude/hooks/deps-install.sh && git commit ...' (git add stays its own call BEFORE the wrapper — add+commit chains are denied). Wrapper waits for running typechecks/commits, then runs yours; report queued, read task output for result."
     exit 0

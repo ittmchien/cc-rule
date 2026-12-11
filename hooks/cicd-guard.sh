@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse (Edit|Write|MultiEdit|NotebookEdit|Bash): core.md "CI/CD & DevOps Files" — denies writes to
 # pipeline/container/server/infra files until the user OKs the change (one-shot cicd-ok marker).
-# ponytail: textual Bash extractor — rm/mv/cp and git checkout/restore pass; parse them if that matters.
+# textual Bash extractor — rm/mv/cp and git checkout/restore pass; parse them if that matters.
 set -u
 . "$(dirname "$0")/hook-lib.sh"
 . "$(dirname "$0")/bash-write-targets-lib.sh"

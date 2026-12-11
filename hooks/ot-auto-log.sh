@@ -14,7 +14,7 @@
 #   turns take the session type at flush.
 # `track` logs a turn as none when all its explicit targets are outside ~/company.
 # Flush writes one CSV row per ot_type (span of that type's turns).
-# ponytail: one global marker, no per-repo split.
+# one global marker, no per-repo split.
 set -u
 export LC_ALL=C
 . "$(dirname "$0")/hook-lib.sh"
@@ -26,7 +26,7 @@ MARKER="$STATE/open-session"
 INTERVALS="$STATE/intervals.csv"
 TYPE_FILE="$STATE/ot-type"
 ASKER="$STATE/ot-type-asker"
-# ponytail: claim expires after 30 min so a closed asker chat can't silence the ask forever
+# claim expires after 30 min so a closed asker chat can't silence the ask forever
 ASKER_TTL=1800
 
 IFS='|' read -r NOW DOW HM < <(date '+%Y-%m-%d %H:%M:%S|%u|%H%M')
@@ -75,7 +75,7 @@ TURN_START_FILE=""; [ -n "$SID" ] && TURN_START_FILE="$STATE/turn-start-$SID"  #
 # Track (PostToolUse): a company target → `company` (wins); only non-company targets → append their
 # repo roots; no path at all (Bash/Grep/Glob) → company. Outside $HOME and Claude's own state are
 # neutral; in Bash ~/.claude/* is a tool invocation (queue wrapper, this hook).
-# ponytail: relative paths are joined to the session cwd unnormalized (`../..` escapes unseen).
+# relative paths are joined to the session cwd unnormalized (`../..` escapes unseen).
 if [ "$MODE" = track ]; then
   [ -n "$START" ] && [ -n "$SID" ] || exit 0
   TARGETS=$(jq -r '.tool_input | (.file_path, .path, .notebook_path) | strings' <<< "$IN" 2>/dev/null)

@@ -5,7 +5,7 @@
 # First arg is a comma-separated list of pre-ticked indexes ("" = nothing ticked).
 # Arg 2: number of option rows at the end of the list (drawn separately, not counted in a/n/selected).
 # Returns 1 if the user cancels (q / ESC).
-# ponytail: hand-drawn because this machine has no fzf; with fzf, `fzf -m` is enough.
+# hand-drawn because this machine has no fzf; with fzf, `fzf -m` is enough.
 _clearjs_pick() {
   local preset="$1" n_opts="$2"; shift 2
   local -a items=("$@")

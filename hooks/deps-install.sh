@@ -27,7 +27,7 @@ detect_pm() {
   fi
 }
 # File the pm rewrites on every real install (typecheck stamp + merge-deps guard read it).
-# ponytail: bun writes none → callers treat deps as unknown (stamp/chained install still work)
+# bun writes none → callers treat deps as unknown (stamp/chained install still work)
 state_file() {
   case "$1" in
     yarn) [ -f "$TOP/node_modules/.yarn-integrity" ] && echo "$TOP/node_modules/.yarn-integrity" ||

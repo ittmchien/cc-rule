@@ -2,7 +2,7 @@
 # the absolute paths the command writes to; caller filters. Quoted text blanked first (whole command, so
 # multi-line `-m "..."` messages with `<x>` aren't read as redirects); heredoc bodies only
 # feed python/node literal-path writes.
-# ponytail: no cd tracking, quoted redirect targets missed — false negatives over false positives.
+# no cd tracking, quoted redirect targets missed — false negatives over false positives.
 
 # Drop heredoc bodies (shared by bash_write_targets + bash_inplace_edit_blocked).
 bash_strip_heredocs() {
@@ -29,7 +29,7 @@ bash_write_targets() {
 # bash_inplace_edit_blocked <command> <cwd> → 0 when sed/perl -i targets a project path or an unresolvable
 # one (loop var, xargs, `bash -c '…'`); literal tmp targets pass. Needs is_project_path (hook-lib.sh).
 # Detect on quote-blanked text (commit messages/patterns naming `sed -i` stay free); raw text only for
-# nested shell payloads. ponytail: last word of each sed/perl segment = target.
+# nested shell payloads. last word of each sed/perl segment = target.
 INPLACE_EDIT_RE='(^|[^[:alnum:]_.-])(sed|perl)[[:space:]]([^;&|]*[[:space:]])?(-[[:alnum:]]*i|--in-place)'
 bash_inplace_edit_blocked() {
   local cmd=$1 cwd=$2 code blanked t

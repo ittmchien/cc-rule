@@ -21,7 +21,7 @@ fi
 
 # perl (Unicode): strip code (copy-paste text, commit footers), URLs, paths; lang = >=200 prose chars
 # with <3 Vietnamese letters; links = DP-/CU- ID not opening a `[ID](` link.
-# ponytail: heuristics; 3+ stray Vietnamese letters pass, `[fix DP-1](…)` counts as bare — loosen if it bites.
+# heuristics; 3+ stray Vietnamese letters pass, `[fix DP-1](…)` counts as bare — loosen if it bites.
 VERDICT=$(printf '%s' "$MSG" | perl -CS -Mutf8 -0777 -ne '
   s/```.*?```//gs; s/~~~.*?~~~//gs; s/```.*\z//s;
   s/`[^`]*`//g;

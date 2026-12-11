@@ -1,6 +1,6 @@
 #!/bin/bash
 # UserPromptSubmit: prompt has image / Figma link / prototype → inject core.md "Design Reference" reminder.
-# ponytail: keyword heuristic; bug screenshots match too — reminder asks the model to self-assess.
+# keyword heuristic; bug screenshots match too — reminder asks the model to self-assess.
 set -u
 export LC_ALL=en_US.UTF-8
 TEXT=$(jq -r '.prompt // empty' 2>/dev/null)

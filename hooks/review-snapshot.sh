@@ -3,7 +3,7 @@
 # snapshot pending code diff to /tmp/claude-review-snap-$SID (pre-review state) for commit-gates.sh's
 # post-review-change check. Cleanup gate: main-loop Skill simplify records done;
 # review start with pending code and no done marker → deny asking for simplify (one-shot skip marker waives it).
-# ponytail: Agent = `[review]` prefix, or /review/i on type/description minus /plan|spec|doc/i, during a
+# Agent = `[review]` prefix, or /review/i on type/description minus /plan|spec|doc/i, during a
 # commit-flow turn — a non-commit "…review…" agent spawned in that turn still moves it.
 set -u
 IN=$(cat)
@@ -17,7 +17,7 @@ case "$TOOL" in
   Bash)
     # Local commit review =`local-exec.sh review` at command position (env prefix, quote/path prefix like
     # `~/…`, `"$HOME"/…`, after `cd <repo> &&`); quoted mention never matches, `ask` never counts.
-    # ponytail: separator inside quotes (`echo "a; local-exec.sh review"`) still matches, like is_git_commit.
+    # separator inside quotes (`echo "a; local-exec.sh review"`) still matches, like is_git_commit.
     BCMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')
     LOCAL_REVIEW_RE="(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*local-exec\\.sh[\"']?[[:space:]]+[\"']?review([\"'[:space:]]|\$)"
     [[ "$BCMD" =~ $LOCAL_REVIEW_RE ]] || exit 0

@@ -2,7 +2,7 @@
 # PostToolUse (Bash), main loop, Deploy Prod always-on rule: successful `git push` of
 # `deploy/*` in a ~/company repo → remind to move every ticket merged into it to
 # `In Progress Prod` (covers re-merges outside a deploy-prod run). Never blocks, fails open.
-# ponytail: tickets = my merge commits in origin/release..origin/<branch> in last 24h; older merges missed —
+# tickets = my merge commits in origin/release..origin/<branch> in last 24h; older merges missed —
 # upgrade: diff against a PreToolUse pre-push tip snapshot.
 set -u
 IN=$(cat)

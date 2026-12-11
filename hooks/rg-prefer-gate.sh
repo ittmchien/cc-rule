@@ -25,7 +25,7 @@ flatten_cmd() {
 NORM=$(flatten_cmd "$CMD")
 
 # grep at command position (optionally sudo/command/abs path), then a recursive flag
-# before the next separator. ponytail: regex, not a shell parser — an unquoted `-r`
+# before the next separator. regex, not a shell parser — an unquoted `-r`
 # pattern (`grep -c -- -r f`) or quoted text inside a wrapper payload false-positives;
 # the skip marker covers it.
 GREP_AT='(^|[;&|(][[:space:]]*|-c[[:space:]]+)(sudo[[:space:]]+|command[[:space:]]+)?([^[:space:];&|]*/)?[ef]?grep'
@@ -34,7 +34,7 @@ FANOUT_RE='(xargs([[:space:]]+-[^[:space:];&|]*)*|-exec)[[:space:]]+([^[:space:]
 
 # rg option check (2026-10-15: pathless agent rg hung 13h/16h on never-closed stdin). Flags validated
 # against THIS rg's `rg --help` (no hand list); pathless search denied unless stdin is real.
-# ponytail: `xargs rg` / `-exec rg` not parsed; bash 3.2 → space-joined lists, no assoc arrays.
+# `xargs rg` / `-exec rg` not parsed; bash 3.2 → space-joined lists, no assoc arrays.
 rg_option_issues() {
   local help short="" shortv="" long="" longv="" kind name val seg t c i n need stdin_ok skip dd has_r issues=""
   help=$(rg --help 2>/dev/null) || return 0

@@ -4,7 +4,7 @@
 # cat/tee heredoc data bodies: (b) it names an absolute real marker location (MARKER_RE) and is not
 # read-only, or (c) a write destination is a cwd-relative bare marker name. Bare mentions and fake
 # markers under other dirs (test fixtures) pass.
-# ponytail: token heuristics, not a shell parser. Missed: `D=/tmp; touch $D/claude-reviewed-x`, relative
+# token heuristics, not a shell parser. Missed: `D=/tmp; touch $D/claude-reviewed-x`, relative
 # writes inside interpreter code, sudo/wrapper writes, a cat/tee-written file run later. Upgrade: real
 # shell parse (shfmt AST) resolving vars + cwd.
 set -u
@@ -66,7 +66,7 @@ has_bare_marker_write() {
 
 # Read-only = no redirect/heredoc/`<(`/`$(`/backtick AND every ;&| newline segment starts
 # with an allow-listed read-only command (write commands are denied as segment heads).
-# ponytail: token-based, not a shell parser; `;&|` inside quotes split too → may deny, fine (fail closed).
+# token-based, not a shell parser; `;&|` inside quotes split too → may deny, fine (fail closed).
 READONLY_CMDS=' test [ [[ ls cat stat head tail wc grep echo printf '
 is_read_only_cmd() {
   local cmd="$1" segs seg first
@@ -106,7 +106,7 @@ fi
 
 # SBG: main loop can't see this deny (subagent's own tool result), so log it
 # for subagent-blocked-gate.sh (Stop hook) to surface. One line per block.
-# ponytail: whitespace-split match, not a real shell tokenizer — quoted paths
+# whitespace-split match, not a real shell tokenizer — quoted paths
 # with spaces won't isolate cleanly, good enough for the marker-path case.
 SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
 MATCH=$(printf '%s' "$CHK" | tr ' ' '\n' | grep -E "$MARKER_CMD_RE" | tr '\n' ',' | sed 's/,$//')

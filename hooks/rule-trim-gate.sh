@@ -21,7 +21,7 @@ CWD=$(printf '%s' "$IN" | jq -r '.cwd // empty')
 is_merging "$REPO_ROOT" && exit 0 # merge commit: incoming hunks aren't mine to trim
 
 # `commit -a`/`--all` also commits unstaged tracked edits → judge vs HEAD, else the index.
-# ponytail: pathspec commits (`git commit -- CLAUDE.md`) judged on the index only.
+# pathspec commits (`git commit -- CLAUDE.md`) judged on the index only.
 RANGE=--cached
 normalize_cmd "$CMD" | grep -qE "${GIT_SUB}commit[^;&|]*[[:space:]](-[a-zA-Z]*a[a-zA-Z]*|--all)([[:space:]]|$)" && RANGE=HEAD
 # Deletions excluded (--diff-filter=d): nothing left to trim → old ok-marker path.

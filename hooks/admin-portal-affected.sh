@@ -13,7 +13,7 @@
 # effects. Locale JSON whose change only ADDS keys doesn't count (nothing shipped reads a new key).
 # Files outside a package's src/ (configs, package.json, tsconfig, index.html) and non-script
 # assets (css, svg…) in admin-portal's dep packages always count; tests/stories/docs never do.
-# ponytail: static reachability — UI gated off by props at runtime (e.g. builder toolbar hidden by
+# static reachability — UI gated off by props at runtime (e.g. builder toolbar hidden by
 # customTopRight) still counts, so the caller reads the chain; template-literal import() and
 # import.meta.glob aren't followed (none in admin-portal's runtime graph today).
 set -euo pipefail

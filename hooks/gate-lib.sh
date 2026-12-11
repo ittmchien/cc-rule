@@ -9,7 +9,7 @@ CODE_FILE_RE='\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|css|scss|vue|svelte|java|kt|swif
 # the git command actually runs — `cd other-repo && git commit` (or
 # `git -C other-repo commit`) targets a different repo entirely. Best-effort
 # resolve the real target dir from the command string first.
-# ponytail: regex extraction, not a real shell parser — handles the common
+# regex extraction, not a real shell parser — handles the common
 # single `cd`/`-C` case; multiple chained `cd`s resolve the last one relative
 # to CWD. Upgrade path: `bash -n`-assisted parsing if that shows up in practice.
 resolve_dir() {
@@ -59,7 +59,7 @@ done
 # vs HEAD, staged, untracked) — shared by review-snapshot.sh (review start) and
 # commit-gates.sh (commit) so both compute it identically. Code files only:
 # the docs-sync step edits docs AFTER review by design.
-# ponytail: newline-split paths (a filename containing \n hashes wrong) and
+# newline-split paths (a filename containing \n hashes wrong) and
 # working-tree content only (staged-then-reverted content not distinguished);
 # upgrade to `git ls-files -s` blob ids if that ever matters.
 pending_code_hash() {
@@ -90,7 +90,7 @@ pending_code_files() {
 # (tracked vs HEAD via numstat, untracked counted whole; binary "-" counts 0).
 # Merge: only paths in BOTH parents' numstat (= pending_code_files), each at its smaller count
 # ≈ own resolution lines, not the incoming hunks.
-# ponytail: per-file min, not a true 3-way own-lines count; upgrade if the size gate misfires.
+# per-file min, not a true 3-way own-lines count; upgrade if the size gate misfires.
 pending_code_lines() {
   ( cd "$1" 2>/dev/null || { echo 0; exit 0; }
     bases=HEAD; is_merging . && bases="HEAD MERGE_HEAD"

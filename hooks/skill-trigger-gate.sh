@@ -11,7 +11,7 @@ export LC_ALL=en_US.UTF-8 # UTF-8 so -i folds Vietnamese capitals (CHUẨN BỊ)
 
 # One line per trigger: `skill :: regex [:: regex ...]`. Matched case-insensitively (grep -iE) on the prompt;
 # every regex must match, a leading `!` = must NOT match.
-# ponytail: substring regexes — prose like "an MR dev" or "code review rule" is a false positive (skip marker);
+# substring regexes — prose like "an MR dev" or "code review rule" is a false positive (skip marker);
 # NFD-typed Vietnamese (decomposed diacritics) misses the literals; add words per real miss.
 # commit-flow: request phrases only — bare word in prose ("push notification", "đẩy nút lên header") isn't one;
 # typos/paraphrases ("comiit push") → model self-loads from the skill description.

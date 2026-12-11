@@ -92,7 +92,7 @@ MR_DENY="core.md MRs & Tags: never create MRs/PRs/tags/releases (CLI, API, git t
 if printf '%s' "$CMD" | grep -qE '(glab[[:space:]]+mr[[:space:]]+(create|new)|gh[[:space:]]+pr[[:space:]]+create|(glab|gh)[[:space:]]+release[[:space:]]+create)([[:space:]]|$)'; then
   decide deny "$MR_DENY"
 fi
-# ponytail: matched on the raw command (URLs/paths are often quoted), so prose
+# matched on the raw command (URLs/paths are often quoted), so prose
 # inside a commit message mentioning these calls can false-positive — reword it.
 # Write-ish call = explicit POST, or gh api -f/-F/--field/--input (implicit POST)
 # unless -X GET; target = an MR/PR/tag/release endpoint. Reads (GET) pass.
@@ -169,7 +169,7 @@ BRANCH=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null)
 # hotfix branch and pushed. Writer lives here: BRANCH/REPO_ROOT/scope are
 # already resolved; the Stop hook stays a plain marker check.
 # Marker line: `<orig> <release-ref> <repo-root>` (root last: may hold spaces).
-# ponytail: one marker per session — the latest hotfix-test push wins.
+# one marker per session — the latest hotfix-test push wins.
 # Branch-delete pushes (`--delete`/`-d`/`:<ref>`, e.g. Daily Report -test
 # cleanup) are not the MR-dev step -> never arm.
 if printf '%s' "$CMD_NORM" | grep -qE "${GIT_SUB}push([[:space:]]|$)" &&
@@ -215,7 +215,7 @@ fi
 # outside origin/release) is fine; unresolvable ref / no origin/release / no git
 # user.email -> fail open (git errors on its own). One-shot marker = user confirmed
 # the merge. Linear-activity half of the rule stays with the skill.
-# ponytail: guardrail for own mistakes, not a security boundary. Quote-blanked text
+# guardrail for own mistakes, not a security boundary. Quote-blanked text
 # match, so known blind spots: merge wrapped in typecheck-queue.sh, `git pull <remote>
 # <branch>`, unexpanded $VAR refs, subshell `(git merge x)`, multi-line heredoc messages.
 DM_MARK="/tmp/claude-deploy-merge-ok-$SID"
@@ -303,7 +303,7 @@ for t in $PUSH_TARGETS; do
   [ "$t" = dev ] || decide deny "Skill merge-branch: never push a branch into a protected base ($t) via refspec."
   NEEDS_DEV_OK=1
 done
-# ponytail: marker spent here even if a later gate (branch rule below) denies the command; re-touch then.
+# marker spent here even if a later gate (branch rule below) denies the command; re-touch then.
 if [ "$NEEDS_DEV_OK" -eq 1 ]; then
   marker_fresh "$DEV_MARK" || decide deny "core.md Branch Base & Sync: work ON dev (merge into it / push :dev) needs the user's OK. $DEV_HINT"
   rm -f "$DEV_MARK"
@@ -320,7 +320,7 @@ STATE="$STATE_DIR/$(root_key "$REPO_ROOT")" # DRY: same key as repo lock / next-
 # checks out is its own — record it; the hook runs pre-command, so commit/push
 # chained after the switch targets it too. Branch switched by another chat
 # still hits the deny below.
-# ponytail: last checkout/switch in the command wins; path restores
+# last checkout/switch in the command wins; path restores
 # (`checkout -- f`, `checkout <ref> -- f`, `checkout <file>`) are skipped.
 CO_SEG=$(printf '%s' "$CMD_NORM" | grep -oE "${GIT_SUB}(checkout|switch)([[:space:]]+-[bBcC])?[[:space:]]+[^-;&|[:space:]][^;&|]*" | tail -1)
 if [ -n "$CO_SEG" ] && ! printf '%s' "$CO_SEG" | grep -qE '[[:space:]]--([[:space:]]|$)'; then

@@ -78,7 +78,7 @@ if REASON=$(review_needs_opus "$IN"); then
 fi
 
 # Guard against skipping the Subagent Model table: no silent default — an unpicked model/effort, or haiku on
-# judgment work, is denied so the main loop picks consciously. ponytail: keyword match on the description;
+# judgment work, is denied so the main loop picks consciously. keyword match on the description;
 # a mechanical task worded "fix typo" trips it once (reword or use sonnet).
 deny_pick() {
   pretool_decision deny "CLAUDE.md Subagent Model: $1. Pick model + effort for THIS task: haiku = read-only/mechanical with checkable output (locate, gather data, run commands, clear-spec text edit/rename); sonnet = all code work, debug, test/lint fix, non-risky review, cleanup, browser; opus = risky review/verify, docs/spec/plan, unsettled architecture/design. Effort low|medium|high sized to difficulty (never xhigh/max; code review → sonnet low, opus medium). General type → subagent_type '<model>-<effort>'; specialized (Explore, cavecrew-*…) → model + effort params. Retry."

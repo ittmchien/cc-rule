@@ -8,7 +8,7 @@
 # check: per entry, source tip ancestor of origin/<target> (local refs) or source in <sid>.gone → dropped;
 # every MR_LINK_CHECK_EVERY (3) prompts a detached fetch refreshes refs (SSH outlasts a hook budget).
 # No output, never blocks.
-# ponytail: ancestry test misses squash/rebase merges (kept until the source branch is deleted on origin).
+# ancestry test misses squash/rebase merges (kept until the source branch is deleted on origin).
 set -u
 STATE_DIR=${MR_LINK_STATE_DIR:-$HOME/.claude/hooks/state/mr-link}
 FETCH_SECS=${MR_LINK_FETCH_SECS:-10} # detached fetch cap (hung SSH); gitlab SSH handshake ~4.5s
@@ -22,7 +22,7 @@ case "${1:-}" in
     F="$STATE_DIR/$SID"
     # A send supersedes this repo's links from earlier turns (split → merged MR, retitle); links sent in
     # the same turn (dev + admin-portal/dev) stay together. Turn = prompt count in <sid>.n.
-    # ponytail: a later turn resending only one of two live same-repo MRs drops the other.
+    # a later turn resending only one of two live same-repo MRs drops the other.
     TURN=$(cat "$F.n" 2>/dev/null || echo 0)
     { [ -f "$F" ] && awk -F'\t' -v r="$ROOT" -v s="$3" -v t="$4" -v n="$TURN" \
         '!($1 == r && (($2 == s && $3 == t) || $5 == "" || $5 + 0 < n + 0))' "$F"
@@ -61,7 +61,7 @@ case "${1:-}" in
     # Stop backstop: a reply carried a prefilled GitLab MR link whose `save` was skipped → statusline kept the old MR.
     # Each link → repo root (origin path = link project; prefers the checkout on the source branch) → `save`.
     # Rows already pinned are left alone (a resend must not supersede its siblings).
-    # ponytail: GitLab `/-/merge_requests/new` links only; no matching local clone → skipped.
+    # GitLab `/-/merge_requests/new` links only; no matching local clone → skipped.
     IN=$(cat)
     . "$(dirname "$0")/hook-lib.sh" || exit 0
     is_subagent "$IN" && exit 0

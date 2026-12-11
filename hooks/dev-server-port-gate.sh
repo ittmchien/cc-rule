@@ -7,7 +7,7 @@
 # Override: user asked a specific port → /tmp/claude-dev-port-ok-<sid> (one-shot).
 # No `.next` clearing (dropped 2026-10-14): Next 16.3 prunes stale output on start
 # and keeps the Turbopack dev cache — wiping it forced cold compiles (CPU/RAM spikes).
-# ponytail: raw command matched (quotes kept so `pgrep -f "next dev"` passes);
+# raw command matched (quotes kept so `pgrep -f "next dev"` passes);
 # `yarn workspace x dev` / `--cwd` forms not matched — add if they bite
 set -u
 IN=$(cat)
@@ -66,7 +66,7 @@ done
 # Dev-server cap (2026-10-15): max DEV_SERVER_MAX servers machine-wide (RAM) → wait for a slot.
 # Deploy/release test (checkout on deploy/* or release) has priority: kills every non-priority
 # server (by pid, user-asked), writes the preempt notice others' starts/waiters see, never waits.
-# ponytail: two waiters freed at once can both start (window = server boot secs); mkdir lock if it bites
+# two waiters freed at once can both start (window = server boot secs); mkdir lock if it bites
 if is_priority_app "$DIR"; then
   KILLED=""
   while IFS=$'\t' read -r SDIR SPORT; do
@@ -94,7 +94,7 @@ free_from() {
 }
 
 # Declared port of DIR, first hit wins: vite.config port, package.json dev/start
-# script, .env PORT. ponytail: vite regex takes the first `port: N`, assumed to
+# script, .env PORT. vite regex takes the first `port: N`, assumed to
 # be server.port (a `hmr: { port }` above it would fool it)
 DECL=""
 for f in "$DIR"/vite.config.*; do

@@ -7,7 +7,7 @@
 #   dev-server-idle-kill.sh kill <port> <app-dir> kill now (deploy-priority preempt)
 # Kill by pid: listener + its node/yarn/npm/pnpm/bun ancestors in the same app dir,
 # never pattern pkill. Port now held by another app (mine died, theirs took it) → left alone.
-# ponytail: `touch` resets ALL armed servers (any browser use keeps every one alive);
+# `touch` resets ALL armed servers (any browser use keeps every one alive);
 # per-port heartbeat if that ever matters.
 set -u
 IDLE=${DEV_IDLE_SECS:-900}

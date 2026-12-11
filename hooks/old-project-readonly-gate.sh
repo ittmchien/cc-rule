@@ -3,7 +3,7 @@
 # is a read-only reference. A session whose cwd is OUTSIDE it must not write inside it: Edit/Write/NotebookEdit
 # target, or a Bash write target (bash-write-targets-lib.sh). A session whose cwd is inside it flows free.
 # Applies to subagents too. No override marker: start the session from inside diaflow-admin to edit it.
-# ponytail: Bash detection is the shared textual extractor — `cd <old> && sed -i rel/path`, quoted redirect
+# Bash detection is the shared textual extractor — `cd <old> && sed -i rel/path`, quoted redirect
 # targets and git commands that rewrite the tree (checkout/pull/reset) are not seen.
 set -u
 . "$(dirname "$0")/hook-lib.sh"

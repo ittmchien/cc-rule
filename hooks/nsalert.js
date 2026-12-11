@@ -266,7 +266,7 @@ function buttons(text, title, def, pairs) {
     };
   };
   var rc = runAlert(title, text, accessory, true, null, onAlert);
-  // ponytail: typed text equal to "chat" reads as the chat button upstream — harmless, chat UI asks again.
+  // typed text equal to "chat" reads as the chat button upstream — harmless, chat UI asks again.
   if (rc === TYPED && typedText(field)) return typedText(field);
   var i = rc - PICK_BASE;
   if (rc === FIRST_BUTTON || i < 0 || i >= labels.length) return 'chat';

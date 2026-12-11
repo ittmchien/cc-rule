@@ -3,7 +3,7 @@
 # passes literal model (haiku|sonnet|opus, per stage) + effort (low|medium|high; xhigh/max banned).
 # Script = tool_input.script, or the file at tool_input.scriptPath; a named workflow (no script) is skipped.
 # Denies with the stage table.
-# ponytail: textual counts, not a JS parse — agent( calls vs literal `model: 'x'` vs literal `effort: 'x'`; a
+# textual counts, not a JS parse — agent( calls vs literal `model: 'x'` vs literal `effort: 'x'`; a
 # model held in a variable, an agent( inside a comment/string, or meta.phases `model:` entries skew it. Upgrade
 # path: parse with node --check + AST if a real script slips through or trips it.
 set -u

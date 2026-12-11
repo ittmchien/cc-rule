@@ -3,7 +3,7 @@
 # Env names ADDED by the staged diff (process.env.X, process.env["X"], import.meta.env.X, Deno.env.get("X"),
 # code files only) must appear in some .env.example* of the repo (staged content). Repo with no .env.example*
 # → skipped; merge commits exempt; one-shot skip marker like i18n-parity-gate.
-# ponytail: textual match — the name may sit in ANY .env.example* (monorepo: another app's file passes) and in
+# textual match — the name may sit in ANY .env.example* (monorepo: another app's file passes) and in
 # a comment; commit -a / pathspec commits are unseen (staged diff only); dynamic keys (process.env[name]) missed.
 set -u
 IN=$(cat)

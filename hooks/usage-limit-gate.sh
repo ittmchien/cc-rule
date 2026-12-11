@@ -33,7 +33,7 @@ TOOL=$(printf '%s' "$IN" | jq -r '.tool_name // empty' 2>/dev/null)
 MARKER="$MARKER_DIR/claude-usage-override-$SID"
 CKPT="$RESUME_DIR/$SID.md"
 # Turn-active flag per session (prompt → set, Stop → clear) so one chat's Stop never pulls the shared
-# near-ok OK from under another chat's running turn. ponytail: flag >6h old = dead session, ignored.
+# near-ok OK from under another chat's running turn. flag >6h old = dead session, ignored.
 TURN_FLAG="$RESUME_DIR/$SID.turn"
 other_turn_active() { find "$RESUME_DIR" -name '*.turn' ! -name "$SID.turn" -mmin -360 2>/dev/null | grep -q .; }
 case "$MODE" in
@@ -73,7 +73,7 @@ fi
 # Nested `claude` skipping user hooks (--bare, --setting-sources w/o `user`) bypasses this gate (2026-11-02
 # probe leak) → deny at any usage unless OK'd today; runs before the snapshot check so none can't pass it.
 # Only segments (split on ; & | ( ) newline) whose command word is `claude` count, so a commit message
-# or echo mentioning the flags never trips it. ponytail: skips leading VAR=x and env/nohup/exec/time/command
+# or echo mentioning the flags never trips it. skips leading VAR=x and env/nohup/exec/time/command
 # only; `bash -c '…'` or an alias/function wrapping claude is not seen.
 is_hookless_claude() {
   local seg src i

@@ -175,7 +175,7 @@ chmod +x "$REPO_DIR"/hooks/*.sh "$REPO_DIR"/husky/bin/* 2>/dev/null || true
 # model) this repo has no business owning. Only `.hooks` is installed from the
 # example. Hook commands use literal `$HOME` (shell expands per run) → survives a
 # home rename; leftover /Users/<someone> paths are rewritten for this machine.
-# ponytail: sed over the JSON text, not a jq walk — one line, same result.
+# sed over the JSON text, not a jq walk — one line, same result.
 install_settings() {
   local src="$REPO_DIR/settings.example.json" dst="$CLAUDE_DIR/settings.json"
   [ -f "$src" ] || { echo "skip settings: no settings.example.json"; return; }

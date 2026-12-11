@@ -4,7 +4,7 @@
 # namespace. Layouts: <dir>/<lang>/<ns>.json and <dir>/<lang>.json under an
 # i18n/ or locale(s)/ path. Compares staged content only; pre-existing gaps and
 # siblings with no file for that namespace are not this commit's problem.
-# ponytail: JSON only — .ts locale modules (apps/mobile/src/i18n/*.ts) unchecked.
+# JSON only — .ts locale modules (apps/mobile/src/i18n/*.ts) unchecked.
 set -u
 IN=$(cat)
 CMD=$(printf '%s' "$IN" | jq -r '.tool_input.command // empty')

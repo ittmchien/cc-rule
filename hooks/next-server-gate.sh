@@ -6,7 +6,7 @@
 # (`/next-mode`, hook-lib NEXT_EDIT_MODE_FILE).
 # Heavy run (typecheck/lint) in the same repo on switch/commit: never killed — deny once so the
 # command reruns through typecheck-queue.sh, which waits it out. Other repos ignored.
-# ponytail: skips -/. first arg (create/restore forms); `git -C`, `cd x &&`,
+# skips -/. first arg (create/restore forms); `git -C`, `cd x &&`,
 # `-q`, bare `-` not resolved — add if it ever bites
 set -u
 IN=$(cat)
@@ -40,7 +40,7 @@ case "$TOOL" in
     CMD_NORM=$(normalize_cmd "$CMD")
     # Cache wipe right after this gate stopped the server: refused/down is NOT a crash → restart and keep
     # the Turbopack/turbo cache (agents read "connection refused" as a panic and wiped .next every edit).
-    # ponytail: root = session cwd's repo; an absolute path into another repo isn't resolved.
+    # root = session cwd's repo; an absolute path into another repo isn't resolved.
     if printf '%s' "$CMD_NORM" | grep -qE 'rm[[:space:]]+-[a-zA-Z]*[rR][a-zA-Z]*[[:space:]]+[^;&|]*\.(next|turbo)([[:space:]/]|$|[;&|])'; then
       RM_ROOT=$(git -C "$(printf '%s' "$IN" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
       if [ -n "$RM_ROOT" ] && [ -f "$(next_kill_mark "$RM_ROOT")" ]; then
