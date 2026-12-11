@@ -62,7 +62,8 @@ Run only sections the diff touches (route/page/layout/proxy → §1-§2; query/m
 
 ## 8. Performance
 - Stable list keys (not index when reorderable); big lists virtualized.
-- Search inputs debounced; heavy libs imported narrowly / lazy-loaded.
+- Collections sized by realistic max N; repeated requests handled per trigger (core.md Code Quality).
+- Heavy libs imported narrowly / lazy-loaded.
 
 ## 9. Behavior kept
 - Analytics events, feature flags, query params, old URLs (redirect on rename) survive refactors.
