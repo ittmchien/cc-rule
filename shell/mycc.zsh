@@ -3,16 +3,17 @@
 mycc() {
   # Remote Control (work account only); session name prefixed by repo (git toplevel,
   # else cwd name) so multiple chats in same repo stay unique
-  local extra=() gw=() args=() force_update=0 is_dev=0 is_local=0 ollama_model=qwen4:35b-a3b-q4_K_M
+  local extra=() gw=() args=() force_update=0 is_dev=0
+  # local is_local=0 ollama_model=qwen4:35b-a3b-q4_K_M
   # --dev / -dev: route THIS run through the devtify gateway (j97, Gemini)
-  # --local / -l: route THIS run to the local Ollama model; default is the official Claude login
+  # --local / -l: disabled (commented out below)
   # --update / -u: upgrade claude-code before launching (no automatic upgrade)
   for a in "$@"; do
     case "$a" in
       # Ollama's Anthropic-compatible API; every Claude alias maps to the one local model
-      --local | -l) is_local=1; gw=(env ANTHROPIC_BASE_URL="http://localhost:11434" ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_API_KEY=""
-        ANTHROPIC_DEFAULT_FABLE_MODEL=$ollama_model ANTHROPIC_DEFAULT_OPUS_MODEL=$ollama_model
-        ANTHROPIC_DEFAULT_SONNET_MODEL=$ollama_model ANTHROPIC_DEFAULT_HAIKU_MODEL=$ollama_model) ;;
+      # --local | -l) is_local=1; gw=(env ANTHROPIC_BASE_URL="http://localhost:11434" ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_API_KEY=""
+      #   ANTHROPIC_DEFAULT_FABLE_MODEL=$ollama_model ANTHROPIC_DEFAULT_OPUS_MODEL=$ollama_model
+      #   ANTHROPIC_DEFAULT_SONNET_MODEL=$ollama_model ANTHROPIC_DEFAULT_HAIKU_MODEL=$ollama_model) ;;
       # Gateway serves Gemini only → Claude aliases remapped by role: fable/opus=Neon (≥ Carbon, far faster),
       # sonnet=Hydrogen, haiku=3.8 Flash (Flash-Lite too weak)
       --dev | -dev) is_dev=1; gw=(env ANTHROPIC_BASE_URL="https://j97.devtify.com/gw" ANTHROPIC_AUTH_TOKEN="$DEVTIFY_API_KEY"
@@ -28,17 +29,17 @@ mycc() {
       *) args+=("$a") ;;
     esac
   done
-  (( is_dev && is_local )) && { echo "mycc: --dev and --local are exclusive" >&2; return 1; }
-  # --local: start ONE shared Ollama server only if none answers (every session reuses it; a racing second
-  # `serve` exits on the busy port). Left running on exit because other sessions may still use it.
-  if (( is_local )) && ! curl -sf -m 1 localhost:11434/api/version >/dev/null; then
-    OLLAMA_CONTEXT_LENGTH="${OLLAMA_CONTEXT_LENGTH:-32768}" nohup ollama serve >>"$HOME/.ollama/mycc-serve.log" 2>&1 &!
-    local tries=20
-    until curl -sf -m 1 localhost:11434/api/version >/dev/null; do
-      (( --tries )) || { echo "mycc: ollama serve not up, see ~/.ollama/mycc-serve.log" >&2; return 1; }
-      sleep 0.5
-    done
-  fi
+  # (( is_dev && is_local )) && { echo "mycc: --dev and --local are exclusive" >&2; return 1; }
+  # # --local: start ONE shared Ollama server only if none answers (every session reuses it; a racing second
+  # # `serve` exits on the busy port). Left running on exit because other sessions may still use it.
+  # if (( is_local )) && ! curl -sf -m 1 localhost:11434/api/version >/dev/null; then
+  #   OLLAMA_CONTEXT_LENGTH="${OLLAMA_CONTEXT_LENGTH:-32768}" nohup ollama serve >>"$HOME/.ollama/mycc-serve.log" 2>&1 &!
+  #   local tries=20
+  #   until curl -sf -m 1 localhost:11434/api/version >/dev/null; do
+  #     (( --tries )) || { echo "mycc: ollama serve not up, see ~/.ollama/mycc-serve.log" >&2; return 1; }
+  #     sleep 0.5
+  #   done
+  # fi
   # Gateway discovery keeps only claude/anthropic ids → list j97 chat models in /model (image-only skipped)
   if (( is_dev )); then
     extra+=(--settings '{"modelPicker":{"options":[
@@ -62,7 +63,7 @@ mycc() {
     fi
   fi
   # Remote Control only for the work account (email read from Claude Code's login state), only inside
-  # ~/company, never on a --dev/--local run (not the work login)
+  # ~/company, never on a --dev run (not the work login)
   local rc_email="chien.tm@devtify.com" repo
   if (( ! ${#gw} )) && [[ "$PWD/" == "$HOME/company/"* ]] &&
      [[ "$(jq -r '.oauthAccount.emailAddress // empty' "$HOME/.claude.json" 2>/dev/null)" == "$rc_email" ]]; then

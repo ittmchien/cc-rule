@@ -345,7 +345,7 @@ usage_real_snap() {
   return 1
 }
 
-# Non-Anthropic gateway session (mycc --dev → j97, mycc --local → Ollama; hooks inherit env) spends no Claude sub quota → nothing to guard.
+# Non-Anthropic gateway session (mycc --dev → j97; hooks inherit env) spends no Claude sub quota → nothing to guard.
 usage_gateway_session() { [ -n "${ANTHROPIC_BASE_URL:-}" ] && [[ "$ANTHROPIC_BASE_URL" != *api.anthropic.com* ]]; }
 
 # Snapshot for session $1: statusline one; NEAR+ there → live usage instead (stale % never blocks).
