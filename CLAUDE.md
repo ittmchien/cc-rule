@@ -26,7 +26,7 @@ SELF-ASSESS every command: eats CPU/RAM, runs tens of seconds+, whole-repo scope
 
 ## Usage Limit
 
-`usage-limit-gate.sh` (5h/7d) owns it — follow its deny verbatim (≥NEAR, default 99% → ASK continue + arm auto-resume; ≥100% → STOP till explicit OK). NEAR → `/usage-limit <50-100|reset>`. Gateway session (`ANTHROPIC_BASE_URL` not Anthropic, e.g. `mycc -dev`, `mycc -l`) → gate off.
+`usage-limit-gate.sh` (5h/7d) owns it — follow its deny verbatim (≥NEAR, default 99% → ASK continue + arm auto-resume; ≥100% → STOP till explicit OK). NEAR → `/usage-limit <50-100|reset>`. Gateway session (`ANTHROPIC_BASE_URL` not Anthropic, e.g. `mycc -dev`) → gate off.
 Loop prints `RESUME: …` → read checkpoint, continue; done → `rm` checkpoint + `<sid>.pid`. `RESUME-CANCELLED` / exit 3 → one line, no tool call (no output read/re-arm).
 
 ## Spawned Process Cleanup
@@ -136,6 +136,7 @@ Flow → skill `hotfix-flow` (Skill Triggers). Always-on:
 Flow → skill `mr-prep` (Skill Triggers). Always-on:
 - NO MR/tag creation → core.md MRs & Tags. Tag ask anywhere ("đánh tag") → name per skill `mr-prep` 5b, link `ref=<branch>` (`release`/`<p>/release`), never SHA (`tag-link-gate.sh`).
 - MR link sent → `mr-link.sh save` (skill `mr-prep` 5) pins it in statusline (cc-statusline `mr`) till merged/source deleted — NO resend in replies/Summary. Any reply with prefilled MR link (incl. outside `mr-prep`) → save; missed → Stop `mr-link.sh autosave` pins it.
+- Multi-repo (FE + BE) MR: first repo done → send its MR link + `## Changes` at once, never wait for the other (skill `mr-prep` 5).
 
 ## Deploy Prod Ticket (diaflow Linear)
 
