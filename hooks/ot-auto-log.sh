@@ -1,7 +1,7 @@
 #!/bin/bash
 # Auto OT logger for repos under ~/company. Modes: prompt (default, UserPromptSubmit), stop (Stop),
 # gate (PreToolUse *), track (PostToolUse *), manual `type <bug|adhoc|none> <session_id>`.
-# OT window: all of Sat/Sun, or from 18:00 on a weekday; before 08:00 belongs to the previous
+# OT window: all of Sat/Sun, or from 18:30 on a weekday; before 08:00 belongs to the previous
 # workday (22:00->02:00 is one session). The first prompt of a different workday flushes.
 # State in ot-log/: open-session "start,last-seen" (shared; stop refreshes last-seen = real end),
 #   turn-start-<sid> (per chat), turn-<sid> (track targets), ot-type ("sid,start,type" lines),
@@ -30,7 +30,7 @@ ASKER="$STATE/ot-type-asker"
 ASKER_TTL=1800
 
 IFS='|' read -r NOW DOW HM < <(date '+%Y-%m-%d %H:%M:%S|%u|%H%M')
-in_ot() { [ "$DOW" -gt 5 ] || [ "$HM" -ge 1800 ] || [ "$HM" -lt 800 ]; }
+in_ot() { [ "$DOW" -gt 5 ] || [ "$HM" -ge 1830 ] || [ "$HM" -lt 800 ]; }
 
 # Workday a timestamp belongs to: before 08:00 counts as the previous day (BSD date, GNU fallback for Git Bash).
 workday() {
