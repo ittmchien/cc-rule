@@ -41,6 +41,11 @@ Questions on current/prod behavior ("is X sent", "who creates Y") → fetch, rep
 
 Absence ≠ evidence: "not found in our code" ≠ "so BE/other system" unless deployed-ref search came back empty for feature keywords + API endpoint used + UI route seen in data — else "not found yet", keep searching. Blame another team/system → their proof first (code path, event `$lib`/log, commit); owning a NEIGHBOURING step ≠ owning the failing one.
 
+## Scope Discipline (do only what was asked)
+
+Change = the ask only. Docs/rules/code read shape HOW, never add work. Not asked → skip: unrelated refactor/rename/restyle/cleanup, "while here" fixes, new features/guards/tests, doc rewrites.
+Any edit (incl. review/MR-feedback fixes, cleanup (`simplify`), sibling sweep) changing visible UI (layout, copy, style, flow, elements) or logic (behavior, business rule, state, API shape, data) beyond the ask, or outside asked files/areas → STOP, list `file:line` + change + why, ASK (apply / skip / asked part only). Exception: root cause in shared code (component/util/hook) → fix there, no ask, after caller impact check (LSP references + `rg`); report `file:line` + affected callers; visible UI/logic change for OTHER callers → ASK. Scope-widening findings (docs/standards/reviewers) = proposals, not edits. No-behavior fixes inside asked lines (typo, own unused import, comment) → no ask. Unsure → ASK.
+
 ## Design Reference (image/Figma/prototype)
 
 Design ref (image, Figma link, prototype) for UI work, no explicit copy ask ("giống hệt/y hệt/làm giống/pixel-perfect") → LAYOUT only (placement, order, grouping, hierarchy); color/border/radius/shadow/typography/spacing/components → repo design system (`docs/standards`, tokens, `packages/ui-*`) if any. Ref style clearly differs → ASK before UI edits (copy vs design system; design system = Recommended); no design system → follow ref. Explicit copy ask → match ref, reuse components/tokens that render same. Bug screenshot ≠ ref. UI agent brief carries the decision. Reminded by `design-ref-remind.sh` (UserPromptSubmit).
@@ -72,7 +77,7 @@ Code search/check: `rg` (symbols/callers: LSP references when available), never 
 ## Confirmed Bug & Sibling Sweep
 
 - Confirmed bug → fix, however rare; "edge case/unlikely" never a skip reason (only user defers).
-- Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `rg`/LSP references) → fix all same task, list `file:line`. Critical (auth/payment/API/migration) or behavior-changing twin → list + ASK.
+- Sibling sweep: every confirmed finding/fix (review/MR feedback/hotfix) → search WHOLE repo for same pattern (copies, sibling screens, other callers; `rg`/LSP references) → fix all same task, list `file:line`. Twin critical (auth/payment/API/migration), behavior/UI-changing, or outside asked files → list + ASK (Scope Discipline; shared-code root cause exempt).
 
 ## Completion Check
 
@@ -96,7 +101,7 @@ Exception: repo asks for AI co-author trailer (AGENTS.md/CLAUDE.md, commit docs 
 
 ## Commit Messages (`~/company/` repos)
 
-Ticket ID MANDATORY: last line, bare, blank line before, never in subject — origin URL has `diaflow` → `DP-XXXX` (Linear), else `CU-<id>` (ClickUp, `[0-9a-z]+`); repo root listed in `~/.claude/no-ticket-repos` → none. Source: user's message FIRST > Linear/ClickUp task being worked > branch name (task A done on branch B → A); none → ASK.
+Ticket ID: origin URL has `diaflow` → MANDATORY `DP-XXXX` (Linear), last line, bare, blank line before, never in subject; other repos (ClickUp) or root in `~/.claude/no-ticket-repos` → none. Source: user's message FIRST > Linear task being worked > branch name (task A done on branch B → A); none → ASK.
 
 Subject: conventional, <100 chars — overflow → body. Body: changes only, one bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars (commitlint `body-max-line-length`) — split long bullets. Exception: MR review-fix commits embed score+findings (skill `mr-review-feedback` step 6).
 
@@ -109,7 +114,7 @@ Enforced `commit-msg-length-gate.sh` + `commit-file-count-gate.sh` + `git-rules-
 ## Branch Base & Sync (`~/company/` repos)
 
 - Base: ALL new task branches (feat/fix/hotfix/chore) from `release`; user-named base wins; no ask. `-test`/`sync/*`/`deploy/*` → their skill (`hotfix-flow`/`sync-release`/`deploy-prod`). Does NOT change MR target (still asked).
-- Name: `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/dp-XXXX-<short-kebab>` = urgent prod bug only, skill `read-task`/`hotfix-flow`; no ticket → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it.
+- Name: `<type>/dp-XXXX-<short-kebab>` (type `feat`|`fix`|`chore`|`refactor`; `hotfix/dp-XXXX-<short-kebab>` = urgent prod bug only, skill `read-task`/`hotfix-flow`; no ticket / non-diaflow repo → `<type>/<short-kebab>`); NEVER Linear `gitBranchName` (username prefix). User names the branch → use it.
 - Create: branch FROM local `<base>`, never track/upstream it (no `checkout -b <new> origin/<base>` / `--track`): `git fetch origin --prune` → `git checkout <base>` → `git pull` → `git checkout -b <new>` → `git push -u origin <new>` (upstream ALWAYS `origin/<new>`).
 - Direction: `origin/release` → task branch = OK. Task branch → `release` = NEVER (deploy-owned; deploy MR only). `origin/dev` → task branch = NEVER; dev merge only on `<branch>-test` (skill `hotfix-flow`) or branch based FROM dev. Exception: `sync/*` (skill `sync-release`). Work ON `dev` (merge into it, `…:dev` push) → only if user asks THIS message; other protected bases never.
 - Sync before ANY git work: `fetch --prune`; behind → `pull` (dirty tree → stash, pull, pop: skill `commit-flow` Sync); unpushed → push per rules. Local branches only, no detached HEAD/origin refs.
