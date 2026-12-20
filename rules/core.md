@@ -101,7 +101,7 @@ Exception: repo asks for AI co-author trailer (AGENTS.md/CLAUDE.md, commit docs 
 
 ## Commit Messages (`~/company/` repos)
 
-Ticket ID: origin URL has `diaflow` → MANDATORY `DP-XXXX` (Linear), last line, bare, blank line before, never in subject; other repos (ClickUp) or root in `~/.claude/no-ticket-repos` → none. Source: user's message FIRST > Linear task being worked > branch name (task A done on branch B → A); none → ASK.
+Ticket ID: origin URL has `diaflow` → MANDATORY `DP-XXXX` (Linear), last line, bare, blank line before, never in subject; other repos (ClickUp), root in `~/.claude/no-ticket-repos`, `hotfix/*` branch, or urgent prod fix user OKs without ticket (marker in `commit-msg-length-gate.sh` deny msg) → none. Source: user's message FIRST > Linear task being worked > branch name (task A done on branch B → A); none → ASK.
 
 Subject: conventional, <100 chars — overflow → body. Body: changes only, one bullet each — no why/affected-areas/testing-notes/filler; EVERY body line ≤100 chars (commitlint `body-max-line-length`) — split long bullets. Exception: MR review-fix commits embed score+findings (skill `mr-review-feedback` step 6).
 

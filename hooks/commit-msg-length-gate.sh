@@ -79,12 +79,17 @@ NO_TICKET_REPOS="$HOME/.claude/no-ticket-repos"
 IS_NO_TICKET_REPO=0
 git -C "$REPO_ROOT" remote get-url origin 2>/dev/null | grep -qi 'diaflow' || IS_NO_TICKET_REPO=1
 grep -qxF "$REPO_ROOT" "$NO_TICKET_REPOS" 2>/dev/null && IS_NO_TICKET_REPO=1
+# Urgent prod fix: `hotfix/*` branch or user-OK marker (TTL, not consumed → covers several commits) skips the footer.
+SID=$(printf '%s' "$IN" | jq -r '.session_id // "nosession"')
+BRANCH=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null)
+[[ "$BRANCH" == hotfix/* ]] && IS_NO_TICKET_REPO=1
+marker_fresh "/tmp/claude-no-ticket-ok-$SID" && IS_NO_TICKET_REPO=1
 if [ "$IS_MERGE" -eq 0 ] && [ "$IS_NO_TICKET_REPO" -eq 0 ]; then
   HAS_FOOTER=$(printf '%s\n' "$MSG" | awk -v re="^($TICKET_RE)\$" '{l[NR]=$0} NF{n=NR} END{print (n>2 && l[n] ~ re && l[n-1] !~ /[^[:space:]]/)}')
   # Subject bans both trackers' IDs, not only this repo's.
   if [ "$HAS_FOOTER" != 1 ] || printf '%s' "$SUBJECT" | grep -qE 'DP-[0-9]+|CU-[0-9a-z]+'; then
-    HINT=$(git -C "$REPO_ROOT" branch --show-current 2>/dev/null | grep -oiE 'DP-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')
-    decide deny "core.md Commit Messages: last line must be bare ticket ID $TICKET_FMT after a blank line, never in subject. Source: user's message > Linear task being worked > branch name (task done on another task's branch → that task's ID); none → ASK user.${HINT:+ Branch suggests $HINT.}"
+    HINT=$(printf '%s' "$BRANCH" | grep -oiE 'DP-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')
+    decide deny "core.md Commit Messages: last line must be bare ticket ID $TICKET_FMT after a blank line, never in subject. Source: user's message > Linear task being worked > branch name (task done on another task's branch → that task's ID); none → ASK user. Urgent prod fix, user OKs no ticket → \`touch /tmp/claude-no-ticket-ok-$SID\` (own Bash call).${HINT:+ Branch suggests $HINT.}"
   fi
 fi
 exit 0
