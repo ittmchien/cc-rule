@@ -5,6 +5,8 @@ description: Hotfix Flow (hotfix/dp-xxxx-<slug> branch, local repro → fix → 
 
 # Hotfix Flow
 
+Two parts: hotfix work ("tạo hotfix"/"hotfix <ticket>": branch → repro → fix) | MR target dev (base check, `-test`, admin-portal; any branch type). Via mr-prep → MR part ONLY, never hotfix work.
+
 "tạo hotfix"/"hotfix <ticket>": id given → branch for it exists local/origin (`hotfix/dp-xxxx-*`, or legacy `hotfix/DP-xxxx`, case-insensitive) → checkout+pull; missing → create `hotfix/dp-xxxx-<short-kebab>` (slug from issue title) per core.md Branch Base & Sync (touch branch marker before `checkout -b`); no ask, no reuse-vs-fresh prompt (overrides CLAUDE.md Task Hygiene). No id → ASK id first (branch name needs it).
 
 Branch ready → AUTO, no ask: read bug (fresh `get_issue` desc+comments+attachments + user's words) → reproduce LOCALLY, never assume from code. Reproduced → fix (CLAUDE.md Task Routing Debug route) + sibling sweep (core.md Confirmed Bug & Sibling Sweep) → rerun repro: fixed + no nearby regression → report (repro, root cause, fix, result) for user check; no commit/push until asked. Can't reproduce → STOP, report tried + missing, ASK; never fix blind.
